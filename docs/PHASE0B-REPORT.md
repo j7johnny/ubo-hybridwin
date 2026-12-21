@@ -117,3 +117,30 @@ NET-002 與 NET-007 連 D 組都沒收到，推測是 HSTS 預載把請求升級
 6. 假設 H1 需在有視窗的品牌版 Chrome 重測。
 7. 使用者 Windows 主機盤點。
 8. 清單授權逐項清冊。
+
+## 7. CI 首次執行（2026-12-21 補充）
+
+Repo：`j7johnny/ubo-hybridwin`（公開）。以下數據讀自 job log 的 `SUMMARY` 行；artifact 已上傳但雲端工作階段的網路設定無法下載 artifact 檔案，因此未逐檔核對。
+
+| Run | commit | 結果 |
+|---|---|---|
+| [50792967285](https://github.com/j7johnny/ubo-hybridwin/actions/runs/50792967285) | 首次推送 | 三個 job 成功。發現 Windows 編譯出 130,714 條規則，Linux 為 130,715 條 |
+| [50793327363](https://github.com/j7johnny/ubo-hybridwin/actions/runs/50793327363) | `e9101a6d` | 三個 job 成功。修正行尾後兩平台皆為 130,715 條 |
+
+修正的問題：Windows runner 的 git 預設把上游檔案轉成 CRLF，使引擎少編譯一條規則。`tools/fetch-upstream.sh` 現在強制 LF。
+
+第二次執行的結果（CI 當時的 Playwright Chromium 為 153.0.8010.12，比雲端容器的 158 舊，也比穩定版 159 舊）：
+
+| 項目 | ubuntu-24.04 | windows-2025 |
+|---|---|---|
+| ENG-SMOKE-01 | 通過，130,715 條，還原 26 ms | 通過，130,715 條，還原 38 ms |
+| DNR 常數、API 存在性 | 與第 2 節相同 | 與第 2 節相同 |
+| `webRequest` 觀察、`onRuleMatchedDebug` | 通過 | 通過 |
+| `chrome.proxy` + 標記 header | 通過 | 通過 |
+| 引擎於 service worker | 通過；還原 24 ms、判定 2.5 µs | 通過；還原 45 ms、判定 10.5 µs |
+| 假設 H1（reload 重新索引） | 未知（擴充功能未恢復） | 未知（擴充功能未恢復） |
+| DIFF-01 B 組 | 8 一致、0 未知 | 8 一致、0 未知 |
+
+CI 上 NET-002、NET-007 的基準組有收到請求，因此 B 組 8 個案例全部可判定。雲端容器中這兩個案例為 unknown 的原因未查明；第 5 節「推測為 HSTS」的說法沒有得到 CI 結果支持。
+
+BUILD-01（從鎖定的原始碼建置官方 uBOL，未修改）：成功，版本 2026.1221.1145，ZIP SHA-256 `99c0bff183eac90a40809d83129344629f1b598e143aa8172f24ed4f47500998`。與官方預建版相比共 196 個檔案不同；在 `rulesets/` 與 `_locales/` 以外只有 `log.txt`、`manifest.json`，以及多出的 `rulesets/debug`。`rulesets/` 與 `_locales/` 內的差異尚未逐檔分析（預期來自建置時抓取的清單較新，未驗證）。此建置會即時下載清單，因此不可重現；離線清單快照是 Phase 0c 的工作。

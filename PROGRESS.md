@@ -40,3 +40,14 @@
 - 上游問題：uBO `5f4b98cf` 的 `platform/nodejs/index.js` 無法載入；`publicsuffix.js` 無法在 service worker 載入（patch P-001）。
 - 阻擋項：需要使用者建立一個空的 GitHub repo 並加入本工作階段，才能推送並執行 CI。本工作階段沒有建立 repo 的工具。
 - 下一步（Phase 0c）：推送、首次 CI、修正 Windows job、撰寫 A 組執行器、HTTPS fixture、清單授權清冊。
+
+## 2026-12-21 — CI 上線（Phase 0b 收尾）
+
+- 使用者建立 `j7johnny/ubo-hybridwin` 並要求推送與執行 CI。已推送到 `main`。
+- CI run 50792967285、50793327363：`verify (ubuntu-24.04)`、`verify (windows-2025)`、`build official uBOL` 皆成功。細節見 `docs/PHASE0B-REPORT.md` 第 7 節。
+- 現況更新：CI-01 通過；BUILD-01 通過（不可重現，清單為即時下載）；Windows runner 上的引擎與探測測試通過。
+- 仍未完成：A 組（Firefox + uBO）；HTTPS fixture；假設 H1（兩個平台 headless 皆未知）；INV-01 本機盤點；清單授權清冊；`rulesets/` 差異分析；CI 的 Chromium（153）落後穩定版（159），本次提交把 Playwright 升到 1.66.1，其內附 Chromium 版本待下一次 CI 確認。
+- 限制：雲端工作階段無法下載 CI artifact（網路設定不允許該主機），目前靠 job log 的 `SUMMARY` 行讀取結果。
+- 決策更新：系統匣圖示列為有常駐程式時的必要驗收項目（`docs/DECISIONS.md` D3）。
+- 新增 `docs/LOCAL-SESSION.md`：本機工作階段以 repo 為交接管道。
+- 下一步：Phase 0c（見 `ROADMAP.md`）。等待使用者確認後開始。
