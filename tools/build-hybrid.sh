@@ -40,9 +40,14 @@ node tools/transform-hybrid.mjs --in "$UBO/dist/build/uBOLite.chromium" --out di
 # 5. Deterministic ZIP: sorted entries, fixed timestamps, no extra fields.
 ZIP="$ROOT/dist/hybrid-chromium-$VERSION.zip"
 rm -f "$ZIP"
+# Normalise permissions too: the ZIP records them, and umask differs between machines.
+find dist/hybrid-chromium -type d -exec chmod 755 {} +
+find dist/hybrid-chromium -type f -exec chmod 644 {} +
 find dist/hybrid-chromium -exec touch -h -d '2026-01-01T00:00:00Z' {} +
 ( cd dist/hybrid-chromium && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$ZIP" )
 ( cd dist && sha256sum "hybrid-chromium-$VERSION.zip" | tee "hybrid-chromium-$VERSION.zip.sha256" )
+echo "content-tree-sha256: $(bash tools/tree-hash.sh dist/hybrid-chromium)"
+zip -v | sed -n 2p
 
 # Leave the upstream checkout pristine again.
 git -C "$UBO" checkout -q -- .

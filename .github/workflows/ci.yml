@@ -56,6 +56,8 @@ jobs:
           fi
           echo "SUMMARY hybrid.zip: $(cat dist/hybrid-chromium-*.zip.sha256)"
           echo "SUMMARY hybrid.files: $(find dist/hybrid-chromium -type f | wc -l)"
+          echo "SUMMARY hybrid.contentTree: $(bash tools/tree-hash.sh dist/hybrid-chromium)"
+          echo "SUMMARY hybrid.zipTool: $(zip -v | sed -n 2p)"
       - name: What the Hybrid build changes relative to the unmodified build
         run: |
           mkdir -p reports
