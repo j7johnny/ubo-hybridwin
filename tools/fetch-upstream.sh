@@ -19,6 +19,9 @@ for (const [name, r] of Object.entries(lock.repos)) {
   rm -rf "$target"
   mkdir -p "$target"
   git -C "$target" init -q
+  # Keep upstream bytes identical on every OS (Windows runners default to CRLF).
+  git -C "$target" config core.autocrlf false
+  git -C "$target" config core.eol lf
   git -C "$target" remote add origin "$url"
   GIT_LFS_SKIP_SMUDGE=1 git -C "$target" fetch -q --depth 1 origin "$commit"
   git -C "$target" checkout -q FETCH_HEAD

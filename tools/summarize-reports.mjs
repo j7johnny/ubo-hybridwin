@@ -1,0 +1,42 @@
+// Print a compact, greppable summary of the evidence reports to the job log.
+import { existsSync, readFileSync } from 'node:fs';
+const read = p => existsSync(p) ? readFileSync(p, 'utf8') : undefined;
+const line = (k, v) => console.log(`SUMMARY ${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`);
+
+const eng = read('reports/engine-smoke.json');
+if ( eng ) {
+    const e = JSON.parse(eng.slice(eng.indexOf('{')));
+    line('engine', { node: e.node, filterCount: e.filterCount, compileErrors: e.compileErrors, load_ms: e.load_ms, restore_ms: e.restore_ms, failed: e.failed });
+} else { line('engine', 'missing'); }
+
+const probe = read('reports/probe.json');
+if ( probe ) {
+    const r = JSON.parse(probe); const x = r.results ?? {};
+    line('probe.error', r.error ?? null);
+    line('probe.browser', r.browser ?? null);
+    line('probe.dnrConstants', x.static?.dnrConstants ?? null);
+    line('probe.availableStaticRuleCount', x.static?.availableStaticRuleCount ?? null);
+    line('probe.api', x.static?.api ?? null);
+    const o = x.observation ?? {};
+    line('probe.observation', {
+        staticRuleBlocked: o.staticRuleBlocked, sessionRuleBlocked: o.sessionRuleBlocked,
+        webRequestBlockingListenerHadEffect: o.webRequestBlockingListenerHadEffect,
+        blockedRequestEvents: (o.blockedRequestEvents ?? []).map(e => `${e.ev}:${e.error ?? ''}:tab=${e.tabId >= 0}`),
+        subframe: (o.subframeImageEvents ?? []).slice(0, 1).map(e => ({ frameId: e.frameId, parentFrameId: e.parentFrameId, frameType: e.frameType })),
+        onRuleMatchedDebug: (o.onRuleMatchedDebug ?? []).map(m => `${m.rulesetId}#${m.ruleId}`),
+    });
+    const p = x.proxy ?? {};
+    line('probe.proxy', {
+        state: p.proxyState, navError: p.navError,
+        seen: (p.requestsSeenByProxy ?? []).map(h => `${new URL(h.url).pathname}|tab=${h['x-ubh-tab'] === String(p.expectedTabId)}|type=${h['x-ubh-type']}`),
+    });
+    line('probe.engineInServiceWorker', x.engineInServiceWorker ?? null);
+    line('probe.reloadReindex', x.reloadReindex ?? null);
+} else { line('probe', 'missing'); }
+
+const diff = read('reports/diff/diff.json');
+if ( diff ) {
+    const d = JSON.parse(diff);
+    line('diff.groups', d.groups);
+    line('diff.summary', d.summary);
+} else { line('diff', 'missing'); }
