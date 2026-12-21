@@ -34,6 +34,12 @@ if ( probe ) {
     line('probe.reloadReindex', x.reloadReindex ?? null);
 } else { line('probe', 'missing'); }
 
+const hyb = read('reports/hybrid-smoke.json');
+if ( hyb ) {
+    const h = JSON.parse(hyb);
+    line('hybrid.smoke', { browser: h.browser, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => c.id) });
+} else { line('hybrid.smoke', 'missing'); }
+
 const diff = read('reports/diff/diff.json');
 if ( diff ) {
     const d = JSON.parse(diff);

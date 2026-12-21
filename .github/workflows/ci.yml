@@ -14,8 +14,88 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build:
+    name: build Hybrid extension (offline, reproducible)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+      - name: Fetch pinned inputs (the only steps that use the network)
+        run: |
+          npm run upstream
+          git -C .work/upstream/uBlock submodule update --init --depth 1
+          npm run lists
+          echo "SUMMARY inputs.upstream: $(git -C .work/upstream/uBlock rev-parse HEAD)"
+          echo "SUMMARY inputs.lists: $(node -p 'require("./lists.lock.json").tag') $(node -p 'require("./lists.lock.json").sha256')"
+      - name: Unmodified upstream build, no network (comparison baseline)
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          cd .work/upstream/uBlock
+          sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" \
+            bash tools/make-mv3.sh chromium "$(node -p 'require(process.env.GITHUB_WORKSPACE + "/hybrid/branding.json").version')" > "$GITHUB_WORKSPACE/unmodified-build.log" 2>&1 \
+            || { tail -30 "$GITHUB_WORKSPACE/unmodified-build.log"; exit 1; }
+          rm -rf "$GITHUB_WORKSPACE/.work/unmodified"
+          cp -R dist/build/uBOLite.chromium "$GITHUB_WORKSPACE/.work/unmodified"
+      - name: Hybrid build twice, no network
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          mkdir -p out
+          for n in 1 2; do
+            sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" bash tools/build-hybrid.sh
+            cp dist/hybrid-chromium-*.zip.sha256 "out/build-$n.sha256"
+          done
+          if cmp -s out/build-1.sha256 out/build-2.sha256; then
+            echo "SUMMARY hybrid.zipReproducible: true"
+          else
+            echo "SUMMARY hybrid.zipReproducible: false"; cat out/build-*.sha256; exit 1
+          fi
+          echo "SUMMARY hybrid.zip: $(cat dist/hybrid-chromium-*.zip.sha256)"
+          echo "SUMMARY hybrid.files: $(find dist/hybrid-chromium -type f | wc -l)"
+      - name: What the Hybrid build changes relative to the unmodified build
+        run: |
+          mkdir -p reports
+          diff -rq .work/unmodified dist/hybrid-chromium > reports/hybrid-vs-unmodified.txt || true
+          echo "SUMMARY hybridDelta.total: $(wc -l < reports/hybrid-vs-unmodified.txt)"
+          echo "SUMMARY hybridDelta.locales: $(grep -c '_locales' reports/hybrid-vs-unmodified.txt || true)"
+          echo "SUMMARY hybridDelta.rulesets: $(grep -c '/rulesets[/:]' reports/hybrid-vs-unmodified.txt || true)"
+          grep -v '_locales' reports/hybrid-vs-unmodified.txt | sed -e 's#.work/unmodified#U#g' -e 's#dist/hybrid-chromium#H#g' | while read -r l; do echo "SUMMARY hybridDelta.entry: $l"; done
+          # Filtering data must be the same apart from the wrapper names fixed by patch P-002.
+          rm -rf .work/mU .work/mH
+          cp -R .work/unmodified/rulesets .work/mU; cp -R dist/hybrid-chromium/rulesets .work/mH
+          for d in .work/mU .work/mH; do
+            { grep -rlE 'zeta_[0-9a-f]{32}' "$d" || true; } | xargs -r sed -i -E 's/zeta_[0-9a-f]{32}/zeta_MASKED/g'
+          done
+          if diff -rq .work/mU .work/mH > /dev/null; then
+            echo "SUMMARY hybridDelta.rulesetsIdenticalWithWrapperNamesMasked: true"
+          else
+            echo "SUMMARY hybridDelta.rulesetsIdenticalWithWrapperNamesMasked: false"; diff -rq .work/mU .work/mH | head; exit 1
+          fi
+      - name: Collect deliverables
+        run: |
+          cp dist/hybrid-chromium-*.zip dist/hybrid-chromium-*.zip.sha256 out/
+          rm -f out/build-*.sha256
+          cp LICENSE out/LICENSE.txt
+          cp dist/hybrid-chromium/hybrid-build.json out/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hybrid-extension
+          path: out/
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: build-reports
+          path: reports/
+          retention-days: 30
+
   verify:
     name: verify (${{ matrix.os }})
+    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -58,9 +138,20 @@ jobs:
             echo "GECKODRIVER=$G" >> "$GITHUB_ENV"
             "$G" --version | head -1 | tee -a reports/tool-versions.txt
           fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hybrid-extension
+          path: .work/dl
+      - name: Unpack the Hybrid extension built by the build job (hash-verified)
+        run: |
+          ( cd .work/dl && sha256sum -c hybrid-chromium-*.zip.sha256 )
+          mkdir -p .work/hybrid-ext
+          unzip -q .work/dl/hybrid-chromium-*.zip -d .work/hybrid-ext
+          echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
       - run: npm run engine
       - run: npm run test:engine | tee reports/engine-smoke.json
       - run: npm run test:probe
+      - run: npm run test:hybrid
       - run: npm run test:diff
       - name: Evidence summary
         if: always()
@@ -75,88 +166,4 @@ jobs:
           path: |
             reports/
             SHA256SUMS.txt
-          retention-days: 30
-
-  ubol-build:
-    name: official uBOL from pinned source (snapshot + reproducibility)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.x'
-      - run: npm run upstream
-      - name: Online build (downloads filter lists; this creates the list snapshot)
-        working-directory: .work/upstream/uBlock
-        run: |
-          git submodule update --init --depth 1
-          make mv3-chromium
-      - name: Package the list snapshot
-        run: |
-          mkdir -p reports out
-          SNAP=.work/upstream/uBlock/dist/build/mv3-data
-          echo "SUMMARY snapshot.files: $(find "$SNAP" -type f | wc -l)"
-          echo "SUMMARY snapshot.bytes: $(du -sb "$SNAP" | cut -f1)"
-          echo "SUMMARY snapshot.treeHash: $(tools/tree-hash.sh "$SNAP")"
-          ( cd "$SNAP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) > reports/list-snapshot.sha256
-          tar --sort=name --mtime='2026-01-01 00:00:00Z' --owner=0 --group=0 --numeric-owner \
-            -C "$SNAP" -czf out/list-snapshot.tar.gz .
-      - name: License inventory of the snapshot
-        run: |
-          node tools/list-licenses.mjs \
-            --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json \
-            --snapshot .work/upstream/uBlock/dist/build/mv3-data --out reports
-      - name: Offline rebuild twice from the snapshot (no network namespace)
-        working-directory: .work/upstream/uBlock
-        run: |
-          NODE_DIR="$(dirname "$(command -v node)")"
-          for n in 1 2; do
-            sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" \
-              bash tools/make-mv3.sh chromium 2026.1.1 > "$GITHUB_WORKSPACE/reports/offline-build-$n.log" 2>&1 \
-              || { tail -30 "$GITHUB_WORKSPACE/reports/offline-build-$n.log"; exit 1; }
-            rm -rf "dist/build/offline-$n"
-            cp -R dist/build/uBOLite.chromium "dist/build/offline-$n"
-            echo "SUMMARY offlineBuild.$n.treeHash: $("$GITHUB_WORKSPACE/tools/tree-hash.sh" "dist/build/offline-$n" log.txt)"
-            echo "SUMMARY offlineBuild.$n.files: $(find "dist/build/offline-$n" -type f | wc -l)"
-          done
-          if diff -rq -x log.txt dist/build/offline-1 dist/build/offline-2 > "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt"; then
-            echo "SUMMARY offlineBuild.reproducible: true"
-          else
-            echo "SUMMARY offlineBuild.reproducible: false ($(wc -l < "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt") differing entries)"
-            head -20 "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt"
-          fi
-          # Upstream gives one generated function a random name on every build
-          # (src/js/make-scriptlets.js, zeta_<uuid>). Compare again with that name masked.
-          for n in 1 2; do
-            rm -rf "dist/build/masked-$n"; cp -R "dist/build/offline-$n" "dist/build/masked-$n"
-            grep -rlE 'zeta_[0-9a-f]{32}' "dist/build/masked-$n" | xargs -r sed -i -E 's/zeta_[0-9a-f]{32}/zeta_MASKED/g'
-          done
-          if diff -rq -x log.txt dist/build/masked-1 dist/build/masked-2 > /dev/null; then
-            echo "SUMMARY offlineBuild.reproducibleWithRandomNameMasked: true"
-          else
-            echo "SUMMARY offlineBuild.reproducibleWithRandomNameMasked: false"
-          fi
-          rm -rf dist/build/masked-1 dist/build/masked-2
-      - name: Compare with the official prebuilt package
-        run: |
-          B=.work/upstream/uBlock/dist/build/offline-1
-          P=.work/upstream/uBOL-home/chromium
-          diff -rq "$B" "$P" > reports/ubol-build-vs-prebuilt.txt || true
-          echo "SUMMARY vsPrebuilt.differingEntries: $(wc -l < reports/ubol-build-vs-prebuilt.txt)"
-          echo "SUMMARY vsPrebuilt.outsideRulesets: $(grep -v -c -E '/rulesets[/:]' reports/ubol-build-vs-prebuilt.txt || true)"
-          grep -v -E '/rulesets[/:]' reports/ubol-build-vs-prebuilt.txt | sed 's#.work/upstream/##g' | head -40 || true
-      - name: Package
-        run: |
-          ( cd .work/upstream/uBlock/dist/build/offline-1 && zip -qr -X "$GITHUB_WORKSPACE/out/uBOLite-unmodified.chromium.zip" . )
-          ( cd out && sha256sum * | tee SHA256SUMS.txt )
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: ubol-unmodified-build
-          path: |
-            out/
-            reports/
           retention-days: 30

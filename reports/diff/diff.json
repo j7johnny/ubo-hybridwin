@@ -10,6 +10,15 @@
    },
    "ready": true
   },
+  "C": {
+   "browserName": "chromium",
+   "browser": "158.0.8127.88",
+   "extension": {
+    "name": "Hybrid Blocker (unofficial)",
+    "version": "0.1.0"
+   },
+   "ready": true
+  },
   "D": {
    "browserName": "chromium",
    "browser": "158.0.8127.88",
@@ -52,11 +61,11 @@
    "no-oracle": 4
   },
   "C": {
-   "consistent": 0,
+   "consistent": 12,
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 12,
+   "not-run": 0,
    "no-oracle": 4
   }
  },
@@ -73,9 +82,9 @@
     "undetermined": 12
    },
    "B~C": {
-    "same": 0,
+    "same": 12,
     "different": 0,
-    "undetermined": 12
+    "undetermined": 0
    }
   },
   "cosmetic": {
@@ -90,9 +99,9 @@
     "undetermined": 4
    },
    "B~C": {
-    "same": 0,
+    "same": 4,
     "different": 0,
-    "undetermined": 4
+    "undetermined": 0
    }
   }
  },
@@ -109,8 +118,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -125,8 +134,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -141,8 +150,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -157,8 +166,8 @@
    "A_vs_oracle": "not-run",
    "B": "allowed",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "allowed",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -173,8 +182,8 @@
    "A_vs_oracle": "not-run",
    "B": "allowed",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "allowed",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -189,8 +198,8 @@
    "A_vs_oracle": "not-run",
    "B": "allowed",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "allowed",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -205,8 +214,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -221,8 +230,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -237,8 +246,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -253,8 +262,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -269,8 +278,8 @@
    "A_vs_oracle": "not-run",
    "B": "blocked",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "blocked",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -285,8 +294,8 @@
    "A_vs_oracle": "not-run",
    "B": "allowed",
    "B_vs_oracle": "consistent",
-   "C": "not-run",
-   "C_vs_oracle": "not-run",
+   "C": "allowed",
+   "C_vs_oracle": "consistent",
    "D": "allowed"
   },
   {
@@ -301,7 +310,7 @@
    "A_vs_oracle": "no-oracle",
    "B": "visible",
    "B_vs_oracle": "no-oracle",
-   "C": "not-run",
+   "C": "visible",
    "C_vs_oracle": "no-oracle",
    "D": "visible"
   },
@@ -317,7 +326,7 @@
    "A_vs_oracle": "no-oracle",
    "B": "visible",
    "B_vs_oracle": "no-oracle",
-   "C": "not-run",
+   "C": "visible",
    "C_vs_oracle": "no-oracle",
    "D": "visible"
   },
@@ -333,7 +342,7 @@
    "A_vs_oracle": "no-oracle",
    "B": "visible",
    "B_vs_oracle": "no-oracle",
-   "C": "not-run",
+   "C": "visible",
    "C_vs_oracle": "no-oracle",
    "D": "visible"
   },
@@ -349,7 +358,7 @@
    "A_vs_oracle": "no-oracle",
    "B": "visible",
    "B_vs_oracle": "no-oracle",
-   "C": "not-run",
+   "C": "visible",
    "C_vs_oracle": "no-oracle",
    "D": "visible"
   }

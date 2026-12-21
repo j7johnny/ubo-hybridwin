@@ -14,7 +14,10 @@
     "test:engine": "node tests/engine/snfe-smoke.mjs .work/engine .work/upstream/uAssets",
     "test:probe": "node tests/probe/run-probe.mjs --engine .work/engine --uassets .work/upstream/uAssets --out reports/probe.json",
     "test:diff": "bash tests/diff/run-all.sh",
-    "clean": "node tools/clean.mjs"
+    "clean": "node tools/clean.mjs",
+    "lists": "bash tools/fetch-lists.sh",
+    "build:hybrid": "bash tools/build-hybrid.sh",
+    "test:hybrid": "node tests/hybrid/smoke.mjs --ext \"${HYBRID_EXT:-dist/hybrid-chromium}\" --out reports/hybrid-smoke.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

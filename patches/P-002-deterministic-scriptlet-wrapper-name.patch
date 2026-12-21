@@ -1,0 +1,37 @@
+diff --git a/src/js/make-scriptlets.js b/src/js/make-scriptlets.js
+index d507cef..ec2c7f4 100644
+--- a/src/js/make-scriptlets.js
++++ b/src/js/make-scriptlets.js
+@@ -317,10 +317,31 @@ export function commitFramework(beginTemplate, endTemplate, secret) {
+ 
+ /******************************************************************************/
+ 
++// uBO Hybrid P-002: deterministic, synchronous 128-bit string hash (cyrb128
++// mixing). Used only to name generated wrapper functions; not cryptographic.
++function stableHex128(str) {
++    let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
++    for ( let i = 0; i < str.length; i++ ) {
++        const k = str.charCodeAt(i);
++        h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
++        h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
++        h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
++        h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
++    }
++    h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
++    h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
++    h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
++    h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
++    h1 ^= h2 ^ h3 ^ h4; h2 ^= h1; h3 ^= h1; h4 ^= h1;
++    return [ h1, h2, h3, h4 ].map(h => (h >>> 0).toString(16).padStart(8, '0')).join('');
++}
++
+ export function importScriptlet(details) {
+     const funcBody = details.code.replace(/\/\*.+?\*\//gs, '').trim();
+-    const funcName = `zeta_${globalThis.crypto.randomUUID().replaceAll('-', '')}`;
+     const { name } = details;
++    // uBO Hybrid P-002: derive the wrapper name from its content instead of
++    // a random UUID, so that identical inputs give byte-identical builds.
++    const funcName = `zeta_${stableHex128(`${name}\n${funcBody}`)}`;
+     const code = /^function\s+[^(]+\(.*?\)\s*\{.*\}$/s.test(funcBody)
+         ? `function ${funcName}(...args) { // ${name}\n(${funcBody})(...args)\n}`
+         : `function ${funcName}() { // ${name}\n${funcBody}\n}`;
