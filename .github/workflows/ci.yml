@@ -146,7 +146,12 @@ jobs:
         run: |
           ( cd .work/dl && sha256sum -c hybrid-chromium-*.zip.sha256 )
           mkdir -p .work/hybrid-ext
-          unzip -q .work/dl/hybrid-chromium-*.zip -d .work/hybrid-ext
+          if command -v unzip >/dev/null; then
+            unzip -q .work/dl/hybrid-chromium-*.zip -d .work/hybrid-ext
+          else
+            7z x -y -o.work/hybrid-ext .work/dl/hybrid-chromium-*.zip > /dev/null
+          fi
+          test -f .work/hybrid-ext/manifest.json
           echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
       - run: npm run engine
       - run: npm run test:engine | tee reports/engine-smoke.json

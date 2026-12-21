@@ -7,3 +7,7 @@
 node_modules/
 dist/
 artifacts/
+# Test evidence is produced by CI (job logs and artifacts), not committed.
+# reports/local/ is the hand-off folder for checks run on a real Windows machine.
+reports/*
+!reports/local/
