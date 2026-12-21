@@ -46,3 +46,17 @@
 
 ## D6 Proxy 上下文傳遞
 採用 DNR `modifyHeaders` 標記 header（tab、resource type），由 proxy 讀取後移除。HTTP 已驗證，HTTPS 待 Proxy 階段驗證。
+
+## D7 清單快照以 GitHub Release 保存（2026-12-21 使用者決定）
+手動觸發的 workflow 產生快照並發布為 prerelease；`lists.lock.json` 鎖定採用的版本。建置不連網。
+
+## D8 固定上游的隨機包裝函式名稱（2026-12-21 使用者決定）
+Patch P-002 以內容雜湊取代隨機 UUID，使建置逐位元可重現。
+
+## D9 身分與品牌
+- 產品名稱與圖示不使用「uBlock」「uBO」字樣與上游圖示；目前為暫定值，集中於 `hybrid/branding.json`。
+- Extension ID 由 manifest `key` 固定；私鑰已銷毀。
+- 產物內含非官方聲明與建置來源資訊。
+
+## D10 移除向上游回報的功能
+非官方修改版不把使用者導向 uBlock Origin 的 issue tracker。

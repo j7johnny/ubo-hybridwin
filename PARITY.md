@@ -68,3 +68,17 @@ C 組（Hybrid）尚不存在，狀態欄仍為「未測試」。以下為參考
 
 - F03 的 3 個差異是目前唯一量測到的 uBO / uBOL 行為差異：uBOL 在新安裝的預設設定下未隱藏 EasyList 通用 cosmetic 規則對應的元素。
 - 樣本 16 個案例，不構成比例。Scriptlet、redirect、removeparam、CSP、動態規則等類別尚無案例。
+
+## 2026-12-21 Phase 1 實測：C 組（Hybrid 0.1.0）首次量測
+
+環境：Chrome for Testing 159.0.8154.112；CI run 50831892941；兩個 runner 結果相同。狀態以這 16 個案例為限。
+
+| ID | 功能 | 狀態（僅就已測案例） | 測試 | C 與 A（Firefox uBO） | C 與 B（uBOL） |
+|---|---|---|---|---|---|
+| F01 | 靜態網路規則 | 部分相容：已測案例一致，未測類別多 | DIFF-02 network（12） | 12 相同 | 12 相同 |
+| F03 | Cosmetic | 部分相容：通用規則不一致 | DIFF-02 cosmetic（4） | 1 相同、3 不同 | 4 相同 |
+| F04 | Popup／Dashboard | 未測試（僅確認頁面可開啟且無錯誤） | HYB-SMOKE-01 | — | — |
+| 其餘 | F02、F05–F12 | 未測試 | — | — | — |
+
+- F03 的 3 個差異：Hybrid 與 uBOL 相同，在預設的 Optimal 模式下未隱藏通用 cosmetic 規則對應的元素；uBO 會隱藏。Dashboard 的模式說明寫明 Complete 模式才包含 generic 過濾，但尚未切換模式實測。
+- 未知數：0（16 個案例全部可判定）。

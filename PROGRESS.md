@@ -69,3 +69,15 @@
 - `reports/` 內提交的是雲端容器（Playwright Chromium 158）的執行結果，不含 Firefox 組；CI 的結果以 `docs/PHASE0C-REPORT.md` 與 job log 為準。
 - 待決定：清單快照的長期保存位置；Hybrid 發行建置是否固定上游的隨機名稱。
 - 下一步：Phase 1（Hybrid 擴充基礎）。依路線圖規定，等待使用者審核後才開始。
+
+## 2026-12-21 — Phase 1（Hybrid 擴充基礎）：完成，等待審核
+
+- 使用者決定：清單快照以 GitHub Release 保存；固定上游的隨機名稱；開始 Phase 1。
+- 分支 `claude/phase-1`；CI run 50829189772（Windows 解壓失敗）、50829771256（Windows 冒煙測試失敗）、50830342812、50831213915、50831892941（最後三次全數成功）。快照 workflow run 50828251778。
+- 通過：BUILD-03（離線、可重現，且雲端容器與 runner 的 ZIP 雜湊相同）、BUILD-04（過濾資料與未修改建置相同）、HYB-SMOKE-01（兩平台 14/14）、DIFF-02 C 組（與 B 組 16/16 相同）。
+- 途中修正的問題：Windows runner 沒有 `unzip`；npm script 在 Windows 由 `cmd.exe` 執行，不展開 bash 變數語法；先前提交進 repo 的 `reports/` 在步驟失敗時被摘要步驟誤讀為當次結果（已停止追蹤 `reports/`，僅保留 `reports/local/`）；About 聲明的排版；ZIP 內的檔案權限使跨環境雜湊不同（已正規化）。
+- 未通過 / 未知 / 未執行：品牌版 Chrome 載入；`chrome.userScripts` 路徑；C 與 A 的 3 個 cosmetic 差異（繼承自 uBOL，未處理）；H1；INV-01；清單散布條款。
+- 已發布：GitHub prerelease `lists-20261221-1459`（清單快照，建置輸入資料，非可安裝產物）。Hybrid 擴充本身**尚未**發布為 Release。
+- 新增：`patches/P-002-*.patch`、`hybrid/branding.json`、`hybrid/img/`、`tools/build-hybrid.sh`、`tools/transform-hybrid.mjs`、`tools/fetch-lists.sh`、`tools/make-icons.py`、`tests/hybrid/smoke.mjs`、`lists.lock.json`、`.github/workflows/list-snapshot.yml`、`docs/PHASE1-REPORT.md`。
+- 注意：較早的階段報告提到的 `reports/*.json` 已不在 repo 內，可在 git 歷史（commit `918b953` 及之前）找到。
+- 下一步：Phase 2（擴充內 Shadow Engine + Logger）。開始前須先處理隱私說明。等待使用者審核。
