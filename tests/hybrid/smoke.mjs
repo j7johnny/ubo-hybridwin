@@ -1,6 +1,7 @@
 // Smoke test of the built Hybrid extension in Chromium.
-// Usage: node tests/hybrid/smoke.mjs --ext <unpacked dir> --out <json>
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// Usage: node tests/hybrid/smoke.mjs [--ext <unpacked dir>] --out <json>
+// Without --ext: $HYBRID_EXT, else dist/hybrid-chromium.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,11 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
-const ext = resolve(arg('ext'));
+const ext = resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`);
+if ( existsSync(`${ext}/manifest.json`) === false ) {
+    console.error(`No extension at ${ext}`);
+    process.exit(2);
+}
 const out = resolve(arg('out'));
 const brand = JSON.parse(readFileSync(`${root}/hybrid/branding.json`, 'utf8'));
 const profile = `${root}/.profiles/hybrid-smoke`;
