@@ -90,10 +90,10 @@ log.push('reporter: report.html and js/report.js removed, popup button hidden');
 // 5. About pane: state clearly what this is (GPL section 5a notice of modification).
 const notice = [
     '<div class="liul" id="hybridNotice">',
-    `<div class="li"><b>${esc(brand.name)}</b> is an unofficial, modified build of uBlock Origin Lite.`,
-    'It is not affiliated with or endorsed by uBlock Origin or Raymond Hill. Do not report problems with this build to the uBlock Origin projects.</div>',
+    `<div class="li"><span><b>${esc(brand.name)}</b> is an unofficial, modified build of uBlock Origin Lite.`,
+    'It is not affiliated with or endorsed by uBlock Origin or Raymond Hill. Do not report problems with this build to the uBlock Origin projects.</span></div>',
     `<div class="li"><a href="${esc(brand.homepage)}" target="_blank">Source code, changes and issue tracker of this build</a></div>`,
-    `<div class="li">Based on gorhill/uBlock ${esc(String(info.upstreamCommit ?? 'unknown').slice(0, 12))}; filter lists ${esc(info.listsTag ?? 'unknown')}. License: GPL-3.0-or-later.</div>`,
+    `<div class="li"><span>Based on gorhill/uBlock ${esc(String(info.upstreamCommit ?? 'unknown').slice(0, 12))}; filter lists ${esc(info.listsTag ?? 'unknown')}. License: GPL-3.0-or-later.</span></div>`,
     '</div>',
 ].join('\n        ');
 edit('dashboard.html', t => replaceOnce(t,
