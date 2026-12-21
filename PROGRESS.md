@@ -46,7 +46,7 @@
 - 使用者建立 `j7johnny/ubo-hybridwin` 並要求推送與執行 CI。已推送到 `main`。
 - CI run 50792967285、50793327363：`verify (ubuntu-24.04)`、`verify (windows-2025)`、`build official uBOL` 皆成功。細節見 `docs/PHASE0B-REPORT.md` 第 7 節。
 - 現況更新：CI-01 通過；BUILD-01 通過（不可重現，清單為即時下載）；Windows runner 上的引擎與探測測試通過。
-- 仍未完成：A 組（Firefox + uBO）；HTTPS fixture；假設 H1（兩個平台 headless 皆未知）；INV-01 本機盤點；清單授權清冊；`rulesets/` 差異分析；CI 的 Chromium（153）落後穩定版（159），本次提交把 Playwright 升到 1.66.1，其內附 Chromium 版本待下一次 CI 確認。
+- 仍未完成：A 組（Firefox + uBO）；HTTPS fixture；假設 H1（兩個平台 headless 皆未知）；INV-01 本機盤點；清單授權清冊；`rulesets/` 差異分析；CI 的 Chromium（153）落後穩定版（159），已把 Playwright 升到 1.66.1（run 50793765661，Chromium 161，比穩定版新）；尚未對準穩定版。
 - 限制：雲端工作階段無法下載 CI artifact（網路設定不允許該主機），目前靠 job log 的 `SUMMARY` 行讀取結果。
 - 決策更新：系統匣圖示列為有常駐程式時的必要驗收項目（`docs/DECISIONS.md` D3）。
 - 新增 `docs/LOCAL-SESSION.md`：本機工作階段以 repo 為交接管道。

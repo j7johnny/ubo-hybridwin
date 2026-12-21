@@ -141,6 +141,8 @@ Repo：`j7johnny/ubo-hybridwin`（公開）。以下數據讀自 job log 的 `SU
 | 假設 H1（reload 重新索引） | 未知（擴充功能未恢復） | 未知（擴充功能未恢復） |
 | DIFF-01 B 組 | 8 一致、0 未知 | 8 一致、0 未知 |
 
-CI 上 NET-002、NET-007 的基準組有收到請求，因此 B 組 8 個案例全部可判定。雲端容器中這兩個案例為 unknown 的原因未查明；第 5 節「推測為 HSTS」的說法沒有得到 CI 結果支持。
+NET-002、NET-007 的結果隨 Chromium 版本而異：153 的基準組有收到這兩個請求（B 組 8 個案例全部可判定），158（雲端容器）與 161（第三次執行）的基準組都沒收到，B 組為 6 一致、2 未知。這與「較新版本把這些網域的 HTTP 請求升級為 HTTPS」的推測相符，但升級機制本身未查證。結論不變：fixture 必須支援 HTTPS。
+
+第三次執行 [50793765661](https://github.com/j7johnny/ubo-hybridwin/actions/runs/50793765661)：Playwright 升至 1.66.1，內附 Chromium 161.0.8219.4（比穩定版 159 新）。三個 job 成功；兩平台引擎皆 130,715 條；探測測試無錯誤。CI 目前沒有對準穩定版的瀏覽器，改用 Chrome for Testing 穩定版是 Phase 0c 的工作。
 
 BUILD-01（從鎖定的原始碼建置官方 uBOL，未修改）：成功，版本 2026.1221.1145，ZIP SHA-256 `99c0bff183eac90a40809d83129344629f1b598e143aa8172f24ed4f47500998`。與官方預建版相比共 196 個檔案不同；在 `rulesets/` 與 `_locales/` 以外只有 `log.txt`、`manifest.json`，以及多出的 `rulesets/debug`。`rulesets/` 與 `_locales/` 內的差異尚未逐檔分析（預期來自建置時抓取的清單較新，未驗證）。此建置會即時下載清單，因此不可重現；離線清單快照是 Phase 0c 的工作。
