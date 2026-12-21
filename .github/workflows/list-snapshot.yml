@@ -1,0 +1,71 @@
+# Publishes a snapshot of every filter list the upstream uBOL build downloads,
+# as a GitHub Release asset. Run manually. Builds read the snapshot recorded
+# in lists.lock.json and never download lists themselves.
+name: list-snapshot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # create the release that holds the snapshot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+      - run: npm run upstream
+      - name: Online upstream build (populates the list cache)
+        working-directory: .work/upstream/uBlock
+        run: |
+          git submodule update --init --depth 1
+          bash tools/make-mv3.sh chromium
+      - name: Package snapshot
+        id: pkg
+        run: |
+          SNAP=.work/upstream/uBlock/dist/build/mv3-data
+          TAG="lists-$(date -u +%Y%m%d-%H%M)"
+          mkdir -p out reports
+          ( cd "$SNAP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) > out/list-snapshot.files.sha256
+          tar --sort=name --mtime='2026-01-01 00:00:00Z' --owner=0 --group=0 --numeric-owner \
+            -C "$SNAP" -czf out/list-snapshot.tar.gz .
+          node tools/list-licenses.mjs \
+            --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json \
+            --snapshot "$SNAP" --out out
+          SHA="$(sha256sum out/list-snapshot.tar.gz | cut -d' ' -f1)"
+          UBO="$(git -C .work/upstream/uBlock rev-parse HEAD)"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "SUMMARY snapshot.tag: $TAG"
+          echo "SUMMARY snapshot.sha256: $SHA"
+          echo "SUMMARY snapshot.files: $(wc -l < out/list-snapshot.files.sha256)"
+          echo "SUMMARY snapshot.bytes: $(stat -c %s out/list-snapshot.tar.gz)"
+          echo "SUMMARY snapshot.upstreamCommit: $UBO"
+          {
+            echo "Filter list snapshot for reproducible builds. This is build input data, not an installable product."
+            echo
+            echo "- Created (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "- Produced by the unmodified upstream build of gorhill/uBlock at \`$UBO\`"
+            echo "- \`list-snapshot.tar.gz\` SHA-256: \`$SHA\`"
+            echo "- \`list-snapshot.files.sha256\`: per-file hashes"
+            echo "- \`list-licenses.csv\` / \`.json\`: license line each list declares in its own header"
+            echo
+            echo "The lists are the work of their respective authors and remain under their own licenses."
+            echo "Unofficial project; not affiliated with uBlock Origin."
+          } > out/notes.md
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.pkg.outputs.tag }}
+        run: |
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Filter list snapshot $TAG" --notes-file out/notes.md --prerelease --latest=false \
+            out/list-snapshot.tar.gz out/list-snapshot.files.sha256 out/list-licenses.csv out/list-licenses.json
+          echo "SUMMARY snapshot.url: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/list-snapshot.tar.gz"
