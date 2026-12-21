@@ -1,5 +1,5 @@
 {
- "caseCount": 12,
+ "caseCount": 16,
  "groups": {
   "B": {
    "browserName": "chromium",
@@ -40,45 +40,68 @@
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 12
+   "not-run": 12,
+   "no-oracle": 4
   },
   "B": {
    "consistent": 12,
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 0
+   "not-run": 0,
+   "no-oracle": 4
   },
   "C": {
    "consistent": 0,
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 12
+   "not-run": 12,
+   "no-oracle": 4
   }
  },
  "pairwise": {
-  "A~B": {
-   "same": 0,
-   "different": 0,
-   "undetermined": 12
+  "network": {
+   "A~B": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 12
+   },
+   "A~C": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 12
+   },
+   "B~C": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 12
+   }
   },
-  "A~C": {
-   "same": 0,
-   "different": 0,
-   "undetermined": 12
-  },
-  "B~C": {
-   "same": 0,
-   "different": 0,
-   "undetermined": 12
+  "cosmetic": {
+   "A~B": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 4
+   },
+   "A~C": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 4
+   },
+   "B~C": {
+    "same": 0,
+    "different": 0,
+    "undetermined": 4
+   }
   }
  },
  "rows": [
   {
    "id": "NET-001",
+   "kind": "network",
    "type": "script",
-   "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+   "target": "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
    "A0": "not-run",
@@ -92,8 +115,9 @@
   },
   {
    "id": "NET-002",
+   "kind": "network",
    "type": "script",
-   "url": "https://www.google-analytics.com/analytics.js",
+   "target": "https://www.google-analytics.com/analytics.js",
    "oracle": "block",
    "oracleFilter": "||google-analytics.com^",
    "A0": "not-run",
@@ -107,8 +131,9 @@
   },
   {
    "id": "NET-003",
+   "kind": "network",
    "type": "image",
-   "url": "https://ad.doubleclick.net/pixel.gif",
+   "target": "https://ad.doubleclick.net/pixel.gif",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
    "A0": "not-run",
@@ -122,8 +147,9 @@
   },
   {
    "id": "NET-004",
+   "kind": "network",
    "type": "script",
-   "url": "https://fixture-site.test/app.js",
+   "target": "https://fixture-site.test/app.js",
    "oracle": "noop",
    "oracleFilter": "",
    "A0": "not-run",
@@ -137,8 +163,9 @@
   },
   {
    "id": "NET-005",
+   "kind": "network",
    "type": "image",
-   "url": "https://cdn.fixture-site.test/photo.png",
+   "target": "https://cdn.fixture-site.test/photo.png",
    "oracle": "noop",
    "oracleFilter": "",
    "A0": "not-run",
@@ -152,8 +179,9 @@
   },
   {
    "id": "NET-006",
+   "kind": "network",
    "type": "script",
-   "url": "https://static.fixture-site.test/ads/banner_ad.js",
+   "target": "https://static.fixture-site.test/ads/banner_ad.js",
    "oracle": "noop",
    "oracleFilter": "",
    "A0": "not-run",
@@ -167,8 +195,9 @@
   },
   {
    "id": "NET-007",
+   "kind": "network",
    "type": "image",
-   "url": "https://www.facebook.com/tr?id=1&ev=PageView",
+   "target": "https://www.facebook.com/tr?id=1&ev=PageView",
    "oracle": "block",
    "oracleFilter": "||facebook.com/tr?",
    "A0": "not-run",
@@ -182,8 +211,9 @@
   },
   {
    "id": "NET-008",
+   "kind": "network",
    "type": "sub_frame",
-   "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x",
+   "target": "https://googleads.g.doubleclick.net/pagead/ads?client=x",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
    "A0": "not-run",
@@ -197,8 +227,9 @@
   },
   {
    "id": "NET-009",
+   "kind": "network",
    "type": "script",
-   "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST",
+   "target": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST",
    "oracle": "block",
    "oracleFilter": "||googletagmanager.com^",
    "A0": "not-run",
@@ -212,8 +243,9 @@
   },
   {
    "id": "NET-010",
+   "kind": "network",
    "type": "script",
-   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
+   "target": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
    "oracle": "block",
    "oracleFilter": "||googlesyndication.com^",
    "A0": "not-run",
@@ -227,8 +259,9 @@
   },
   {
    "id": "NET-011",
+   "kind": "network",
    "type": "script",
-   "url": "https://static.hotjar.com/c/hotjar-1.js",
+   "target": "https://static.hotjar.com/c/hotjar-1.js",
    "oracle": "block",
    "oracleFilter": "||hotjar.com^",
    "A0": "not-run",
@@ -242,8 +275,9 @@
   },
   {
    "id": "NET-012",
+   "kind": "network",
    "type": "image",
-   "url": "https://other-site.test/images/logo.png",
+   "target": "https://other-site.test/images/logo.png",
    "oracle": "noop",
    "oracleFilter": "",
    "A0": "not-run",
@@ -254,6 +288,70 @@
    "C": "not-run",
    "C_vs_oracle": "not-run",
    "D": "allowed"
+  },
+  {
+   "id": "COS-001",
+   "kind": "cosmetic",
+   "type": "",
+   "target": ".sponsored-ad",
+   "oracle": "n/a",
+   "oracleFilter": "",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "no-oracle",
+   "B": "visible",
+   "B_vs_oracle": "no-oracle",
+   "C": "not-run",
+   "C_vs_oracle": "no-oracle",
+   "D": "visible"
+  },
+  {
+   "id": "COS-002",
+   "kind": "cosmetic",
+   "type": "",
+   "target": "#ad_banner",
+   "oracle": "n/a",
+   "oracleFilter": "",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "no-oracle",
+   "B": "visible",
+   "B_vs_oracle": "no-oracle",
+   "C": "not-run",
+   "C_vs_oracle": "no-oracle",
+   "D": "visible"
+  },
+  {
+   "id": "COS-003",
+   "kind": "cosmetic",
+   "type": "",
+   "target": ".ad-slot",
+   "oracle": "n/a",
+   "oracleFilter": "",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "no-oracle",
+   "B": "visible",
+   "B_vs_oracle": "no-oracle",
+   "C": "not-run",
+   "C_vs_oracle": "no-oracle",
+   "D": "visible"
+  },
+  {
+   "id": "COS-004",
+   "kind": "cosmetic",
+   "type": "",
+   "target": ".article-body",
+   "oracle": "n/a",
+   "oracleFilter": "",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "no-oracle",
+   "B": "visible",
+   "B_vs_oracle": "no-oracle",
+   "C": "not-run",
+   "C_vs_oracle": "no-oracle",
+   "D": "visible"
   }
  ]
 }

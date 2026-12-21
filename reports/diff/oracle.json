@@ -61,6 +61,18 @@
   },
   "NET-012": {
    "decision": "noop"
+  },
+  "COS-001": {
+   "decision": "n/a"
+  },
+  "COS-002": {
+   "decision": "n/a"
+  },
+  "COS-003": {
+   "decision": "n/a"
+  },
+  "COS-004": {
+   "decision": "n/a"
   }
  }
 }

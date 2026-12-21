@@ -74,11 +74,17 @@ try {
         await wd('POST', `/session/${sessionId}/moz/addon/install`, { path: xpi, temporary: true });
         report.extension = { file: xpi.split(/[\\/]/).pop(), sha256: createHash('sha256').update(bytes).digest('hex') };
     }
+    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector }));
+    let hidden = [];
     const loadOnce = async () => {
         fixture.take();
         await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
         await wd('POST', `/session/${sessionId}/url`, { url: spec.page });
-        await sleep(1000);
+        await sleep(1500);
+        hidden = await wd('POST', `/session/${sessionId}/execute/sync`, {
+            script: `return ((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })))(arguments[0]);`,
+            args: [ cosmetic ],
+        });
         return new Set(fixture.take());
     };
     const canary = spec.cases.find(c => c.id === spec.canary);
@@ -93,9 +99,10 @@ try {
     }
     seen = await loadOnce();
     report.pageReached = seen.has(spec.page);
-    for ( const c of spec.cases ) {
+    for ( const c of spec.cases.filter(c => c.kind === 'network') ) {
         report.cases[c.id] = { reachedServer: seen.has(c.url) };
     }
+    for ( const [ id, isHidden ] of hidden ) { report.cases[id] = { hidden: isHidden }; }
     report.refusedTunnels = fixture.refused().length;
 } catch (e) {
     report.error = `${String(e?.message ?? e).slice(0, 1000)} | geckodriver: ${geckoErr.slice(-500)}`;

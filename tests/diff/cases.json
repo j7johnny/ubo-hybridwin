@@ -3,17 +3,105 @@
   "page": "https://fixture-site.test/",
   "canary": "NET-001",
   "cases": [
-    { "id": "NET-001", "kind": "network", "type": "script", "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js" },
-    { "id": "NET-002", "kind": "network", "type": "script", "url": "https://www.google-analytics.com/analytics.js" },
-    { "id": "NET-003", "kind": "network", "type": "image",  "url": "https://ad.doubleclick.net/pixel.gif" },
-    { "id": "NET-004", "kind": "network", "type": "script", "url": "https://fixture-site.test/app.js" },
-    { "id": "NET-005", "kind": "network", "type": "image",  "url": "https://cdn.fixture-site.test/photo.png" },
-    { "id": "NET-006", "kind": "network", "type": "script", "url": "https://static.fixture-site.test/ads/banner_ad.js" },
-    { "id": "NET-007", "kind": "network", "type": "image",  "url": "https://www.facebook.com/tr?id=1&ev=PageView" },
-    { "id": "NET-008", "kind": "network", "type": "sub_frame", "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x" },
-    { "id": "NET-009", "kind": "network", "type": "script", "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST" },
-    { "id": "NET-010", "kind": "network", "type": "script", "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js" },
-    { "id": "NET-011", "kind": "network", "type": "script", "url": "https://static.hotjar.com/c/hotjar-1.js" },
-    { "id": "NET-012", "kind": "network", "type": "image",  "url": "https://other-site.test/images/logo.png" }
+    {
+      "id": "NET-001",
+      "kind": "network",
+      "type": "script",
+      "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js"
+    },
+    {
+      "id": "NET-002",
+      "kind": "network",
+      "type": "script",
+      "url": "https://www.google-analytics.com/analytics.js"
+    },
+    {
+      "id": "NET-003",
+      "kind": "network",
+      "type": "image",
+      "url": "https://ad.doubleclick.net/pixel.gif"
+    },
+    {
+      "id": "NET-004",
+      "kind": "network",
+      "type": "script",
+      "url": "https://fixture-site.test/app.js"
+    },
+    {
+      "id": "NET-005",
+      "kind": "network",
+      "type": "image",
+      "url": "https://cdn.fixture-site.test/photo.png"
+    },
+    {
+      "id": "NET-006",
+      "kind": "network",
+      "type": "script",
+      "url": "https://static.fixture-site.test/ads/banner_ad.js"
+    },
+    {
+      "id": "NET-007",
+      "kind": "network",
+      "type": "image",
+      "url": "https://www.facebook.com/tr?id=1&ev=PageView"
+    },
+    {
+      "id": "NET-008",
+      "kind": "network",
+      "type": "sub_frame",
+      "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x"
+    },
+    {
+      "id": "NET-009",
+      "kind": "network",
+      "type": "script",
+      "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST"
+    },
+    {
+      "id": "NET-010",
+      "kind": "network",
+      "type": "script",
+      "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+    },
+    {
+      "id": "NET-011",
+      "kind": "network",
+      "type": "script",
+      "url": "https://static.hotjar.com/c/hotjar-1.js"
+    },
+    {
+      "id": "NET-012",
+      "kind": "network",
+      "type": "image",
+      "url": "https://other-site.test/images/logo.png"
+    },
+    {
+      "id": "COS-001",
+      "kind": "cosmetic",
+      "selector": ".sponsored-ad",
+      "html": "<div class=\"sponsored-ad\">cos-001</div>",
+      "note": "EasyList generic ##.sponsored-ad"
+    },
+    {
+      "id": "COS-002",
+      "kind": "cosmetic",
+      "selector": "#ad_banner",
+      "html": "<div id=\"ad_banner\">cos-002</div>",
+      "note": "EasyList generic ###ad_banner"
+    },
+    {
+      "id": "COS-003",
+      "kind": "cosmetic",
+      "selector": ".ad-slot",
+      "html": "<div class=\"ad-slot\">cos-003</div>",
+      "note": "EasyList generic ##.ad-slot"
+    },
+    {
+      "id": "COS-004",
+      "kind": "cosmetic",
+      "selector": ".article-body",
+      "html": "<div class=\"article-body\">cos-004</div>",
+      "note": "control: must stay visible"
+    }
   ]
 }

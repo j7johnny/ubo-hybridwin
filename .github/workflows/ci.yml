@@ -128,6 +128,18 @@ jobs:
             echo "SUMMARY offlineBuild.reproducible: false ($(wc -l < "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt") differing entries)"
             head -20 "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt"
           fi
+          # Upstream gives one generated function a random name on every build
+          # (src/js/make-scriptlets.js, zeta_<uuid>). Compare again with that name masked.
+          for n in 1 2; do
+            rm -rf "dist/build/masked-$n"; cp -R "dist/build/offline-$n" "dist/build/masked-$n"
+            grep -rlE 'zeta_[0-9a-f]{32}' "dist/build/masked-$n" | xargs -r sed -i -E 's/zeta_[0-9a-f]{32}/zeta_MASKED/g'
+          done
+          if diff -rq -x log.txt dist/build/masked-1 dist/build/masked-2 > /dev/null; then
+            echo "SUMMARY offlineBuild.reproducibleWithRandomNameMasked: true"
+          else
+            echo "SUMMARY offlineBuild.reproducibleWithRandomNameMasked: false"
+          fi
+          rm -rf dist/build/masked-1 dist/build/masked-2
       - name: Compare with the official prebuilt package
         run: |
           B=.work/upstream/uBlock/dist/build/offline-1

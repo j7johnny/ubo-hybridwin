@@ -26,6 +26,8 @@ const engine = await api.createEngine(lists);
 const label = [ 'noop', 'block', 'allow' ];
 const outData = { lists: names, filterCount: engine.getFilterCount(), cases: {} };
 for ( const c of spec.cases ) {
+    // The network engine has no opinion on cosmetic cases.
+    if ( c.kind !== 'network' ) { outData.cases[c.id] = { decision: 'n/a' }; continue; }
     const r = engine.matchRequest({ originURL: spec.page, url: c.url, type: c.type });
     outData.cases[c.id] = { decision: label[r], filter: r ? engine.toLogData()?.raw : undefined };
 }

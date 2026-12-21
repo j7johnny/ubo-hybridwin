@@ -37,11 +37,14 @@ try {
         const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
         report.extension = await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return { name: m.name, version: m.version }; });
     }
+    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector }));
+    let hidden = [];
     const loadOnce = async () => {
         fixture.take();
         const page = await context.newPage();
         await page.goto(spec.page, { waitUntil: 'load' });
-        await page.waitForTimeout(700);
+        await page.waitForTimeout(1500);
+        hidden = await page.evaluate((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })), cosmetic);
         await page.close();
         return new Set(fixture.take());
     };
@@ -55,9 +58,10 @@ try {
         await new Promise(r => setTimeout(r, 1000));
     }
     seen = await loadOnce();
-    for ( const c of spec.cases ) {
+    for ( const c of spec.cases.filter(c => c.kind === 'network') ) {
         report.cases[c.id] = { reachedServer: seen.has(c.url) };
     }
+    for ( const [ id, isHidden ] of hidden ) { report.cases[id] = { hidden: isHidden }; }
 } finally {
     await context.close();
     await fixture.close();

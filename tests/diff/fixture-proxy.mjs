@@ -10,6 +10,7 @@ export async function startFixture(spec, tlsMaterial) {
         if ( c.type === 'script' ) { return `<script src="${c.url}"></script>`; }
         if ( c.type === 'image' ) { return `<img src="${c.url}">`; }
         if ( c.type === 'sub_frame' ) { return `<iframe src="${c.url}"></iframe>`; }
+        if ( c.kind === 'cosmetic' ) { return c.html; }
         return '';
     }).join('\n');
     const page = `<!doctype html><title>fixture</title>\n${tags}`;

@@ -20,23 +20,31 @@ const order = [ 'A0', 'A', 'B', 'C', 'D' ];
 // A request only counts as blocked if the unfiltered baseline of the SAME
 // browser received it: A0 (Firefox, no extension) for A, D (Chromium) for B/C.
 const baselineOf = { A: 'A0', B: 'D', C: 'D', D: 'D', A0: 'A0' };
+const kindOf = Object.fromEntries(spec.cases.map(c => [ c.id, c.kind ]));
 const outcome = (g, id) => {
-    const base = groups[baselineOf[g]]?.cases[id]?.reachedServer;
-    const r = groups[g]?.cases[id]?.reachedServer;
     if ( groups[g] === undefined ) { return 'not-run'; }
-    if ( base !== true || r === undefined ) { return 'unknown'; }
     if ( groups[g].error ) { return 'unknown'; }
     if ( groups[g].extension && groups[g].ready !== true ) { return 'unknown'; }
-    return r ? 'allowed' : 'blocked';
+    const base = groups[baselineOf[g]]?.cases[id];
+    const r = groups[g].cases[id];
+    if ( kindOf[id] === 'cosmetic' ) {
+        // Only meaningful if the element exists and is visible without any extension.
+        if ( base?.hidden !== false || typeof r?.hidden !== 'boolean' ) { return 'unknown'; }
+        return r.hidden ? 'hidden' : 'visible';
+    }
+    if ( base?.reachedServer !== true || r?.reachedServer === undefined ) { return 'unknown'; }
+    return r.reachedServer ? 'allowed' : 'blocked';
 };
 const rows = spec.cases.map(c => {
+    const hasOracle = c.kind === 'network';
     const expected = oracle.cases[c.id].decision === 'block' ? 'blocked' : 'allowed';
-    const row = { id: c.id, type: c.type, url: c.url, oracle: oracle.cases[c.id].decision, oracleFilter: oracle.cases[c.id].filter ?? '' };
+    const row = { id: c.id, kind: c.kind, type: c.type ?? '', target: c.url ?? c.selector, oracle: oracle.cases[c.id].decision, oracleFilter: oracle.cases[c.id].filter ?? '' };
     for ( const g of order ) {
         const o = outcome(g, c.id);
         row[g] = o;
         if ( g === 'D' || g === 'A0' ) { continue; }
         row[`${g}_vs_oracle`] =
+            hasOracle === false ? 'no-oracle' :
             o === 'not-run' ? 'not-run' :
             o === 'unknown' ? 'unknown' :
             o === expected ? 'consistent' :
@@ -46,21 +54,24 @@ const rows = spec.cases.map(c => {
 });
 const summary = {};
 for ( const g of [ 'A', 'B', 'C' ] ) {
-    const s = { consistent: 0, 'missed-block': 0, 'false-block': 0, unknown: 0, 'not-run': 0 };
+    const s = { consistent: 0, 'missed-block': 0, 'false-block': 0, unknown: 0, 'not-run': 0, 'no-oracle': 0 };
     for ( const r of rows ) { s[r[`${g}_vs_oracle`]] += 1; }
     summary[g] = s;
 }
 // Direct pairwise agreement of observed outcomes (the oracle is only a cross-check).
-const pair = (x, y) => {
+const pair = (x, y, kind) => {
     const s = { same: 0, different: 0, undetermined: 0 };
-    for ( const r of rows ) {
+    for ( const r of rows.filter(r => r.kind === kind) ) {
         const a = r[x], b = r[y];
         if ( [ a, b ].some(v => v === 'unknown' || v === 'not-run') ) { s.undetermined += 1; }
         else if ( a === b ) { s.same += 1; } else { s.different += 1; }
     }
     return s;
 };
-const pairwise = { 'A~B': pair('A', 'B'), 'A~C': pair('A', 'C'), 'B~C': pair('B', 'C') };
+const pairwise = {};
+for ( const kind of [ 'network', 'cosmetic' ] ) {
+    pairwise[kind] = { 'A~B': pair('A', 'B', kind), 'A~C': pair('A', 'C', kind), 'B~C': pair('B', 'C', kind) };
+}
 const meta = Object.fromEntries(Object.entries(groups).map(([ k, v ]) => [ k, { browserName: v.browserName, browser: v.browser, extension: v.extension, ready: v.ready, error: v.error } ]));
 writeFileSync(`${dir}/diff.json`, JSON.stringify({ caseCount: rows.length, groups: meta, oracleLists: oracle.lists, summary, pairwise, rows }, null, 1));
 const cols = Object.keys(rows[0]);

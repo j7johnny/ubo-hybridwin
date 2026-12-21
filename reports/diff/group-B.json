@@ -40,6 +40,18 @@
   },
   "NET-012": {
    "reachedServer": true
+  },
+  "COS-001": {
+   "hidden": false
+  },
+  "COS-002": {
+   "hidden": false
+  },
+  "COS-003": {
+   "hidden": false
+  },
+  "COS-004": {
+   "hidden": false
   }
  },
  "ready": true,

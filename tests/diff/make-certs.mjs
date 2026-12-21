@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 export function ensureCerts(dir, spec) {
     mkdirSync(dir, { recursive: true });
-    const hosts = [ ...new Set([ spec.page, ...spec.cases.map(c => c.url) ].map(u => new URL(u).hostname)) ].sort();
+    const hosts = [ ...new Set([ spec.page, ...spec.cases.filter(c => c.url).map(c => c.url) ].map(u => new URL(u).hostname)) ].sort();
     const stamp = `${dir}/hosts.json`;
     const wanted = JSON.stringify(hosts);
     if ( existsSync(stamp) === false || readFileSync(stamp, 'utf8') !== wanted ) {
