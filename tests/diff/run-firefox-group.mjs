@@ -1,0 +1,110 @@
+// Black-box run of one Firefox group against the fixture, driven through
+// geckodriver's WebDriver HTTP API (no extra npm dependency).
+// Usage: node tests/diff/run-firefox-group.mjs --group A0|A [--xpi <file>] --out <json>
+// Env: GECKODRIVER (binary path; default "geckodriver"), FIREFOX_PATH (optional).
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ensureCerts } from './make-certs.mjs';
+import { startFixture } from './fixture-proxy.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../..');
+const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
+const group = arg('group');
+const xpi = arg('xpi') ? resolve(arg('xpi')) : undefined;
+const out = resolve(arg('out'));
+const spec = JSON.parse(readFileSync(`${here}/cases.json`, 'utf8'));
+const profile = `${root}/.profiles/diff-${group}`;
+rmSync(profile, { recursive: true, force: true });
+mkdirSync(profile, { recursive: true });
+
+const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const fixture = await startFixture(spec, ensureCerts(`${root}/.work/certs`, spec));
+const wdPort = await freePort();
+const gecko = spawn(process.env.GECKODRIVER || 'geckodriver', [ '--port', String(wdPort), '--host', '127.0.0.1' ], { stdio: [ 'ignore', 'ignore', 'pipe' ] });
+let geckoErr = '';
+gecko.stderr.on('data', d => { geckoErr = (geckoErr + d).slice(-2000); });
+const wd = async (method, path, body) => {
+    const res = await fetch(`http://127.0.0.1:${wdPort}${path}`, {
+        method, headers: { 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json();
+    if ( res.ok === false ) { throw new Error(`${method} ${path}: ${JSON.stringify(json.value).slice(0, 500)}`); }
+    return json.value;
+};
+
+const report = { group, browserName: 'firefox', extension: null, cases: {}, ready: null };
+let sessionId;
+try {
+    for ( let i = 0; i < 50; i++ ) {
+        try { if ( (await wd('GET', '/status')).ready ) { break; } } catch { /* not up yet */ }
+        await sleep(200);
+    }
+    const proxyAddr = `127.0.0.1:${fixture.port}`;
+    const ffOptions = {
+        args: [ '-headless', '-profile', profile ],
+        prefs: {
+            'app.update.auto': false,
+            'app.update.enabled': false,
+            'extensions.update.enabled': false,
+            'datareporting.policy.dataSubmissionEnabled': false,
+            'browser.cache.disk.enable': false,
+            'browser.cache.memory.enable': false,
+        },
+    };
+    if ( process.env.FIREFOX_PATH ) { ffOptions.binary = process.env.FIREFOX_PATH; }
+    const session = await wd('POST', '/session', { capabilities: { alwaysMatch: {
+        browserName: 'firefox',
+        acceptInsecureCerts: true,
+        proxy: { proxyType: 'manual', httpProxy: proxyAddr, sslProxy: proxyAddr },
+        'moz:firefoxOptions': ffOptions,
+    } } });
+    sessionId = session.sessionId;
+    report.browser = session.capabilities.browserVersion;
+    report.geckodriver = session.capabilities['moz:geckodriverVersion'];
+    if ( xpi ) {
+        const bytes = readFileSync(xpi);
+        await wd('POST', `/session/${sessionId}/moz/addon/install`, { path: xpi, temporary: true });
+        report.extension = { file: xpi.split(/[\\/]/).pop(), sha256: createHash('sha256').update(bytes).digest('hex') };
+    }
+    const loadOnce = async () => {
+        fixture.take();
+        await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
+        await wd('POST', `/session/${sessionId}/url`, { url: spec.page });
+        await sleep(1000);
+        return new Set(fixture.take());
+    };
+    const canary = spec.cases.find(c => c.id === spec.canary);
+    let seen;
+    // With an extension, wait (up to ~40 s) until the canary request stops arriving.
+    for ( let i = 0; i < (xpi ? 40 : 1); i++ ) {
+        seen = await loadOnce();
+        report.pageReached = seen.has(spec.page);
+        report.ready = xpi ? (report.pageReached && seen.has(canary.url) === false) : null;
+        if ( xpi === undefined || report.ready ) { break; }
+        await sleep(1000);
+    }
+    seen = await loadOnce();
+    report.pageReached = seen.has(spec.page);
+    for ( const c of spec.cases ) {
+        report.cases[c.id] = { reachedServer: seen.has(c.url) };
+    }
+    report.refusedTunnels = fixture.refused().length;
+} catch (e) {
+    report.error = `${String(e?.message ?? e).slice(0, 1000)} | geckodriver: ${geckoErr.slice(-500)}`;
+} finally {
+    if ( sessionId ) { await wd('DELETE', `/session/${sessionId}`).catch(() => {}); }
+    gecko.kill();
+    await fixture.close();
+}
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(report, null, 1));
+console.log(`group ${group}: ${out}${report.error ? ` ERROR ${report.error}` : ''}`);
+process.exit(report.error ? 1 : 0);

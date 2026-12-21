@@ -56,5 +56,13 @@
     "node": ">=22",
     "npm": ">=11",
     "shell": "bash (Linux)"
+  },
+  "reference_builds": {
+    "uBO_firefox": {
+      "version": "1.78.0",
+      "url": "https://github.com/gorhill/uBlock/releases/download/1.78.0/uBlock0_1.78.0.firefox.signed.xpi",
+      "sha256": "47351e2b1a14e7843153a2b8a7dc16d58b9152348abbf81562b631c818d06c2d",
+      "note": "official signed package; bundles its own copies of the default lists"
+    }
   }
 }

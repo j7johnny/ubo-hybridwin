@@ -79,7 +79,7 @@ const watchdog = setTimeout(() => {
 try {
     step('launch');
     context = await chromium.launchPersistentContext(profile, {
-        channel: 'chromium',
+        ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' }),
         headless: true,
         args: [ `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}` ],
     });

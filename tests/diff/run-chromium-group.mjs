@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureCerts } from './make-certs.mjs';
 import { startFixture } from './fixture-proxy.mjs';
 
 const require = createRequire(import.meta.url);
@@ -18,15 +19,20 @@ const spec = JSON.parse(readFileSync(`${here}/cases.json`, 'utf8'));
 const profile = `${root}/.profiles/diff-${group}`;
 rmSync(profile, { recursive: true, force: true });
 
-const fixture = await startFixture(spec);
-const args = ext ? [ `--disable-extensions-except=${ext}`, `--load-extension=${ext}` ] : [];
-const report = { group, extension: null, cases: {}, ready: null };
+const tlsMaterial = ensureCerts(`${root}/.work/certs`, spec);
+const fixture = await startFixture(spec, tlsMaterial);
+const args = [ `--ignore-certificate-errors-spki-list=${tlsMaterial.spkiSha256}` ];
+if ( ext ) { args.push(`--disable-extensions-except=${ext}`, `--load-extension=${ext}`); }
+// CHROME_PATH selects a specific build (Chrome for Testing); default is Playwright's Chromium.
+const executablePath = process.env.CHROME_PATH || undefined;
+const report = { group, extension: null, cases: {}, ready: null, browserSource: executablePath ? 'CHROME_PATH' : 'playwright-chromium' };
 const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', headless: true, args,
+    ...(executablePath ? { executablePath } : { channel: 'chromium' }), headless: true, args,
     proxy: { server: `http://127.0.0.1:${fixture.port}` },
 });
 try {
     report.browser = context.browser()?.version() ?? null;
+    report.browserName = 'chromium';
     if ( ext ) {
         const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
         report.extension = await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return { name: m.name, version: m.version }; });

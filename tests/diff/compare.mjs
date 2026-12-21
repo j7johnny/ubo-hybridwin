@@ -12,17 +12,20 @@ const load = f => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8'));
 const oracle = load('oracle.json');
 const groups = {};
 for ( const f of readdirSync(dir) ) {
-    const m = /^group-([A-D])\.json$/.exec(f);
+    const m = /^group-(A0|[A-D])\.json$/.exec(f);
     if ( m ) { groups[m[1]] = load(f); }
 }
-const order = [ 'A', 'B', 'C', 'D' ];
+const order = [ 'A0', 'A', 'B', 'C', 'D' ];
 // Observed outcome per group: blocked / allowed / unknown.
-// A request only counts as blocked if the unfiltered baseline (D) received it.
+// A request only counts as blocked if the unfiltered baseline of the SAME
+// browser received it: A0 (Firefox, no extension) for A, D (Chromium) for B/C.
+const baselineOf = { A: 'A0', B: 'D', C: 'D', D: 'D', A0: 'A0' };
 const outcome = (g, id) => {
-    const base = groups.D?.cases[id]?.reachedServer;
+    const base = groups[baselineOf[g]]?.cases[id]?.reachedServer;
     const r = groups[g]?.cases[id]?.reachedServer;
     if ( groups[g] === undefined ) { return 'not-run'; }
     if ( base !== true || r === undefined ) { return 'unknown'; }
+    if ( groups[g].error ) { return 'unknown'; }
     if ( groups[g].extension && groups[g].ready !== true ) { return 'unknown'; }
     return r ? 'allowed' : 'blocked';
 };
@@ -32,7 +35,7 @@ const rows = spec.cases.map(c => {
     for ( const g of order ) {
         const o = outcome(g, c.id);
         row[g] = o;
-        if ( g === 'D' ) { continue; }
+        if ( g === 'D' || g === 'A0' ) { continue; }
         row[`${g}_vs_oracle`] =
             o === 'not-run' ? 'not-run' :
             o === 'unknown' ? 'unknown' :
@@ -47,10 +50,21 @@ for ( const g of [ 'A', 'B', 'C' ] ) {
     for ( const r of rows ) { s[r[`${g}_vs_oracle`]] += 1; }
     summary[g] = s;
 }
-const meta = Object.fromEntries(Object.entries(groups).map(([ k, v ]) => [ k, { browser: v.browser, extension: v.extension, ready: v.ready } ]));
-writeFileSync(`${dir}/diff.json`, JSON.stringify({ caseCount: rows.length, groups: meta, oracleLists: oracle.lists, summary, rows }, null, 1));
+// Direct pairwise agreement of observed outcomes (the oracle is only a cross-check).
+const pair = (x, y) => {
+    const s = { same: 0, different: 0, undetermined: 0 };
+    for ( const r of rows ) {
+        const a = r[x], b = r[y];
+        if ( [ a, b ].some(v => v === 'unknown' || v === 'not-run') ) { s.undetermined += 1; }
+        else if ( a === b ) { s.same += 1; } else { s.different += 1; }
+    }
+    return s;
+};
+const pairwise = { 'A~B': pair('A', 'B'), 'A~C': pair('A', 'C'), 'B~C': pair('B', 'C') };
+const meta = Object.fromEntries(Object.entries(groups).map(([ k, v ]) => [ k, { browserName: v.browserName, browser: v.browser, extension: v.extension, ready: v.ready, error: v.error } ]));
+writeFileSync(`${dir}/diff.json`, JSON.stringify({ caseCount: rows.length, groups: meta, oracleLists: oracle.lists, summary, pairwise, rows }, null, 1));
 const cols = Object.keys(rows[0]);
 const csv = [ cols.join(',') ].concat(rows.map(r => cols.map(k => `"${String(r[k]).replace(/"/g, '""')}"`).join(','))).join('\n');
 writeFileSync(`${dir}/diff.csv`, csv + '\n');
-console.log(JSON.stringify({ groups: meta, summary }, null, 1));
-for ( const r of rows ) { console.log([ r.id, r.oracle, `A=${r.A}`, `B=${r.B}`, `C=${r.C}`, `D=${r.D}`, r.oracleFilter ].join('\t')); }
+console.log(JSON.stringify({ groups: meta, summary, pairwise }, null, 1));
+for ( const r of rows ) { console.log([ r.id, r.oracle, `A0=${r.A0}`, `A=${r.A}`, `B=${r.B}`, `C=${r.C}`, `D=${r.D}`, r.oracleFilter ].join('\t')); }

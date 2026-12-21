@@ -39,4 +39,6 @@ if ( diff ) {
     const d = JSON.parse(diff);
     line('diff.groups', d.groups);
     line('diff.summary', d.summary);
+    line('diff.pairwise', d.pairwise);
+    for ( const r of d.rows ) { line(`diff.row.${r.id}`, `oracle=${r.oracle} A0=${r.A0} A=${r.A} B=${r.B} C=${r.C} D=${r.D}`); }
 } else { line('diff', 'missing'); }

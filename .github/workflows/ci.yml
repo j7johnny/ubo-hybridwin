@@ -38,8 +38,26 @@ jobs:
           mkdir -p reports
           { node --version; npm --version; git --version; } | tee reports/tool-versions.txt
       - run: npm ci --ignore-scripts
-      - run: npx playwright install chromium
+      - name: Install Chrome for Testing (stable channel) into the workspace
+        run: |
+          OUT="$(npx @puppeteer/browsers install chrome@stable --path .cache/browsers | tail -1)"
+          echo "$OUT"
+          echo "CHROME_PATH=${OUT#* }" >> "$GITHUB_ENV"
+          echo "chrome-for-testing: ${OUT%% *}" >> reports/tool-versions.txt
       - run: npm run upstream
+      - name: Fetch reference uBO package for Firefox (hash-verified)
+        run: |
+          URL="$(node -p 'require("./upstream.lock.json").reference_builds.uBO_firefox.url')"
+          SHA="$(node -p 'require("./upstream.lock.json").reference_builds.uBO_firefox.sha256')"
+          mkdir -p .work/ref
+          curl -sSfL -o .work/ref/ubo-firefox.xpi "$URL"
+          echo "$SHA  .work/ref/ubo-firefox.xpi" | sha256sum -c -
+          echo "UBO_XPI=$PWD/.work/ref/ubo-firefox.xpi" >> "$GITHUB_ENV"
+          if [ -n "${GECKOWEBDRIVER:-}" ]; then
+            if [ -f "$GECKOWEBDRIVER/geckodriver.exe" ]; then G="$GECKOWEBDRIVER/geckodriver.exe"; else G="$GECKOWEBDRIVER/geckodriver"; fi
+            echo "GECKODRIVER=$G" >> "$GITHUB_ENV"
+            "$G" --version | head -1 | tee -a reports/tool-versions.txt
+          fi
       - run: npm run engine
       - run: npm run test:engine | tee reports/engine-smoke.json
       - run: npm run test:probe
@@ -59,8 +77,8 @@ jobs:
             SHA256SUMS.txt
           retention-days: 30
 
-  upstream-ubol-build:
-    name: build official uBOL from pinned source (unmodified)
+  ubol-build:
+    name: official uBOL from pinned source (snapshot + reproducibility)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -71,36 +89,62 @@ jobs:
         with:
           node-version: '22.x'
       - run: npm run upstream
-      - name: Build (downloads filter lists from their upstream servers)
+      - name: Online build (downloads filter lists; this creates the list snapshot)
         working-directory: .work/upstream/uBlock
         run: |
           git submodule update --init --depth 1
           make mv3-chromium
+      - name: Package the list snapshot
+        run: |
+          mkdir -p reports out
+          SNAP=.work/upstream/uBlock/dist/build/mv3-data
+          echo "SUMMARY snapshot.files: $(find "$SNAP" -type f | wc -l)"
+          echo "SUMMARY snapshot.bytes: $(du -sb "$SNAP" | cut -f1)"
+          echo "SUMMARY snapshot.treeHash: $(tools/tree-hash.sh "$SNAP")"
+          ( cd "$SNAP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) > reports/list-snapshot.sha256
+          tar --sort=name --mtime='2026-01-01 00:00:00Z' --owner=0 --group=0 --numeric-owner \
+            -C "$SNAP" -czf out/list-snapshot.tar.gz .
+      - name: License inventory of the snapshot
+        run: |
+          node tools/list-licenses.mjs \
+            --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json \
+            --snapshot .work/upstream/uBlock/dist/build/mv3-data --out reports
+      - name: Offline rebuild twice from the snapshot (no network namespace)
+        working-directory: .work/upstream/uBlock
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          for n in 1 2; do
+            sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" \
+              bash tools/make-mv3.sh chromium 2026.1.1 > "$GITHUB_WORKSPACE/reports/offline-build-$n.log" 2>&1 \
+              || { tail -30 "$GITHUB_WORKSPACE/reports/offline-build-$n.log"; exit 1; }
+            rm -rf "dist/build/offline-$n"
+            cp -R dist/build/uBOLite.chromium "dist/build/offline-$n"
+            echo "SUMMARY offlineBuild.$n.treeHash: $("$GITHUB_WORKSPACE/tools/tree-hash.sh" "dist/build/offline-$n" log.txt)"
+            echo "SUMMARY offlineBuild.$n.files: $(find "dist/build/offline-$n" -type f | wc -l)"
+          done
+          if diff -rq -x log.txt dist/build/offline-1 dist/build/offline-2 > "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt"; then
+            echo "SUMMARY offlineBuild.reproducible: true"
+          else
+            echo "SUMMARY offlineBuild.reproducible: false ($(wc -l < "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt") differing entries)"
+            head -20 "$GITHUB_WORKSPACE/reports/offline-1-vs-2.txt"
+          fi
       - name: Compare with the official prebuilt package
         run: |
-          mkdir -p reports
-          diff -rq .work/upstream/uBlock/dist/build/uBOLite.chromium .work/upstream/uBOL-home/chromium \
-            > reports/ubol-build-vs-prebuilt.txt || true
-          wc -l reports/ubol-build-vs-prebuilt.txt
-          echo "--- differences outside rulesets/ and _locales/:"
-          grep -v -E 'rulesets/|_locales/' reports/ubol-build-vs-prebuilt.txt | sed 's#.work/upstream/##g' || true
-          echo "--- built manifest version / ruleset files:"
-          jq -r .version .work/upstream/uBlock/dist/build/uBOLite.chromium/manifest.json
-          find .work/upstream/uBlock/dist/build/uBOLite.chromium/rulesets -type f | wc -l
-          find .work/upstream/uBOL-home/chromium/rulesets -type f | wc -l
-          grep -c "Fetching remote" .work/upstream/uBlock/dist/build/uBOLite.chromium/log.txt || true
-          grep -i -m5 "fail\|error" .work/upstream/uBlock/dist/build/uBOLite.chromium/log.txt || true
+          B=.work/upstream/uBlock/dist/build/offline-1
+          P=.work/upstream/uBOL-home/chromium
+          diff -rq "$B" "$P" > reports/ubol-build-vs-prebuilt.txt || true
+          echo "SUMMARY vsPrebuilt.differingEntries: $(wc -l < reports/ubol-build-vs-prebuilt.txt)"
+          echo "SUMMARY vsPrebuilt.outsideRulesets: $(grep -v -c -E '/rulesets[/:]' reports/ubol-build-vs-prebuilt.txt || true)"
+          grep -v -E '/rulesets[/:]' reports/ubol-build-vs-prebuilt.txt | sed 's#.work/upstream/##g' | head -40 || true
       - name: Package
         run: |
-          cd .work/upstream/uBlock/dist/build
-          zip -qr "$GITHUB_WORKSPACE/uBOLite-unmodified.chromium.zip" uBOLite.chromium
-          cd "$GITHUB_WORKSPACE"
-          sha256sum uBOLite-unmodified.chromium.zip | tee uBOLite-unmodified.chromium.zip.sha256
+          ( cd .work/upstream/uBlock/dist/build/offline-1 && zip -qr -X "$GITHUB_WORKSPACE/out/uBOLite-unmodified.chromium.zip" . )
+          ( cd out && sha256sum * | tee SHA256SUMS.txt )
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: ubol-unmodified-build
           path: |
-            uBOLite-unmodified.chromium.zip
-            uBOLite-unmodified.chromium.zip.sha256
+            out/
             reports/
           retention-days: 30

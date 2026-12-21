@@ -1,7 +1,8 @@
 {
- "caseCount": 8,
+ "caseCount": 12,
  "groups": {
   "B": {
+   "browserName": "chromium",
    "browser": "158.0.8127.88",
    "extension": {
     "name": "uBlock Origin Lite",
@@ -10,6 +11,7 @@
    "ready": true
   },
   "D": {
+   "browserName": "chromium",
    "browser": "158.0.8127.88",
    "extension": null,
    "ready": null
@@ -38,13 +40,13 @@
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 8
+   "not-run": 12
   },
   "B": {
-   "consistent": 6,
+   "consistent": 12,
    "missed-block": 0,
    "false-block": 0,
-   "unknown": 2,
+   "unknown": 0,
    "not-run": 0
   },
   "C": {
@@ -52,16 +54,34 @@
    "missed-block": 0,
    "false-block": 0,
    "unknown": 0,
-   "not-run": 8
+   "not-run": 12
+  }
+ },
+ "pairwise": {
+  "A~B": {
+   "same": 0,
+   "different": 0,
+   "undetermined": 12
+  },
+  "A~C": {
+   "same": 0,
+   "different": 0,
+   "undetermined": 12
+  },
+  "B~C": {
+   "same": 0,
+   "different": 0,
+   "undetermined": 12
   }
  },
  "rows": [
   {
    "id": "NET-001",
    "type": "script",
-   "url": "http://securepubads.g.doubleclick.net/tag/js/gpt.js",
+   "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "blocked",
@@ -73,23 +93,25 @@
   {
    "id": "NET-002",
    "type": "script",
-   "url": "http://www.google-analytics.com/analytics.js",
+   "url": "https://www.google-analytics.com/analytics.js",
    "oracle": "block",
    "oracleFilter": "||google-analytics.com^",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
-   "B": "unknown",
-   "B_vs_oracle": "unknown",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
    "C": "not-run",
    "C_vs_oracle": "not-run",
-   "D": "unknown"
+   "D": "allowed"
   },
   {
    "id": "NET-003",
    "type": "image",
-   "url": "http://ad.doubleclick.net/pixel.gif",
+   "url": "https://ad.doubleclick.net/pixel.gif",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "blocked",
@@ -101,9 +123,10 @@
   {
    "id": "NET-004",
    "type": "script",
-   "url": "http://fixture-site.test/app.js",
+   "url": "https://fixture-site.test/app.js",
    "oracle": "noop",
    "oracleFilter": "",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "allowed",
@@ -115,9 +138,10 @@
   {
    "id": "NET-005",
    "type": "image",
-   "url": "http://cdn.fixture-site.test/photo.png",
+   "url": "https://cdn.fixture-site.test/photo.png",
    "oracle": "noop",
    "oracleFilter": "",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "allowed",
@@ -129,9 +153,10 @@
   {
    "id": "NET-006",
    "type": "script",
-   "url": "http://static.fixture-site.test/ads/banner_ad.js",
+   "url": "https://static.fixture-site.test/ads/banner_ad.js",
    "oracle": "noop",
    "oracleFilter": "",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "allowed",
@@ -143,26 +168,88 @@
   {
    "id": "NET-007",
    "type": "image",
-   "url": "http://www.facebook.com/tr?id=1&ev=PageView",
+   "url": "https://www.facebook.com/tr?id=1&ev=PageView",
    "oracle": "block",
    "oracleFilter": "||facebook.com/tr?",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
-   "B": "unknown",
-   "B_vs_oracle": "unknown",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
    "C": "not-run",
    "C_vs_oracle": "not-run",
-   "D": "unknown"
+   "D": "allowed"
   },
   {
    "id": "NET-008",
    "type": "sub_frame",
-   "url": "http://googleads.g.doubleclick.net/pagead/ads?client=x",
+   "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x",
    "oracle": "block",
    "oracleFilter": "||doubleclick.net^",
+   "A0": "not-run",
    "A": "not-run",
    "A_vs_oracle": "not-run",
    "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-009",
+   "type": "script",
+   "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST",
+   "oracle": "block",
+   "oracleFilter": "||googletagmanager.com^",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-010",
+   "type": "script",
+   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
+   "oracle": "block",
+   "oracleFilter": "||googlesyndication.com^",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-011",
+   "type": "script",
+   "url": "https://static.hotjar.com/c/hotjar-1.js",
+   "oracle": "block",
+   "oracleFilter": "||hotjar.com^",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-012",
+   "type": "image",
+   "url": "https://other-site.test/images/logo.png",
+   "oracle": "noop",
+   "oracleFilter": "",
+   "A0": "not-run",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "allowed",
    "B_vs_oracle": "consistent",
    "C": "not-run",
    "C_vs_oracle": "not-run",

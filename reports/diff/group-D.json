@@ -6,7 +6,7 @@
    "reachedServer": true
   },
   "NET-002": {
-   "reachedServer": false
+   "reachedServer": true
   },
   "NET-003": {
    "reachedServer": true
@@ -21,12 +21,26 @@
    "reachedServer": true
   },
   "NET-007": {
-   "reachedServer": false
+   "reachedServer": true
   },
   "NET-008": {
+   "reachedServer": true
+  },
+  "NET-009": {
+   "reachedServer": true
+  },
+  "NET-010": {
+   "reachedServer": true
+  },
+  "NET-011": {
+   "reachedServer": true
+  },
+  "NET-012": {
    "reachedServer": true
   }
  },
  "ready": null,
- "browser": "158.0.8127.88"
+ "browserSource": "CHROME_PATH",
+ "browser": "158.0.8127.88",
+ "browserName": "chromium"
 }

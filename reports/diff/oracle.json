@@ -46,6 +46,21 @@
   "NET-008": {
    "decision": "block",
    "filter": "||doubleclick.net^"
+  },
+  "NET-009": {
+   "decision": "block",
+   "filter": "||googletagmanager.com^"
+  },
+  "NET-010": {
+   "decision": "block",
+   "filter": "||googlesyndication.com^"
+  },
+  "NET-011": {
+   "decision": "block",
+   "filter": "||hotjar.com^"
+  },
+  "NET-012": {
+   "decision": "noop"
   }
  }
 }

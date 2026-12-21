@@ -5,7 +5,9 @@
   "description": "Unofficial hybrid content blocker built on uBlock Origin / uBO Lite sources. Not affiliated with uBlock Origin.",
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "upstream": "bash tools/fetch-upstream.sh",
     "engine": "bash tools/assemble-engine.sh .work/upstream/uBlock .work/engine",
@@ -15,6 +17,7 @@
     "clean": "node tools/clean.mjs"
   },
   "devDependencies": {
-    "playwright": "1.66.1"
+    "playwright": "1.66.1",
+    "@puppeteer/browsers": "3.3.3"
   }
 }
