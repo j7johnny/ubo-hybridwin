@@ -1,0 +1,42 @@
+# 目前進度
+狀態：交接規劃，未開發、未建置、未執行 Windows 測試。所有數值為候選目標。下一步 Phase 0。尚待確認 Windows/Chrome/Firefox/Node/.NET/Git/工具版本、上游 repo/commit、MV3 部署模式與更新方式、引擎 adapter 可行性、API 觀測限制、授權。
+每次工作記錄日期、階段、變更檔案、實際命令及結果、證據路徑、未通過項目、架構決策、下一步。不得把本文件初始內容視為測試結果。
+
+新增限制：使用者已有 AGENTS.md，不交付也不修改。尚未盤點主機隔離工具、CI 權限、Native Messaging 最小註冊及可攜交付方案。環境變更清冊目前無實際開發紀錄；不得解讀為已驗證零污染。
+
+## 2026-12-21 — Phase 0（唯讀研究）：部分完成，等待確認
+
+- 執行位置：Claude Code 雲端 Linux 容器。未連接使用者 Windows 主機。
+- 已完成：閱讀全部交接文件；shallow clone `gorhill/uBlock`@`5f4b98cf` 與 `uBlockOrigin/uBOL-home`@`32e3929d` 並讀取原始碼；`git ls-remote` 記錄 uAssets、EasyList HEAD；網路查證 Chrome 現況與 API 限制；撰寫報告與計畫。
+- 新增檔案：`docs/PHASE0-REPORT.md`、`upstream.lock.json`、`tools/phase0-inventory.ps1`。
+- 實際命令：`git clone --depth 1`（兩個 repo）、`git ls-remote`、`git submodule status`、以 Python 讀取 `manifest.json` / `assets.json` / `ruleset-details.json`。未執行任何建置或測試。
+- **未完成 / 未通過**：
+  - 本機 Windows 環境盤點：未執行（無法連線）。盤點腳本未在 Windows 上執行過。
+  - DNR 可啟用 ruleset 數與全域靜態上限：來源矛盾，Unknown。
+  - uBO 引擎是否仍使用 WASM：Unknown。
+  - uAssets、EasyList 及其餘清單授權；mitmproxy / Node / .NET 授權：未查證。
+  - 自架 CRX 在 Windows 正式版 Chrome 可否安裝：Unknown。
+  - MV3 `webRequest` 觀察能力、`chrome.proxy`、CNAME 相關敘述為既有知識推論，本次未重新查證。
+- 主要發現：官方 uBOL 2026.1218 已內建 Picker、Zapper、Strict blocking、自訂規則、自訂 DNR 規則、執行期匯入清單（offscreen 編譯 + userScripts）。Phase 1 應改為 patch 疊加而非移植。
+- 架構決策候選（均待使用者確認，尚未成為 ADR）：部署路線（unpacked 或商店）；Shadow Engine 置於擴充內並提前；常駐程式先採單一 Node 程序；TLS 解密必然需要核准的憑證信任變更。
+- 下一步：使用者確認 `docs/PHASE0-REPORT.md` 第 10 節的五項決定後，進行 Phase 0b 最小建置驗證。確認前不建置、不測試。
+
+## 2026-12-21 — Phase 0b（可行性驗證）：雲端容器部分完成，CI 尚未執行
+
+- 使用者決定：同意 Phase 0 報告第 10 節五項建議；建置全在 CI；階段順序授權重排。
+- 執行位置：雲端 Linux 容器，Playwright Chromium 158.0.8127.88 headless。未使用品牌版 Chrome、未使用 Windows。
+- 實際命令：`npm run upstream`、`npm run engine`、`npm run test:engine`、`npm run test:probe`、`npm run test:diff`（從乾淨狀態完整重跑一次）。
+- 通過：ENG-SMOKE-01；PROBE-01 的 static / observation / proxy / engine；DIFF-01 的 D、B 兩組。
+- 未通過 / 未知 / 未執行：
+  - PROBE-01 reload（假設 H1）：未知。`runtime.reload()` 後擴充功能在測試環境未恢復。
+  - DIFF-01：A 組（Firefox + uBO）與 C 組未執行；NET-002、NET-007 為 unknown（基準組未收到請求）。
+  - CI-01：workflow 已撰寫，從未執行。Windows job 與上游 uBOL 建置 job 完全未驗證。
+  - BUILD-01：未執行（容器無法連到清單伺服器）。
+  - INV-01：使用者 Windows 主機盤點未執行。本工作階段無法連線到使用者電腦（帳號未開放遠端連線）。
+  - `tools/phase0-inventory.ps1` 仍未在 Windows 執行過。
+- 新增檔案：`engine/snfe-adapter.mjs`、`tools/assemble-engine.sh`、`tools/fetch-upstream.sh`、`tools/clean.mjs`、`tests/engine/`、`tests/probe/`、`tests/diff/`、`.github/workflows/ci.yml`、`package.json`、`package-lock.json`、`.gitignore`、`LICENSE`、`README.md`、`docs/PHASE0B-REPORT.md`、`docs/DECISIONS.md`、`docs/ROADMAP-original.md`。修改：`ROADMAP.md`、`upstream.lock.json`。
+- 證據：`reports/engine-smoke.json`、`reports/probe.json`、`reports/diff/{oracle,group-B,group-D,diff}.json`、`reports/diff/diff.csv`。
+- 架構決策：見 `docs/DECISIONS.md`（D1–D6）。`ARCHITECTURE.md` 尚未改寫，與 D2、D3、D5 有出入，以 `docs/DECISIONS.md` 為準。
+- 上游問題：uBO `5f4b98cf` 的 `platform/nodejs/index.js` 無法載入；`publicsuffix.js` 無法在 service worker 載入（patch P-001）。
+- 阻擋項：需要使用者建立一個空的 GitHub repo 並加入本工作階段，才能推送並執行 CI。本工作階段沒有建立 repo 的工具。
+- 下一步（Phase 0c）：推送、首次 CI、修正 Windows job、撰寫 A 組執行器、HTTPS fixture、清單授權清冊。

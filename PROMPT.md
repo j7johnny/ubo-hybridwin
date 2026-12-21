@@ -1,0 +1,4 @@
+請接手目前目錄的 uBO Hybrid 專案，遵守我既有的 AGENTS.md（如存在），不得新增、覆蓋、修改或重新生成任何 AGENTS.md。先閱讀 GOALS、ARCHITECTURE、ENVIRONMENT、ROADMAP、PARITY、UPSTREAM、TESTING、SECURITY、PROGRESS 等 Markdown 文件。
+目標：Windows 正式 Chrome MV3 最大程度還原完整版 uBO；方案 D 不可用；重用 uBO/uBOL，持續同步 uAssets 與官方清單，以 Firefox 官方 uBO 為參考，Chrome uBOL 和無過濾器為對照，追蹤漏擋、誤擋、未知及功能差異。
+最高開發限制：不污染主機全域環境。優先 GitHub Actions Windows/Linux runner 產出 portable artifact；其次使用已存在 Docker 或專案內 portable/venv/uv/本地依賴。所有工具及快取限制在專案或已核准隔離環境。不得擅自安裝全域工具、修改永久 PATH、registry、憑證、代理、防火牆、服務、排程、真實瀏覽器 profile、提升權限、推送或發布。Native Messaging 等必要整合若需例外，先列出最小變更、替代方案、復原及影響，取得明確同意。缺工具時不得自行補裝。
+目前只執行 Phase 0 的唯讀盤點及計畫：查證官方 repo/API/授權與部署方式；盤點現有工具；比較 CI、Docker、專案內 portable 方案；列出可重現測試、隔離路徑、預期寫入、清理方案、artifact 交付及架構風險。計畫核准後才進行建置和測試。沒有可用環境就記錄限制，先完成不受阻工作。每階段更新 PROGRESS、PARITY 及環境變更清冊，所有數據須有測試證據；不得自動開始下一階段。使用繁體中文溝通，程式識別字用英文。

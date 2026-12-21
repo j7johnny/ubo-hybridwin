@@ -1,0 +1,4 @@
+[
+  { "id": 1, "priority": 1, "action": { "type": "block" },
+    "condition": { "urlFilter": "/static-blocked-v1.js", "resourceTypes": ["script"] } }
+]

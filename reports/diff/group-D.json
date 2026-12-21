@@ -1,0 +1,32 @@
+{
+ "group": "D",
+ "extension": null,
+ "cases": {
+  "NET-001": {
+   "reachedServer": true
+  },
+  "NET-002": {
+   "reachedServer": false
+  },
+  "NET-003": {
+   "reachedServer": true
+  },
+  "NET-004": {
+   "reachedServer": true
+  },
+  "NET-005": {
+   "reachedServer": true
+  },
+  "NET-006": {
+   "reachedServer": true
+  },
+  "NET-007": {
+   "reachedServer": false
+  },
+  "NET-008": {
+   "reachedServer": true
+  }
+ },
+ "ready": null,
+ "browser": "158.0.8127.88"
+}

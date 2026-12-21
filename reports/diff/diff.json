@@ -1,0 +1,172 @@
+{
+ "caseCount": 8,
+ "groups": {
+  "B": {
+   "browser": "158.0.8127.88",
+   "extension": {
+    "name": "uBlock Origin Lite",
+    "version": "2026.1218.1630"
+   },
+   "ready": true
+  },
+  "D": {
+   "browser": "158.0.8127.88",
+   "extension": null,
+   "ready": null
+  }
+ },
+ "oracleLists": [
+  "filters/filters-general.txt",
+  "filters/filters-2020.txt",
+  "filters/filters-2021.txt",
+  "filters/filters-2022.txt",
+  "filters/filters-2023.txt",
+  "filters/filters-2024.txt",
+  "filters/filters-2025.txt",
+  "filters/filters-2026.txt",
+  "filters/badware.txt",
+  "filters/privacy.txt",
+  "filters/unbreak.txt",
+  "filters/quick-fixes.txt",
+  "thirdparties/easylist/easylist.txt",
+  "thirdparties/easylist/easyprivacy.txt",
+  "thirdparties/pgl.yoyo.org/as/serverlist"
+ ],
+ "summary": {
+  "A": {
+   "consistent": 0,
+   "missed-block": 0,
+   "false-block": 0,
+   "unknown": 0,
+   "not-run": 8
+  },
+  "B": {
+   "consistent": 6,
+   "missed-block": 0,
+   "false-block": 0,
+   "unknown": 2,
+   "not-run": 0
+  },
+  "C": {
+   "consistent": 0,
+   "missed-block": 0,
+   "false-block": 0,
+   "unknown": 0,
+   "not-run": 8
+  }
+ },
+ "rows": [
+  {
+   "id": "NET-001",
+   "type": "script",
+   "url": "http://securepubads.g.doubleclick.net/tag/js/gpt.js",
+   "oracle": "block",
+   "oracleFilter": "||doubleclick.net^",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-002",
+   "type": "script",
+   "url": "http://www.google-analytics.com/analytics.js",
+   "oracle": "block",
+   "oracleFilter": "||google-analytics.com^",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "unknown",
+   "B_vs_oracle": "unknown",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "unknown"
+  },
+  {
+   "id": "NET-003",
+   "type": "image",
+   "url": "http://ad.doubleclick.net/pixel.gif",
+   "oracle": "block",
+   "oracleFilter": "||doubleclick.net^",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-004",
+   "type": "script",
+   "url": "http://fixture-site.test/app.js",
+   "oracle": "noop",
+   "oracleFilter": "",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "allowed",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-005",
+   "type": "image",
+   "url": "http://cdn.fixture-site.test/photo.png",
+   "oracle": "noop",
+   "oracleFilter": "",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "allowed",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-006",
+   "type": "script",
+   "url": "http://static.fixture-site.test/ads/banner_ad.js",
+   "oracle": "noop",
+   "oracleFilter": "",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "allowed",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  },
+  {
+   "id": "NET-007",
+   "type": "image",
+   "url": "http://www.facebook.com/tr?id=1&ev=PageView",
+   "oracle": "block",
+   "oracleFilter": "||facebook.com/tr?",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "unknown",
+   "B_vs_oracle": "unknown",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "unknown"
+  },
+  {
+   "id": "NET-008",
+   "type": "sub_frame",
+   "url": "http://googleads.g.doubleclick.net/pagead/ads?client=x",
+   "oracle": "block",
+   "oracleFilter": "||doubleclick.net^",
+   "A": "not-run",
+   "A_vs_oracle": "not-run",
+   "B": "blocked",
+   "B_vs_oracle": "consistent",
+   "C": "not-run",
+   "C_vs_oracle": "not-run",
+   "D": "allowed"
+  }
+ ]
+}

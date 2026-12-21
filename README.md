@@ -1,0 +1,25 @@
+# uBO Hybrid（非官方）
+
+以官方 uBlock Origin / uBO Lite 原始碼為基礎的實驗性專案，目標是在 Windows 正式版 Chrome（MV3）上盡可能接近完整版 uBlock Origin 的過濾語意。
+
+**本專案與 uBlock Origin、Raymond Hill 無任何關聯，也未獲其背書。** 目前處於 Phase 0b，尚無可安裝的產物。
+
+- 目標與限制：`GOALS.md`、`ENVIRONMENT.md`、`SECURITY.md`
+- 現況與證據：`PROGRESS.md`、`PARITY.md`、`docs/PHASE0B-REPORT.md`
+- 路線：`ROADMAP.md`、`docs/DECISIONS.md`
+- 授權：GPL-3.0-or-later（見 `LICENSE`）
+
+## 重現驗證
+
+需要 Node ≥ 22、git、bash。所有寫入都在專案目錄內。
+
+```bash
+npm ci --ignore-scripts
+npx playwright install chromium   # 僅在 CI 或隔離環境執行
+npm run upstream                  # 依 upstream.lock.json 取得上游原始碼
+npm run engine                    # 組合上游過濾引擎
+npm run test:engine
+npm run test:probe
+npm run test:diff
+npm run clean                     # 移除 .work、.profiles、node_modules 等產物
+```

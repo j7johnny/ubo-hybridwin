@@ -1,0 +1,58 @@
+# 功能差異追蹤
+參考 Firefox + 官方穩定 uBO，同時對照 Chrome + 官方 uBOL；區分 Firefox 專屬能力及歷史 Chrome uBO 能力。下列全部未測試，非完成狀態。
+
+| ID | 功能 | 優先級 | 狀態 | 主要風險 |
+|---|---|---|---|---|
+| F01 | 靜態網路規則及例外 | P0 | 未測試 | DNR 語意/配額 |
+| F02 | 清單同步、自訂訂閱、My Filters | P0 | 未測試 | 更新配額/版本一致 |
+| F03 | Cosmetic/Picker/Trusted Sites | P0 | 未測試 | 注入/例外 |
+| F04 | Popup/Dashboard/Zapper/匯入匯出 | P1 | 未測試 | UI/API 差異 |
+| F05 | Procedural/Scriptlet | P1 | 未測試 | 注入時機與執行世界 |
+| F06 | My Rules/動態防火牆 | P1 | 未測試 | noop 與優先權 |
+| F07 | Logger/分頁/frame 上下文 | P1 | 未測試 | 可觀測性 |
+| F08 | Strict blocking/popup/popunder | P1 | 未測試 | Chrome API |
+| F09 | HTML/header/CSP/redirect/媒體 | P2 | 未測試 | TLS/快取 |
+| F10 | CNAME/IP/DNS | P2 | 未測試 | DNS 上下文 |
+| F11 | WebRTC/Service Worker/快取 | P2 | 未測試 | 瀏覽器差異 |
+| F12 | 任意同步網路攔截 | P1 | 已知架構限制，待確認 | 一般 MV3 無 blocking API |
+
+每項後續記錄上游版本、測試 ID、預期/實際結果、原因、證據路徑、剩餘限制。狀態：未測試、通過、部分相容、不支援、未知、回歸。另輸出 machine-readable JSON/CSV。未知不可計為通過。對每種決策分別統計一致、漏擋、誤擋、其他差異、未知及可觀測率。
+
+## 2026-12-21 Phase 0 原始碼觀察（非測試結果）
+
+以下僅為閱讀上游原始碼所見，狀態欄維持「未測試」。上游版本：uBO `5f4b98cf`（1.78.0），uBOL 預建版 2026.1218.1630。
+
+| ID | 官方 uBOL 原始碼中已存在的對應 | 推測剩餘缺口（待測） |
+|---|---|---|
+| F01 | 57 個靜態 ruleset，共 71,665 條 DNR 規則；預設啟用 19,455 條 | 被拒絕或降級的規則；DNR 配額 |
+| F02 | 執行期匯入清單（`imported-lists.js`）、自訂規則編輯器 | 內建 ruleset 只隨擴充版本更新；dynamic 配額 |
+| F03 | Picker / Unpicker、cosmetic 注入腳本、filtering mode per site | 與 uBO Trusted Sites 語意差異 |
+| F04 | Popup、Dashboard（settings / rulesets / filters / develop / about）、Zapper、備份還原 | uBO 版 Dashboard 分頁（My Rules、Support 等）不存在 |
+| F05 | procedural cosmetic、scriptlet（含 `userScripts` 路徑） | 需使用者開啟 Allow User Scripts；注入時機 |
+| F06 | 未見動態防火牆矩陣 | 整項 |
+| F07 | `matched-rules`（依賴 `onRuleMatchedDebug`，僅 unpacked） | 無 `webRequest` 權限，無完整 logger |
+| F08 | `strictblock.html`、`prevent-popup.js` | popunder；與 uBO 行為差異 |
+| F09 | redirect 資源、`modifyHeaders`（由轉換器產生） | HTML filtering、`replace=` 無對應 API |
+| F10 | 未見 | 整項；Chrome 無穩定 `dns` API（推論） |
+| F11 | 未檢視 | Unknown |
+| F12 | 不適用 | 架構限制維持 |
+
+機器可讀輸出（JSON/CSV）尚未建立，待 Phase 0b 有首批測試資料時一併產生。
+
+## 2026-12-21 Phase 0b 實測（Chromium 158 headless，Linux；非品牌版 Chrome）
+
+狀態欄仍為「未測試」，因為 Hybrid 擴充（C 組）尚不存在。以下是對平台能力與官方 uBOL（B 組）的實測，證據見 `reports/`。
+
+| ID | 實測項目 | 結果 | 證據 |
+|---|---|---|---|
+| F01 | 官方 uBOL 對 8 個網路案例 vs. SNFE oracle | 6 一致、2 未知、0 漏擋、0 誤擋（樣本極小，不構成比例） | `reports/diff/diff.json` |
+| F01 | DNR 配額 | 靜態保證 30,000；可啟用 ruleset 50；空環境可用靜態規則 329,999 | `reports/probe.json` |
+| F05 | `chrome.userScripts` | 新安裝時為 `undefined`，需手動開啟 | `reports/probe.json` |
+| F07 | 非阻塞 `webRequest` 上下文 | 可取得 tabId / frameId / documentId / frameType；被 DNR 阻擋者亦可觀察 | `reports/probe.json` |
+| F07 | `onRuleMatchedDebug` | unpacked 可用，回報 ruleId 與 rulesetId | `reports/probe.json` |
+| F09 | `webRequest.filterResponseData` | 不存在 | `reports/probe.json` |
+| F10 | `chrome.dns` | 不存在 | `reports/probe.json` |
+| F12 | 阻塞式 `webRequest` listener | 可註冊但無效果。確認為架構限制 | `reports/probe.json` |
+| — | 上游 SNFE 在 service worker 內執行 | 可行（130,715 條規則，還原 34 ms） | `reports/probe.json` |
+
+機器可讀輸出：`reports/diff/diff.json`、`reports/diff/diff.csv`。

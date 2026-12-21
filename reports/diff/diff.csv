@@ -1,0 +1,9 @@
+id,type,url,oracle,oracleFilter,A,A_vs_oracle,B,B_vs_oracle,C,C_vs_oracle,D
+"NET-001","script","http://securepubads.g.doubleclick.net/tag/js/gpt.js","block","||doubleclick.net^","not-run","not-run","blocked","consistent","not-run","not-run","allowed"
+"NET-002","script","http://www.google-analytics.com/analytics.js","block","||google-analytics.com^","not-run","not-run","unknown","unknown","not-run","not-run","unknown"
+"NET-003","image","http://ad.doubleclick.net/pixel.gif","block","||doubleclick.net^","not-run","not-run","blocked","consistent","not-run","not-run","allowed"
+"NET-004","script","http://fixture-site.test/app.js","noop","","not-run","not-run","allowed","consistent","not-run","not-run","allowed"
+"NET-005","image","http://cdn.fixture-site.test/photo.png","noop","","not-run","not-run","allowed","consistent","not-run","not-run","allowed"
+"NET-006","script","http://static.fixture-site.test/ads/banner_ad.js","noop","","not-run","not-run","allowed","consistent","not-run","not-run","allowed"
+"NET-007","image","http://www.facebook.com/tr?id=1&ev=PageView","block","||facebook.com/tr?","not-run","not-run","unknown","unknown","not-run","not-run","unknown"
+"NET-008","sub_frame","http://googleads.g.doubleclick.net/pagead/ads?client=x","block","||doubleclick.net^","not-run","not-run","blocked","consistent","not-run","not-run","allowed"

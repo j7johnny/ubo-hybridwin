@@ -1,0 +1,20 @@
+{
+  "name": "ubo-hybrid",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Unofficial hybrid content blocker built on uBlock Origin / uBO Lite sources. Not affiliated with uBlock Origin.",
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "upstream": "bash tools/fetch-upstream.sh",
+    "engine": "bash tools/assemble-engine.sh .work/upstream/uBlock .work/engine",
+    "test:engine": "node tests/engine/snfe-smoke.mjs .work/engine .work/upstream/uAssets",
+    "test:probe": "node tests/probe/run-probe.mjs --engine .work/engine --uassets .work/upstream/uAssets --out reports/probe.json",
+    "test:diff": "bash tests/diff/run-all.sh",
+    "clean": "node tools/clean.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

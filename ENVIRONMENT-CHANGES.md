@@ -1,0 +1,11 @@
+# 環境變更清冊
+狀態：使用者主機上尚未執行任何開發、測試或盤點。下列第一筆為雲端容器內的研究活動。
+
+| 日期 | 操作/工具 | 預期寫入位置 | 實際寫入位置 | 是否核准 | 清理/復原方法 | 驗證證據/Unknown |
+|---|---|---|---|---|---|---|
+| 2026-12-21 | Phase 0 唯讀研究（git clone、ls-remote、網路搜尋） | 雲端容器 `/home/user/gorhill/ublock`、`/home/user/ublockorigin/ubol-home`、`/home/user/handoff` | 同左（暫時性容器，工作階段結束即回收） | 屬使用者指派的 Phase 0 範圍 | 容器回收；無需主機清理 | 使用者 Windows 主機：未連線，未寫入。此列不構成主機零污染的驗證 |
+| 2026-12-21 | `tools/phase0-inventory.ps1`（已撰寫，**未執行**） | 若使用者執行：`<專案>\reports\phase0-inventory-*.txt` | 未執行，Unknown | 待使用者決定 | 刪除該報告檔 | 腳本未在 Windows 測試 |
+| 2026-12-21 | Phase 0b 驗證（git fetch、npm lockfile 產生、Node 測試、Playwright Chromium headless） | 雲端容器：`/home/user/handoff/.work`、`.profiles`、`reports`；scratchpad；`/home/user/ublockorigin/uassets` | 同左。另有 npm 快取寫入 scratchpad。使用容器預裝的 Playwright 與 Chromium，未安裝任何工具 | 使用者同意開始 Phase 0b | `npm run clean`；容器回收 | 使用者 Windows 主機：未連線，未寫入。此列不構成主機零污染的驗證 |
+| 2026-12-21 | 本機注意事項（尚未發生） | `npx playwright install` 預設寫入使用者目錄下的瀏覽器快取，不在專案內 | 未執行 | 未核准 | 本機不執行；如需本機執行須先設定 `PLAYWRIGHT_BROWSERS_PATH` 指向專案內 | 待日後驗證 |
+
+每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。

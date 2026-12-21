@@ -1,0 +1,35 @@
+{
+ "test": "ENG-SMOKE-01",
+ "node": "v22.23.5",
+ "filterCount": 130715,
+ "compileErrors": 49,
+ "load_ms": 544,
+ "serialize_ms": 145,
+ "restore_ms": 29,
+ "selfie_chars": 5335776,
+ "rss_mb": 199,
+ "results": [
+  {
+   "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js",
+   "type": "script",
+   "expected": 1,
+   "actual": 1,
+   "filter": "||g.doubleclick.net^"
+  },
+  {
+   "url": "https://www.google-analytics.com/analytics.js",
+   "type": "script",
+   "expected": 1,
+   "actual": 1,
+   "filter": "||google-analytics.com^$script,3p"
+  },
+  {
+   "url": "https://example.com/style.css",
+   "type": "stylesheet",
+   "expected": 0,
+   "actual": 0
+  }
+ ],
+ "restoredEngineConsistent": true,
+ "failed": 0
+}

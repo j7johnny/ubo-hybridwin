@@ -1,0 +1,51 @@
+{
+ "lists": [
+  "filters/filters-general.txt",
+  "filters/filters-2020.txt",
+  "filters/filters-2021.txt",
+  "filters/filters-2022.txt",
+  "filters/filters-2023.txt",
+  "filters/filters-2024.txt",
+  "filters/filters-2025.txt",
+  "filters/filters-2026.txt",
+  "filters/badware.txt",
+  "filters/privacy.txt",
+  "filters/unbreak.txt",
+  "filters/quick-fixes.txt",
+  "thirdparties/easylist/easylist.txt",
+  "thirdparties/easylist/easyprivacy.txt",
+  "thirdparties/pgl.yoyo.org/as/serverlist"
+ ],
+ "filterCount": 137501,
+ "cases": {
+  "NET-001": {
+   "decision": "block",
+   "filter": "||doubleclick.net^"
+  },
+  "NET-002": {
+   "decision": "block",
+   "filter": "||google-analytics.com^"
+  },
+  "NET-003": {
+   "decision": "block",
+   "filter": "||doubleclick.net^"
+  },
+  "NET-004": {
+   "decision": "noop"
+  },
+  "NET-005": {
+   "decision": "noop"
+  },
+  "NET-006": {
+   "decision": "noop"
+  },
+  "NET-007": {
+   "decision": "block",
+   "filter": "||facebook.com/tr?"
+  },
+  "NET-008": {
+   "decision": "block",
+   "filter": "||doubleclick.net^"
+  }
+ }
+}

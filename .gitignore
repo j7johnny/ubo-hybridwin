@@ -1,0 +1,9 @@
+.work/
+.profiles/
+.tmp/
+.cache/
+.tools/
+.venv/
+node_modules/
+dist/
+artifacts/

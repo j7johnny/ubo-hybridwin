@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "uBO Hybrid API probe (test only)",
+  "version": "0.0.1",
+  "minimum_chrome_version": "128.0",
+  "permissions": [
+    "declarativeNetRequest", "declarativeNetRequestFeedback", "webRequest",
+    "proxy", "offscreen", "storage", "unlimitedStorage", "userScripts",
+    "nativeMessaging", "tabs", "webNavigation"
+  ],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "declarative_net_request": {
+    "rule_resources": [ { "id": "probe", "enabled": true, "path": "rules.json" } ]
+  }
+}

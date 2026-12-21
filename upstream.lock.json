@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "recorded_at": "2026-12-21T09:40:00Z",
+  "status": "pins used for the Phase 0b verification runs (see docs/PHASE0B-REPORT.md)",
+  "repos": {
+    "gorhill/uBlock": {
+      "url": "https://github.com/gorhill/uBlock",
+      "ref": "master",
+      "commit": "5f4b98cf0e1ee7c27a10df7f8c6052c9d26c59e2",
+      "commit_date": "2026-12-20T18:18:27-05:00",
+      "dist_version": "1.78.0",
+      "license": "GPL-3.0",
+      "verified_by": "shallow clone",
+      "submodules": {
+        "platform/mv3/extension/lib/codemirror/codemirror-ubol": "b270fb6299980d898856ead2b03bc5f52788f00e",
+        "platform/mv3/extension/lib/s14e-serializer": "1f028eb315c14bb11f23f0ef6c4bf6c339d3b0b1",
+        "publish-extension": "9f60f73580e593dfa2172fc68c942b995b328bce"
+      },
+      "latest_tag": {
+        "name": "1.78.0",
+        "commit": "832faa22c8a42c1b580b396c7c6e4d822cc7edbd"
+      }
+    },
+    "uBlockOrigin/uBOL-home": {
+      "url": "https://github.com/uBlockOrigin/uBOL-home",
+      "ref": "main",
+      "commit": "32e3929da4f665833fec829317a60cfc5e92086c",
+      "commit_date": "2026-12-18T11:37:39-05:00",
+      "prebuilt_chromium_version": "2026.1218.1630",
+      "license": "GPL-3.0",
+      "verified_by": "shallow clone",
+      "submodules": {
+        "uBlock": "5144e9af1f20408b9d4d26acb1e48e47b45de891",
+        "publish-extension": "9f60f73580e593dfa2172fc68c942b995b328bce"
+      }
+    },
+    "uBlockOrigin/uAssets": {
+      "url": "https://github.com/uBlockOrigin/uAssets",
+      "ref": "master",
+      "commit": "fb4dcb7bca4f227bc0f46d47a95f299d2d842104",
+      "license": "GPL-3.0",
+      "verified_by": "shallow clone",
+      "commit_date": "2026-12-21T14:18:29+07:00"
+    },
+    "easylist/easylist": {
+      "url": "https://github.com/easylist/easylist",
+      "ref": "HEAD",
+      "commit": "b3a0d41a8e14724afbc90107ddf22ad13a77ace8",
+      "license": "unverified",
+      "verified_by": "git ls-remote only",
+      "fetch": false,
+      "note": "recorded for reference only; lists are taken from the uAssets checkout"
+    }
+  },
+  "toolchain_required_by_upstream": {
+    "node": ">=22",
+    "npm": ">=11",
+    "shell": "bash (Linux)"
+  }
+}
