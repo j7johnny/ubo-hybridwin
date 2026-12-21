@@ -56,3 +56,15 @@
 | — | 上游 SNFE 在 service worker 內執行 | 可行（130,715 條規則，還原 34 ms） | `reports/probe.json` |
 
 機器可讀輸出：`reports/diff/diff.json`、`reports/diff/diff.csv`。
+
+## 2026-12-21 Phase 0c 實測（CI：Chrome for Testing 159.0.8154.112、Firefox 161/162 + uBO 1.78.0）
+
+C 組（Hybrid）尚不存在，狀態欄仍為「未測試」。以下為參考組 A 與對照組 B 的量測，證據：CI run 50822390377，說明見 `docs/PHASE0C-REPORT.md`。
+
+| ID | 測試 | A（Firefox + uBO） | B（Chrome + uBOL） | A 與 B |
+|---|---|---|---|---|
+| F01 | DIFF-02 network，12 案例 | 12 與 oracle 一致 | 12 與 oracle 一致 | 12 相同、0 不同、0 未知 |
+| F03 | DIFF-02 cosmetic，4 案例（3 個通用規則 + 1 個對照） | 3 隱藏、1 可見 | 4 可見 | 1 相同、3 不同、0 未知 |
+
+- F03 的 3 個差異是目前唯一量測到的 uBO / uBOL 行為差異：uBOL 在新安裝的預設設定下未隱藏 EasyList 通用 cosmetic 規則對應的元素。
+- 樣本 16 個案例，不構成比例。Scriptlet、redirect、removeparam、CSP、動態規則等類別尚無案例。

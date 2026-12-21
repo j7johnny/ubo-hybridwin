@@ -8,5 +8,6 @@
 | 2026-12-21 | Phase 0b 驗證（git fetch、npm lockfile 產生、Node 測試、Playwright Chromium headless） | 雲端容器：`/home/user/handoff/.work`、`.profiles`、`reports`；scratchpad；`/home/user/ublockorigin/uassets` | 同左。另有 npm 快取寫入 scratchpad。使用容器預裝的 Playwright 與 Chromium，未安裝任何工具 | 使用者同意開始 Phase 0b | `npm run clean`；容器回收 | 使用者 Windows 主機：未連線，未寫入。此列不構成主機零污染的驗證 |
 | 2026-12-21 | 本機注意事項（尚未發生） | `npx playwright install` 預設寫入使用者目錄下的瀏覽器快取，不在專案內 | 未執行 | 未核准 | 本機不執行；如需本機執行須先設定 `PLAYWRIGHT_BROWSERS_PATH` 指向專案內 | 待日後驗證 |
 | 2026-12-21 | 推送到 GitHub `j7johnny/ubo-hybridwin`（`main`）並執行 GitHub Actions | 遠端 repo；GitHub 代管的 runner（執行後即銷毀）；artifact 保留 30 天 | 同左 | 使用者明確要求 | 刪除 repo 或 artifact | 公開 repo，Actions 不計費。使用者 Windows 主機：未連線，未寫入 |
+| 2026-12-21 | Phase 0c：分支 `claude/phase-0c` 推送、GitHub Actions 執行；runner 內下載 Chrome for Testing、uBO XPI、過濾清單，產生自簽測試憑證 | GitHub 代管 runner 的工作目錄（`.cache/browsers`、`.work`、`.profiles`）；artifact 保留 30 天 | 同左；runner 執行後即銷毀。測試憑證未加入任何信任存放區 | 使用者同意開始 Phase 0c | 刪除分支或 artifact | 使用者 Windows 主機：未連線，未寫入 |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。

@@ -2,20 +2,20 @@
 
 以官方 uBlock Origin / uBO Lite 原始碼為基礎的實驗性專案，目標是在 Windows 正式版 Chrome（MV3）上盡可能接近完整版 uBlock Origin 的過濾語意。
 
-**本專案與 uBlock Origin、Raymond Hill 無任何關聯，也未獲其背書。** 目前處於 Phase 0b，尚無可安裝的產物。
+**本專案與 uBlock Origin、Raymond Hill 無任何關聯，也未獲其背書。** 目前 Phase 0c 已完成（CI、四組差異測試骨架），尚無可安裝的產物。
 
 - 目標與限制：`GOALS.md`、`ENVIRONMENT.md`、`SECURITY.md`
-- 現況與證據：`PROGRESS.md`、`PARITY.md`、`docs/PHASE0B-REPORT.md`
+- 現況與證據：`PROGRESS.md`、`PARITY.md`、`docs/PHASE0B-REPORT.md`、`docs/PHASE0C-REPORT.md`
 - 路線：`ROADMAP.md`、`docs/DECISIONS.md`
 - 授權：GPL-3.0-or-later（見 `LICENSE`）
 
 ## 重現驗證
 
-需要 Node ≥ 22、git、bash。所有寫入都在專案目錄內。
+需要 Node ≥ 22、git、bash、openssl。所有寫入都在專案目錄內。Firefox 組另需 Firefox 與 geckodriver，並設定 `UBO_XPI` 與 `GECKODRIVER`（見 `.github/workflows/ci.yml`）。建議直接看 CI 結果，不必在本機執行。
 
 ```bash
 npm ci --ignore-scripts
-npx playwright install chromium   # 僅在 CI 或隔離環境執行
+npx @puppeteer/browsers install chrome@stable --path .cache/browsers   # 之後把印出的路徑設為 CHROME_PATH
 npm run upstream                  # 依 upstream.lock.json 取得上游原始碼
 npm run engine                    # 組合上游過濾引擎
 npm run test:engine

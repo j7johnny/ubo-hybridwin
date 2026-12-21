@@ -51,3 +51,21 @@
 - 決策更新：系統匣圖示列為有常駐程式時的必要驗收項目（`docs/DECISIONS.md` D3）。
 - 新增 `docs/LOCAL-SESSION.md`：本機工作階段以 repo 為交接管道。
 - 下一步：Phase 0c（見 `ROADMAP.md`）。等待使用者確認後開始。
+
+## 2026-12-21 — Phase 0c：完成，等待審核
+
+- 使用者同意開始 Phase 0c。工作在分支 `claude/phase-0c` 進行，CI 通過後合併到 `main`。
+- CI run：50821862491（首次，三個 job 成功）、50822390377（加入 cosmetic 案例與遮蔽比對，三個 job 成功）。
+- 通過：ENG-SMOKE-01、PROBE-01（Chrome for Testing 159.0.8154.112）、DIFF-02 network（A、B 各 12/12 與 oracle 一致，A~B 12 相同）、離線重建（無網路 namespace 下成功兩次）。
+- 量測到的差異：DIFF-02 cosmetic，A 與 B 有 3 個案例不同（uBO 隱藏通用 cosmetic 元素，uBOL 預設設定不隱藏）。
+- 未通過 / 未知 / 未執行：
+  - BUILD-02 逐位元可重現：**否**。上游每次建置產生隨機函式名稱；遮蔽後相同。
+  - PROBE-01 reload（H1）：仍未知。
+  - C 組：未執行。
+  - LIC-01：僅完成標頭宣告擷取；13 個未宣告；未逐一確認條款。
+  - INV-01：未執行。
+  - CI artifact 未逐檔核對（雲端工作階段無法下載）。
+- 新增：`tests/diff/make-certs.mjs`、`tests/diff/run-firefox-group.mjs`、`tools/list-licenses.mjs`、`tools/tree-hash.sh`、`docs/PHASE0C-REPORT.md`。修改：fixture、比對、CI workflow、`upstream.lock.json`（加入參考用 uBO XPI 的雜湊）、`package.json`（加入 `@puppeteer/browsers` 3.3.3 以安裝 Chrome for Testing）。
+- `reports/` 內提交的是雲端容器（Playwright Chromium 158）的執行結果，不含 Firefox 組；CI 的結果以 `docs/PHASE0C-REPORT.md` 與 job log 為準。
+- 待決定：清單快照的長期保存位置；Hybrid 發行建置是否固定上游的隨機名稱。
+- 下一步：Phase 1（Hybrid 擴充基礎）。依路線圖規定，等待使用者審核後才開始。
