@@ -99,7 +99,7 @@
 - 產物：Hybrid 0.3.0，ZIP SHA-256 `d76d87eb…beccd71`（雲端容器與 CI 相同）。
 - 完成：預設模式改為 Complete（補上通用 cosmetic）；實體網域規則（建置期由上游轉換器產生範本，執行期依造訪網站安裝動態規則）。
 - 通過：DIFF-02——C 與 A 在 network 15/15、cosmetic 4/4 相同；HYB-ENTITY-01（14/14）、HYB-SHADOW-01（21/21）、HYB-SMOKE-01（16/16）、BUILD-03／04。
-- 部分 / 未通過：首次造訪覆蓋率不保證（0 ms 延遲時 0/3；100 ms 且背景程序執行中 3/3；背景程序停止時 Linux 3/3、Windows 0/3）。
+- 部分 / 未通過：首次造訪覆蓋率不保證（0 ms 延遲時 0/3；100 ms 且背景程序執行中 3/3；背景程序停止時 Linux 3/3、Windows 0/3；合併後在 `main` 上的 run 50954372735 重測，兩平台皆 0/3）。
 - 未處理：否定實體條件 196 條；redirect／regex 類實體規則 20 條；`to=name.*`；與信任網站的交互作用；Complete 模式的效能影響。
 - 路線圖 Phase 3 尚未進行：動態防火牆／My Rules、Dashboard 補齊、清單更新流程；scriptlet／redirect／removeparam／CSP 測試案例。
 - 途中修正：`webNavigation` 的 `hostContains` 行為與文件不符；session 規則更新過慢（改用動態規則）；上游 `make-nodejs.sh` 另外漏了 `trusted-tokens.js` 與 `resources/`（僅建置期需要）。
