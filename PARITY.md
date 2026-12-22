@@ -82,3 +82,22 @@ C 組（Hybrid）尚不存在，狀態欄仍為「未測試」。以下為參考
 
 - F03 的 3 個差異：Hybrid 與 uBOL 相同，在預設的 Optimal 模式下未隱藏通用 cosmetic 規則對應的元素；uBO 會隱藏。Dashboard 的模式說明寫明 Complete 模式才包含 generic 過濾，但尚未切換模式實測。
 - 未知數：0（16 個案例全部可判定）。
+
+## 2026-12-22 Phase 2 實測：C 組為 Hybrid 0.2.0
+
+環境：Chrome for Testing 159.0.8154.112；CI run 50947507586；兩個 runner 結果相同。
+
+| ID | 功能 | 狀態（僅就已測案例） | 測試 | C 與 A（Firefox uBO） | C 與 B（uBOL） | 未知 |
+|---|---|---|---|---|---|---|
+| F01 | 靜態網路規則 | 部分相容 | DIFF-02 network（14） | 13 相同、1 不同 | 14 相同 | 0 |
+| F03 | Cosmetic | 部分相容 | DIFF-02 cosmetic（4） | 1 相同、3 不同 | 4 相同 | 0 |
+| F07 | Logger／上下文 | 部分相容：新增診斷記錄（網路請求、分頁與框架編號、DNR 規則歸屬）；非 uBO Logger 的完整功能 | HYB-SHADOW-01（20 項） | 不適用 | uBOL 無對應功能 | — |
+
+已確認的缺口（均有三方或兩方證據）：
+
+| 缺口 | 案例 | 原因 | 影響範圍的靜態估計 |
+|---|---|---|---|
+| 實體網域條件（`domain=name.*`） | NET-013 | DNR 無法表示任意頂級網域的 initiator | 預設 ruleset 中 94 條規則、326 個條件被丟棄（轉換器回報） |
+| 通用 cosmetic 規則 | COS-001–003 | 預設 Optimal 模式不套用（未切換模式實測） | 未估計 |
+
+Shadow Engine 在 fixture 上的分類（18 個請求）：`agree-block` 8、`agree-allow` 9、`dnr-missed` 1、`dnr-extra` 0、`unknown` 0。樣本為人工挑選的案例，不代表真實網站上的比例。

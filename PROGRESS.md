@@ -81,3 +81,14 @@
 - 新增：`patches/P-002-*.patch`、`hybrid/branding.json`、`hybrid/img/`、`tools/build-hybrid.sh`、`tools/transform-hybrid.mjs`、`tools/fetch-lists.sh`、`tools/make-icons.py`、`tests/hybrid/smoke.mjs`、`lists.lock.json`、`.github/workflows/list-snapshot.yml`、`docs/PHASE1-REPORT.md`。
 - 注意：較早的階段報告提到的 `reports/*.json` 已不在 repo 內，可在 git 歷史（commit `918b953` 及之前）找到。
 - 下一步：Phase 2（擴充內 Shadow Engine + Logger）。開始前須先處理隱私說明。等待使用者審核。
+
+## 2026-12-22 — Phase 2（擴充內 Shadow Engine + 診斷記錄）：完成，等待審核
+
+- 使用者同意開始 Phase 2。分支 `claude/phase-2`；CI run 50947507586（三個 job 成功）。
+- 產物：Hybrid 0.2.0，ZIP SHA-256 `d7d9488c…31107d`（雲端容器與 CI 相同）。
+- 通過：HYB-SHADOW-01（兩平台 20/20）、HYB-SMOKE-01（14/14）、BUILD-03／04、DIFF-02 的 C 組（與 B 組 18/18 相同）。
+- 量測到的差異：NET-013（實體網域條件）——Firefox uBO 阻擋，uBOL 與 Hybrid 未阻擋，Hybrid 內的 Shadow Engine 標為 `dnr-missed`。Cosmetic 3 個差異維持不變。
+- 未通過 / 未知 / 未執行：真實網站上的差異統計；記憶體占用；診斷關閉時引擎模組的載入成本；巢狀框架；品牌版 Chrome；H1；INV-01；清單散布條款。
+- 途中修正：重導到替代腳本的請求被誤記為放行；oracle 未展開 `!#include`。
+- 新增：`extension/hybrid/`（`diag-sw.js`、`diag.html`、`diag.js`、`diag.css`、`privacy.html`）、`tools/build-shadow-data.mjs`、`tools/coverage-static.mjs`、`tests/hybrid/shadow.mjs`、`docs/PHASE2-REPORT.md`、`docs/PRIVACY.md`。修改：差異測試支援多頁面、新增 NET-013／014；`tools/build-hybrid.sh`、`tools/transform-hybrid.mjs`、CI workflow。
+- 下一步：Phase 3（依量測到的缺口補功能）。已知的兩個具體缺口：通用 cosmetic 規則（預設模式不套用）、實體網域條件。等待使用者審核。

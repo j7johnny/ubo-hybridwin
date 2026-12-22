@@ -60,3 +60,12 @@ Patch P-002 以內容雜湊取代隨機 UUID，使建置逐位元可重現。
 
 ## D10 移除向上游回報的功能
 非官方修改版不把使用者導向 uBlock Origin 的 issue tracker。
+
+## D11 診斷預設關閉、只觀察、不落地（Phase 2）
+Shadow Engine 需使用者手動開啟；記錄只在記憶體與 `storage.session`；預設移除查詢字串；關閉即清除。理由：`SECURITY.md` 要求診斷預設最少資料，且啟用時會讓 service worker 持續運作。
+
+## D12 Shadow Engine 的參照語意（Phase 2）
+引擎載入「目前啟用的 ruleset」的原始規則，前置處理環境採 Chromium 上的 uBO（`ublock`、`chromium`），不是 uBOL 的環境。它回答的是「完整版 uBO 在這個瀏覽器會怎麼判定」。
+
+## D13 引擎資料隨擴充封裝（Phase 2）
+各 ruleset 的網路規則在建置時以上游編譯器預先編譯並封裝；執行期不下載、不解析原始清單。代價是產物增加約 13 MB。
