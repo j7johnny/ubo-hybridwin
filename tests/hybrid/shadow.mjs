@@ -58,6 +58,10 @@ try {
     const extId = new URL(sw.url()).host;
     await new Promise(r => setTimeout(r, 3000)); // first-run setup of the extension
 
+    // Entity-domain rules are switched off first, so that the gap they close
+    // is visible to the Shadow Engine; step 5b switches them back on.
+    await (await getSW()).evaluate(() => globalThis.hybridEntity.setEnabled(false));
+
     // 1. Off by default: nothing is observed.
     let st = await diag('getState');
     check('off-by-default', st.enabled === false && st.listening === false, JSON.stringify(st));
@@ -138,6 +142,16 @@ try {
     check('log-survives-restart-and-grows', log2.length > log.length, `${log.length} -> ${log2.length}`);
     const again = log2.filter(e => e.url === strip(net.find(c => c.id === 'NET-013').url) && e.top === 'gplinks.co');
     check('gap-detected-after-restart', again.length >= 2 && again.at(-1).cls === 'dnr-missed', `${again.length} entries`);
+
+    // 5b. With entity-domain rules on, the same request is blocked and the
+    //     Shadow Engine now agrees.
+    await (await getSW()).evaluate(() => globalThis.hybridEntity.setEnabled(true));
+    await loadAll();
+    await loadAll();
+    const log3 = await diag('getLog', { limit: 2000 });
+    const fixed = log3.filter(e => e.url === strip(net.find(c => c.id === 'NET-013').url) && e.top === 'gplinks.co').at(-1);
+    report.gapAfterFix = fixed ? { cls: fixed.cls, actual: fixed.actual, dnr: fixed.dnr } : null;
+    check('gap-closed-by-entity-rules', fixed?.cls === 'agree-block' && fixed?.dnr?.rulesetId === '_dynamic', JSON.stringify(report.gapAfterFix));
 
     // 6. Turning it off erases everything and stops observing.
     st = await diag('setEnabled', false);

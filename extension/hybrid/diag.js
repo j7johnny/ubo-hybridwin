@@ -4,6 +4,8 @@ const STR = {
         title: 'Diagnostics — Shadow Engine',
         intro: 'When enabled, the full uBlock Origin network filtering engine runs alongside the browser’s declarative rules and records, for each request, what the full engine would decide and what actually happened. It only observes. The log lives in memory for this browser session and is never sent anywhere.',
         privacyLink: 'What is recorded and where it is kept',
+        entity: 'Apply filters restricted to entity domains (domain=name.*) — not possible in uBO Lite',
+        entityState: s => `${s.installedRules} rules active for ${s.installedSites.length} visited sites; ${s.names} names known`,
         enable: 'Enable diagnostics', fullUrls: 'Keep query strings in logged URLs',
         clear: 'Clear log', export: 'Export log as JSON', show: 'Show: ', all: 'all',
         colTime: 'Time', colClass: 'Result', colType: 'Type', colUrl: 'URL', colPage: 'Page',
@@ -18,6 +20,8 @@ const STR = {
         title: '診斷 — Shadow Engine',
         intro: '啟用後，完整版 uBlock Origin 的網路過濾引擎會與瀏覽器的宣告式規則並行，逐一記錄每個請求「完整引擎會怎麼判定」以及「實際發生了什麼」。它只觀察，不會攔截或修改任何請求。記錄只存在於本次瀏覽器工作階段的記憶體中，不會傳送到任何地方。',
         privacyLink: '記錄了什麼、保存在哪裡',
+        entity: '套用限定於實體網域的規則（domain=name.*）— uBO Lite 無法做到',
+        entityState: s => `已為 ${s.installedSites.length} 個造訪過的網站啟用 ${s.installedRules} 條規則；共 ${s.names} 個名稱`,
         enable: '啟用診斷', fullUrls: '在記錄的網址中保留查詢字串',
         clear: '清除記錄', export: '匯出記錄（JSON）', show: '顯示：', all: '全部',
         colTime: '時間', colClass: '結果', colType: '類型', colUrl: '網址', colPage: '頁面',
@@ -32,7 +36,7 @@ const STR = {
 const lang = navigator.language.startsWith('zh') ? 'zh-TW' : 'en';
 const T = STR[lang];
 document.documentElement.lang = lang;
-for ( const el of document.querySelectorAll('[data-t]') ) { el.textContent = T[el.dataset.t]; }
+for ( const el of document.querySelectorAll('[data-t]') ) { if ( typeof T[el.dataset.t] === 'string' ) { el.textContent = T[el.dataset.t]; } }
 document.title = `Hybrid Blocker — ${T.title}`;
 
 const $ = id => document.getElementById(id);
@@ -48,6 +52,11 @@ function cell(tr, text) {
 }
 
 async function render() {
+    const ent = await chrome.runtime.sendMessage({ what: 'hybrid:entity:getState' });
+    if ( ent && ent.error === undefined ) {
+        $('entity').checked = ent.enabled;
+        $('entityState').textContent = ent.enabled ? T.entityState(ent) : '';
+    }
     const st = await call('getState');
     if ( st === undefined || st.error ) { return; }
     $('enabled').checked = st.enabled;
@@ -81,6 +90,7 @@ async function render() {
     $('rows').replaceChildren(...rows);
 }
 
+$('entity').addEventListener('change', async ev => { await chrome.runtime.sendMessage({ what: 'hybrid:entity:setEnabled', arg: ev.target.checked }); render(); });
 $('enabled').addEventListener('change', async ev => { await call('setEnabled', ev.target.checked); render(); });
 $('fullUrls').addEventListener('change', async ev => { await call('setFullUrls', ev.target.checked); render(); });
 $('clear').addEventListener('click', async ( ) => { await call('clear'); render(); });

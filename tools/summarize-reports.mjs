@@ -48,8 +48,16 @@ if ( sh ) {
     line('hybrid.shadow.engineAfterRestart', h.engineAfterRestart ?? null);
     line('hybrid.shadow.counters', h.countersAfterFixture ?? null);
     line('hybrid.shadow.match', h.match ?? null);
+    line('hybrid.shadow.gapAfterFix', h.gapAfterFix ?? null);
     for ( const [ id, c ] of Object.entries(h.cases ?? {}) ) { line(`hybrid.shadow.case.${id}`, `${c.cls} shadow=${c.shadow} actual=${c.actual} filter=${c.filter ?? ''} dnr=${c.dnr ? `${c.dnr.rulesetId}#${c.dnr.ruleId}` : ''}`); }
 } else { line('hybrid.shadow', 'missing'); }
+
+const en = read('reports/hybrid-entity.json');
+if ( en ) {
+    const h = JSON.parse(en);
+    line('hybrid.entity', { browser: h.browser, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => `${c.id}: ${c.detail ?? ''}`) });
+    line('hybrid.entity.measurements', h.measurements ?? null);
+} else { line('hybrid.entity', 'missing'); }
 
 const diff = read('reports/diff/diff.json');
 if ( diff ) {

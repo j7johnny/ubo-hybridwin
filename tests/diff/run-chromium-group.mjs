@@ -37,6 +37,18 @@ try {
         const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
         report.extension = await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return { name: m.name, version: m.version }; });
     }
+    // Optional: switch the extension's default filtering mode first (uBOL-style
+    // extensions only), e.g. --mode 3 for "Complete".
+    if ( ext && arg('mode') ) {
+        const sw = context.serviceWorkers()[0];
+        const id = new URL(sw.url()).host;
+        const p = await context.newPage();
+        await p.goto(`chrome-extension://${id}/dashboard.html`, { waitUntil: 'load' });
+        await p.waitForTimeout(1500);
+        report.modeSet = await p.evaluate(level => chrome.runtime.sendMessage({ what: 'setDefaultFilteringMode', level }), Number(arg('mode')));
+        await p.waitForTimeout(2500);
+        await p.close();
+    }
     const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector, page: c.page ?? spec.page }));
     const PROBE = (cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; }));
     let hidden = [];

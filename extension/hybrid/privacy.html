@@ -32,9 +32,13 @@
 </table>
 <p>While diagnostics are on, the extension’s background process stays active during browsing, which uses more memory and CPU than uBlock Origin Lite normally does.</p>
 
+<h2>Entity-domain rules — on by default</h2>
+<p>Some filters apply to a site name under any top-level domain (for example <code>name.*</code>). The browser’s rule format cannot express that, so this build adds the matching rules for the concrete site when you navigate to one whose name is on the list shipped with the extension. For this it is notified of navigations to hosts containing one of those names; other navigations do not reach the extension. Nothing about these navigations is stored or sent; the added rules (which name the site, at most 500 sites) are kept in the extension’s rule storage on this device and are removed when you switch the feature off, change filter lists or update the extension. You can switch this off on the diagnostics page.</p>
+
 <h2>Permissions added by this build</h2>
 <ul>
 <li><code>webRequest</code>: used only by diagnostics, and only to observe. This build cannot block or modify requests through it.</li>
+<li><code>webNavigation</code>: used only by entity-domain rules, with a filter limited to the listed names.</li>
 <li><code>declarativeNetRequestFeedback</code>: lets diagnostics see which built-in rule matched a request.</li>
 </ul>
 
@@ -42,6 +46,7 @@
 <ul>
 <li>本擴充功能不會把您的瀏覽資料傳送到任何地方：沒有伺服器、帳號、遙測或分析。</li>
 <li>「診斷」預設關閉。開啟後會觀察分頁發出的請求（網址、類型、來源頁面的 origin、是否被阻擋），不讀取標頭、內容、Cookie 或表單資料。</li>
+<li>「實體網域規則」預設開啟：只有在您前往名稱符合內建清單的網站時，擴充功能才會收到通知並為該網站加入對應規則；不儲存、不傳送任何導覽資訊，可在診斷頁關閉。</li>
 <li>記錄只保存在記憶體與瀏覽器的工作階段儲存區，關閉瀏覽器即清除。預設會移除網址中的查詢字串。</li>
 <li>只有在您按下「匯出」並自行分享檔案時，記錄才會離開瀏覽器。關閉診斷會清除記錄與引擎快照。</li>
 </ul>

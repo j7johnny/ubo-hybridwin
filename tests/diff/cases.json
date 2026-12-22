@@ -92,6 +92,14 @@
       "note": "control for NET-013: same resource from an unrelated page must not be blocked"
     },
     {
+      "id": "NET-015",
+      "kind": "network",
+      "type": "image",
+      "url": "https://i.imgur.com/hybrid-test.png",
+      "page": "https://megalink.io/",
+      "note": "uBlock filters: ||i.imgur.com^$domain=megalink.* (second entity-domain case, used for the cold-start measurement)"
+    },
+    {
       "id": "COS-001",
       "kind": "cosmetic",
       "selector": ".sponsored-ad",

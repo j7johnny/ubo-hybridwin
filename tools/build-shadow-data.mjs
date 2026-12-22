@@ -25,7 +25,9 @@ const env = [ 'ublock', 'chromium', 'user_stylesheet', 'native_css_has' ];
 const engOut = `${out}/hybrid/engine`;
 rmSync(engOut, { recursive: true, force: true });
 mkdirSync(engOut, { recursive: true });
-cpSync(`${engineDir}/js`, `${engOut}/js`, { recursive: true, filter: src => /\.(wasm|wat|json|md)$/.test(src) === false && src.endsWith('wasm') === false });
+// Build-time-only pieces (DNR converter and its scriptlet resources) stay out.
+const buildOnly = /[\\/]js[\\/](resources|static-dnr-filtering\.js|trusted-tokens\.js)/;
+cpSync(`${engineDir}/js`, `${engOut}/js`, { recursive: true, filter: src => /\.(wasm|wat|json|md)$/.test(src) === false && src.endsWith('wasm') === false && buildOnly.test(src) === false });
 cpSync(`${engineDir}/lib`, `${engOut}/lib`, { recursive: true, filter: src => /\.(wasm|wat|json|md)$/.test(src) === false && /[\\/]wasm$/.test(src) === false });
 cpSync(`${engineDir}/LICENSE.txt`, `${engOut}/LICENSE.txt`);
 

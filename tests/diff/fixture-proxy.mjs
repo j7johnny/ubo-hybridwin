@@ -6,6 +6,7 @@ import https from 'node:https';
 
 export async function startFixture(spec, tlsMaterial) {
     const hits = [];
+    let pageDelayMs = 0;
     // One HTML document per distinct page URL, holding the cases assigned to it.
     const pages = new Map();
     for ( const c of spec.cases ) {
@@ -22,7 +23,12 @@ export async function startFixture(spec, tlsMaterial) {
         const url = /^https?:\/\//.test(req.url) ? req.url : `${scheme}://${req.headers.host}${req.url}`;
         hits.push(url);
         res.setHeader('cache-control', 'no-store');
-        if ( pages.has(url) ) { res.setHeader('content-type', 'text/html'); return res.end(pages.get(url)); }
+        if ( pages.has(url) ) {
+            res.setHeader('content-type', 'text/html');
+            // Optional artificial latency for the document itself (see setPageDelay).
+            if ( pageDelayMs > 0 ) { return setTimeout(( ) => res.end(pages.get(url)), pageDelayMs); }
+            return res.end(pages.get(url));
+        }
         const path = new URL(url).pathname;
         if ( path.endsWith('.js') ) { res.setHeader('content-type', 'text/javascript'); return res.end('/* fixture */'); }
         if ( /\.(png|gif)$/.test(path) || path === '/tr' ) { res.setHeader('content-type', 'image/gif'); return res.end(gif); }
@@ -52,6 +58,8 @@ export async function startFixture(spec, tlsMaterial) {
     return {
         port,
         pageURLs: [ ...pages.keys() ],
+        // Delay page documents by this many ms, to emulate network latency.
+        setPageDelay(ms) { pageDelayMs = ms; },
         take() { return hits.splice(0); },
         refused() { return [ ...new Set(refused) ]; },
         close() { server.closeAllConnections?.(); return new Promise(r => server.close(r)); },

@@ -40,12 +40,12 @@ edit('manifest.json', text => {
     m.short_name = brand.shortName;
     m.author = brand.author;
     m.homepage_url = brand.homepage;
-    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback' ] ) {
+    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback', 'webNavigation' ] ) {
         if ( m.permissions.includes(p) === false ) { m.permissions.push(p); }
     }
     return JSON.stringify(m, null, 2) + '\n';
 });
-log.push('manifest: key, version, short_name, author, homepage_url, +webRequest, +declarativeNetRequestFeedback');
+log.push('manifest: key, version, short_name, author, homepage_url, +webRequest, +declarativeNetRequestFeedback, +webNavigation');
 
 // 2. Locales: product name. Only the product's own name tokens are replaced;
 //    references to the separate product "uBlock Origin" are left untouched.
@@ -105,12 +105,12 @@ log.push('about: unofficial-build notice added');
 // 6. Diagnostics (Shadow Engine): our own modules, the upstream engine and
 //    pre-compiled lists were placed under hybrid/ by build-hybrid.sh; wire them in.
 cpSync(`${root}/extension/hybrid`, `${out}/hybrid`, { recursive: true });
-for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json' ] ) {
+for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json', 'hybrid/entity/data.js' ] ) {
     if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -120,9 +120,17 @@ edit('dashboard.html', t => replaceOnce(t,
     '</div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
     '</div>\n        <div class="liul">\n            <div class="li"><a href="hybrid/diag.html" target="_blank">Diagnostics (Shadow Engine)</a></div>\n        </div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
     'dashboard.html'));
-log.push('diagnostics: hybrid/ modules added, background.js imports hybrid/diag-sw.js, privacy link and diagnostics link in About');
+log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 
-// 7. Build provenance inside the package.
+// 7. Default filtering mode: Complete, so that generic cosmetic filters apply
+//    out of the box as they do in uBlock Origin. Users can still change it.
+edit('js/mode-manager.js', t => replaceOnce(t,
+    "    optimal: [ 'all-urls' ],\n    complete: [],\n",
+    "    optimal: [],\n    complete: [ 'all-urls' ],\n",
+    'js/mode-manager.js'));
+log.push('default filtering mode: complete (upstream default: optimal)');
+
+// 8. Build provenance inside the package.
 writeFileSync(`${out}/hybrid-build.json`, JSON.stringify({
     name: brand.name, version: brand.version, extensionId: brand.extensionId,
     homepage: brand.homepage, license: 'GPL-3.0-or-later', ...info, transform: log,

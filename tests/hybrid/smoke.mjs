@@ -39,6 +39,7 @@ try {
     check('name', m.name === brand.name, m.name);
     check('version', m.version === brand.version, m.version);
     check('permission-webRequest', m.permissions.includes('webRequest'), m.permissions.join(','));
+    check('permission-webNavigation', m.permissions.includes('webNavigation'));
     check('permission-dnr-feedback', m.permissions.includes('declarativeNetRequestFeedback'));
     check('api-webRequest-available', await sw.evaluate(() => typeof chrome.webRequest?.onBeforeRequest?.addListener === 'function'));
 
@@ -68,6 +69,8 @@ try {
 
     const dash = await open('dashboard.html#about');
     check('dashboard-no-errors', dash.errors.length === 0, dash.errors.join(' | '));
+    const mode = await dash.page.evaluate(() => chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }));
+    check('default-mode-complete', mode === 3, `mode=${mode}`);
     const about = await dash.page.evaluate(() => ({
         notice: document.querySelector('#hybridNotice')?.textContent ?? null,
         nameVer: document.querySelector('#aboutNameVer')?.textContent ?? null,

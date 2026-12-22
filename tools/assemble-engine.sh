@@ -17,5 +17,10 @@ cat > "$OUT/js/publicsuffix.js" <<'SHIM'
 // service workers. Upstream: src/js/publicsuffix.js.
 export { default } from '../lib/publicsuffixlist/publicsuffixlist.js';
 SHIM
+# The filter-to-DNR converter (js/static-dnr-filtering.js) needs two more
+# pieces that upstream's script omits. They are build-time only; the browser
+# package does not ship them (see tools/build-shadow-data.mjs).
+cp "$UBO/src/js/trusted-tokens.js" "$OUT/js/"
+cp -R "$UBO/src/js/resources" "$OUT/js/"
 echo '{"type":"module"}' > "$OUT/package.json"
 echo "engine assembled at $OUT"

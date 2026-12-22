@@ -165,6 +165,7 @@ jobs:
       - run: npm run test:probe
       - run: npm run test:hybrid
       - run: npm run test:shadow
+      - run: npm run test:entity
       - run: npm run test:diff
       - name: Evidence summary
         if: always()

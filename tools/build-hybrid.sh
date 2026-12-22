@@ -34,6 +34,9 @@ node tools/build-shadow-data.mjs --engine .work/engine \
   --snapshot "$UBO/dist/build/mv3-data" --rulesets "$UBO/platform/mv3/rulesets.json" \
   --psl .work/upstream/uAssets/thirdparties/publicsuffix.org/list/effective_tld_names.dat \
   --out "$STAGE"
+node tools/build-entity-rules.mjs --engine .work/engine \
+  --snapshot "$UBO/dist/build/mv3-data" --rulesets "$UBO/platform/mv3/rulesets.json" \
+  --out "$STAGE"
 
 # 5. Hybrid transform.
 INFO="$(node -e '
