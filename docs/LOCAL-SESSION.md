@@ -23,8 +23,10 @@ commit 到新分支 local/<日期> 並推送，不要推送到 main。
 
 ## 待辦
 
-| ID | 內容 | 寫入位置 | 狀態 |
+| ID | 內容 | 結果交給誰 | 狀態 |
 |---|---|---|---|
-| INV-01 | 執行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\phase0-inventory.ps1`，把產生的報告移到 `reports/local/`。腳本尚未在 Windows 執行過，若出錯請記錄錯誤訊息，不要自行修改後重跑以外的動作 | `reports/` | 可隨時執行，不急 |
+| TRIAL-01 | 依 `docs/PHASE4-TRIAL.md` 在正式版 Chrome 以獨立設定檔試用 Hybrid，匯出診斷摘要 | **貼回雲端工作階段的對話**，不要提交到這個公開 repo | 進行中（等待使用者） |
+| INV-01 | 執行 `powershell -NoProfile -ExecutionPolicy Bypass -File tools\phase0-inventory.ps1`。腳本尚未在 Windows 執行過，若出錯請記錄錯誤訊息 | `reports/local/`（僅工具版本，無瀏覽資料） | 可隨時執行，不急 |
+| H1 | 驗證改寫磁碟上的靜態 ruleset 後 `runtime.reload()` 是否重新索引 | 待定 | 尚未安排；清單更新流程開始設計時才需要 |
 
-Phase 4 之前不需要其他本機工作。屆時會在此新增：以專案內的獨立 `--user-data-dir` 啟動正式版 Chrome、手動載入 unpacked 擴充、驗證 `runtime.reload()` 是否重新索引靜態規則（假設 H1）。
+TRIAL-01 不需要本機 Claude Code 工作階段，照文件手動操作即可。含瀏覽資料的檔案一律不進 repo。

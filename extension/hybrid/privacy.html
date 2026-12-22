@@ -26,7 +26,7 @@
 <tr><td>Read</td><td>For each request: its URL, resource type, the origin of the page that made it, tab and frame numbers, and whether it completed, failed or was blocked. Request and response headers and bodies, cookies and form data are never read.</td></tr>
 <tr><td>Kept</td><td>The most recent 2,000 entries in memory, and the most recent 500 in the browser’s session storage so the log survives the extension being suspended. Both are erased when the browser exits. Query strings and fragments are removed from logged URLs unless you choose to keep them.</td></tr>
 <tr><td>Written to disk</td><td>Only a snapshot of the compiled filter engine (filters, not browsing data) and your two diagnostics settings.</td></tr>
-<tr><td>Sent</td><td>Nothing. The log leaves the browser only if you press “Export” and then share the file yourself.</td></tr>
+<tr><td>Sent</td><td>Nothing. Data leaves the browser only if you press one of the export buttons and then share the file yourself. “Export summary for sharing” produces totals and the filters or rules behind each disagreement, without the pages you visited; “Export full log” includes them.</td></tr>
 <tr><td>Turning it off</td><td>Stops observation, erases the log and deletes the engine snapshot.</td></tr>
 </tbody>
 </table>

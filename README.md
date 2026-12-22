@@ -7,6 +7,7 @@
 - 目標與限制：`GOALS.md`、`ENVIRONMENT.md`、`SECURITY.md`
 - 現況與證據：`PROGRESS.md`、`PARITY.md`、`docs/PHASE0B-REPORT.md`、`docs/PHASE0C-REPORT.md`、`docs/PHASE1-REPORT.md`、`docs/PHASE2-REPORT.md`、`docs/PHASE3-REPORT.md`
 - 路線：`ROADMAP.md`、`docs/DECISIONS.md`
+- 實機試用步驟：`docs/PHASE4-TRIAL.md`
 - 隱私：`docs/PRIVACY.md`
 - 授權：GPL-3.0-or-later（見 `LICENSE`）
 

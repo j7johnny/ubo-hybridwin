@@ -106,3 +106,11 @@
 - 新增：`extension/hybrid/entity-sw.js`、`tools/build-entity-rules.mjs`、`tests/hybrid/entity.mjs`、`docs/PHASE3-REPORT.md`；案例 NET-015。
 - 仍未執行：品牌版 Chrome、真實網站、H1、INV-01、清單散布條款。
 - 下一步：由使用者決定——繼續 Phase 3 剩餘項目，或先進行 Phase 4（實機試用以取得真實網站資料）。
+
+## 2026-12-22 — Phase 4 準備：試用步驟與可分享摘要
+
+- 使用者決定先做 Phase 4 實機試用。
+- 新增「匯出可分享的摘要」（Hybrid 0.3.1）：只含統計、造成差異的規則／DNR 規則與請求主機名稱，不含造訪的頁面。測試 HYB-SHADOW-01 增為 23 項（含「摘要不含頁面位址」）。
+- 新增 `docs/PHASE4-TRIAL.md`（Windows 手動步驟）；更新 `docs/LOCAL-SESSION.md`。
+- 文件中的 PowerShell 指令**未在 Windows 上執行過**；Chrome 以獨立 `--user-data-dir` 啟動時對主機的其他寫入未驗證。
+- 狀態：TRIAL-01 等待使用者執行並回報。品牌版 Chrome 上的一切仍屬未測試。

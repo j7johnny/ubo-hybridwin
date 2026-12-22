@@ -7,7 +7,9 @@ const STR = {
         entity: 'Apply filters restricted to entity domains (domain=name.*) — not possible in uBO Lite',
         entityState: s => `${s.installedRules} rules active for ${s.installedSites.length} visited sites; ${s.names} names known`,
         enable: 'Enable diagnostics', fullUrls: 'Keep query strings in logged URLs',
-        clear: 'Clear log', export: 'Export log as JSON', show: 'Show: ', all: 'all',
+        clear: 'Clear log', export: 'Export full log (contains the pages you visited)',
+        summary: 'Export summary for sharing',
+        summaryHelp: 'The summary holds totals and the filters or rules behind each disagreement, with the hostnames the requests went to. It does not list the pages you visited. Filters written for one specific site do name that site, so read the file before sharing it.', show: 'Show: ', all: 'all',
         colTime: 'Time', colClass: 'Result', colType: 'Type', colUrl: 'URL', colPage: 'Page',
         colShadow: 'Full engine', colActual: 'Actual',
         engineOff: 'Diagnostics are off. No request is being observed.',
@@ -23,7 +25,9 @@ const STR = {
         entity: '套用限定於實體網域的規則（domain=name.*）— uBO Lite 無法做到',
         entityState: s => `已為 ${s.installedSites.length} 個造訪過的網站啟用 ${s.installedRules} 條規則；共 ${s.names} 個名稱`,
         enable: '啟用診斷', fullUrls: '在記錄的網址中保留查詢字串',
-        clear: '清除記錄', export: '匯出記錄（JSON）', show: '顯示：', all: '全部',
+        clear: '清除記錄', export: '匯出完整記錄（含您造訪的頁面）',
+        summary: '匯出可分享的摘要',
+        summaryHelp: '摘要只有統計數字，以及造成每個差異的規則與請求送往的主機名稱，不列出您造訪的頁面。但專為單一網站撰寫的規則本身會帶有該網站名稱，分享前請先看過檔案內容。', show: '顯示：', all: '全部',
         colTime: '時間', colClass: '結果', colType: '類型', colUrl: '網址', colPage: '頁面',
         colShadow: '完整引擎', colActual: '實際',
         engineOff: '診斷已關閉，目前沒有觀察任何請求。',
@@ -95,6 +99,14 @@ $('enabled').addEventListener('change', async ev => { await call('setEnabled', e
 $('fullUrls').addEventListener('change', async ev => { await call('setFullUrls', ev.target.checked); render(); });
 $('clear').addEventListener('click', async ( ) => { await call('clear'); render(); });
 $('cls').addEventListener('change', render);
+const download = (data, name) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ JSON.stringify(data, null, 1) ], { type: 'application/json' }));
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+};
+$('summary').addEventListener('click', async ( ) => { download(await call('getSummary'), 'hybrid-diagnostics-summary.json'); });
 $('export').addEventListener('click', async ( ) => {
     const data = { state: await call('getState'), log: await call('getLog', { limit: 2000 }) };
     const a = document.createElement('a');

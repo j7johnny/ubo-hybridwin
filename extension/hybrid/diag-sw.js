@@ -48,6 +48,12 @@ const tabTop = new Map();       // tabId -> hostname of the top document
 let entries = [];
 let counters = Object.fromEntries(CLASSES.map(c => [ c, 0 ]));
 let matchStats = { count: 0, totalMs: 0 };
+// Aggregates for the shareable summary. They deliberately hold no page
+// address: only result class, resource type, the filter or DNR rule involved
+// and the hostname the request went to.
+const MAX_AGG_KEYS = 1000;
+const newAgg = ( ) => ({ since: Date.now(), byClassType: {}, missed: {}, extra: {}, dropped: 0 });
+let agg = newAgg();
 let seq = 0;
 let persistTimer;
 
@@ -236,6 +242,7 @@ async function finalize(entry) {
     try { mode = top ? await getFilteringMode(top) : undefined; } catch { mode = undefined; }
     const cls = classify(entry, mode);
     counters[cls] += 1;
+    aggregate(entry, cls);
     entries.push({
         n: entry.n, t: entry.t, tabId: entry.tabId, frameId: entry.frameId, type: entry.type,
         url: displayURL(entry.fullUrl), origin: entry.origin, top,
@@ -246,12 +253,39 @@ async function finalize(entry) {
     schedulePersist();
 }
 
+function bump(bucket, key, make) {
+    if ( bucket[key] === undefined ) {
+        if ( Object.keys(bucket).length >= MAX_AGG_KEYS ) { agg.dropped += 1; return; }
+        bucket[key] = make();
+    }
+    bucket[key].count += 1;
+    return bucket[key];
+}
+
+function aggregate(entry, cls) {
+    const k = `${cls}|${entry.type}`;
+    agg.byClassType[k] = (agg.byClassType[k] ?? 0) + 1;
+    if ( cls !== 'dnr-missed' && cls !== 'dnr-extra' ) { return; }
+    let requestHost = '';
+    try { requestHost = new URL(entry.fullUrl).hostname; } catch { /* ignore */ }
+    const item = cls === 'dnr-missed'
+        ? bump(agg.missed, `${entry.filter ?? '?'}|${entry.type}`, ( ) => ({ count: 0, filter: entry.filter, type: entry.type, requestHosts: {} }))
+        : bump(agg.extra, `${entry.dnr ? `${entry.dnr.rulesetId}#${entry.dnr.ruleId}` : '?'}|${entry.type}|${entry.shadow}`, ( ) => ({
+            count: 0, rule: entry.dnr ? `${entry.dnr.rulesetId}#${entry.dnr.ruleId}` : null, type: entry.type,
+            fullEngine: entry.shadow === 2 ? 'allow (exception)' : 'no match', exceptionFilter: entry.shadow === 2 ? entry.filter : null,
+            requestHosts: {},
+        }));
+    if ( item && (item.requestHosts[requestHost] !== undefined || Object.keys(item.requestHosts).length < 5) ) {
+        item.requestHosts[requestHost] = (item.requestHosts[requestHost] ?? 0) + 1;
+    }
+}
+
 function schedulePersist() {
     if ( persistTimer !== undefined ) { return; }
     persistTimer = setTimeout(( ) => {
         persistTimer = undefined;
         chrome.storage.session.set({ [KEY_SESSION]: {
-            counters, matchStats, seq, entries: entries.slice(-MAX_PERSISTED),
+            counters, matchStats, seq, agg, entries: entries.slice(-MAX_PERSISTED),
         } }).catch(( ) => {});
     }, 1000);
 }
@@ -303,6 +337,7 @@ const ready = (async ( ) => {
     const session = (await chrome.storage.session.get(KEY_SESSION))[KEY_SESSION];
     if ( session ) {
         counters = { ...counters, ...session.counters };
+        agg = session.agg ?? agg;
         matchStats = session.matchStats ?? matchStats;
         seq = Math.max(seq, session.seq ?? 0);
         entries = (session.entries ?? []).concat(entries);
@@ -317,6 +352,7 @@ async function clearLog() {
     entries = [];
     counters = Object.fromEntries(CLASSES.map(c => [ c, 0 ]));
     matchStats = { count: 0, totalMs: 0 };
+    agg = newAgg();
     await chrome.storage.session.remove(KEY_SESSION);
 }
 
@@ -356,6 +392,32 @@ const api = {
         state.fullUrls = fullUrls === true;
         await chrome.storage.local.set({ [KEY_FULL_URLS]: state.fullUrls });
         return api.getState();
+    },
+    // A summary meant to be shared: totals and the filters / rules behind each
+    // disagreement. It contains no page address, no full URL and no timestamps
+    // of individual requests.
+    async getSummary() {
+        await ready;
+        const m = chrome.runtime.getManifest();
+        const top = (bucket, n) => Object.values(bucket).sort((a, b) => b.count - a.count).slice(0, n);
+        return {
+            kind: 'hybrid-diagnostics-summary', schema: 1,
+            extension: { name: m.name, version: m.version },
+            userAgent: navigator.userAgent,
+            observedSince: new Date(agg.since).toISOString(),
+            observedForMinutes: Math.round((Date.now() - agg.since) / 60000),
+            engine: state.engineInfo,
+            totals: counters,
+            byClassAndType: agg.byClassType,
+            match: { count: matchStats.count, avgMicroseconds: matchStats.count ? Math.round(matchStats.totalMs / matchStats.count * 1000) : null },
+            dnrMissed: { distinct: Object.keys(agg.missed).length, top: top(agg.missed, 200) },
+            dnrExtra: { distinct: Object.keys(agg.extra).length, top: top(agg.extra, 200) },
+            droppedAggregates: agg.dropped,
+            entityRules: await globalThis.hybridEntity?.getState().then(
+                e => ({ enabled: e.enabled, sitesWithRules: e.installedSites.length, rules: e.installedRules }),
+                ( ) => null
+            ) ?? null,
+        };
     },
     async getLog({ limit = 500, cls } = {}) {
         await ready;

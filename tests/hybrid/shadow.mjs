@@ -110,6 +110,13 @@ try {
     report.countersAfterFixture = st.counters;
     report.match = st.match;
 
+    // 3b. The shareable summary names the filter behind the gap but no page.
+    const summary = await diag('getSummary');
+    report.summary = { totals: summary.totals, dnrMissed: summary.dnrMissed.top.map(m => `${m.count}x ${m.filter} [${m.type}]`) };
+    const text = JSON.stringify(summary);
+    check('summary-lists-missed-filter', summary.dnrMissed.top.some(m => (m.filter ?? '').includes('gamezop.com')), text.slice(0, 200));
+    check('summary-has-no-page-address', text.includes('fixture-site.test') === false && text.includes('https://') === false, (/[^"]*(fixture-site\.test|https:\/\/)[^"]*/.exec(text) ?? [])[0]);
+
     // 4. Diagnostics page renders the log without errors.
     const errors = [];
     const page = await context.newPage();
