@@ -92,3 +92,17 @@
 - 途中修正：重導到替代腳本的請求被誤記為放行；oracle 未展開 `!#include`。
 - 新增：`extension/hybrid/`（`diag-sw.js`、`diag.html`、`diag.js`、`diag.css`、`privacy.html`）、`tools/build-shadow-data.mjs`、`tools/coverage-static.mjs`、`tests/hybrid/shadow.mjs`、`docs/PHASE2-REPORT.md`、`docs/PRIVACY.md`。修改：差異測試支援多頁面、新增 NET-013／014；`tools/build-hybrid.sh`、`tools/transform-hybrid.mjs`、CI workflow。
 - 下一步：Phase 3（依量測到的缺口補功能）。已知的兩個具體缺口：通用 cosmetic 規則（預設模式不套用）、實體網域條件。等待使用者審核。
+
+## 2026-12-22 — Phase 3（補缺口，第一部分）：完成，等待審核
+
+- 使用者同意開始 Phase 3。分支 `claude/phase-3`；CI run 50953404798（三個 job 成功）。
+- 產物：Hybrid 0.3.0，ZIP SHA-256 `d76d87eb…beccd71`（雲端容器與 CI 相同）。
+- 完成：預設模式改為 Complete（補上通用 cosmetic）；實體網域規則（建置期由上游轉換器產生範本，執行期依造訪網站安裝動態規則）。
+- 通過：DIFF-02——C 與 A 在 network 15/15、cosmetic 4/4 相同；HYB-ENTITY-01（14/14）、HYB-SHADOW-01（21/21）、HYB-SMOKE-01（16/16）、BUILD-03／04。
+- 部分 / 未通過：首次造訪覆蓋率不保證（0 ms 延遲時 0/3；100 ms 且背景程序執行中 3/3；背景程序停止時 Linux 3/3、Windows 0/3）。
+- 未處理：否定實體條件 196 條；redirect／regex 類實體規則 20 條；`to=name.*`；與信任網站的交互作用；Complete 模式的效能影響。
+- 路線圖 Phase 3 尚未進行：動態防火牆／My Rules、Dashboard 補齊、清單更新流程；scriptlet／redirect／removeparam／CSP 測試案例。
+- 途中修正：`webNavigation` 的 `hostContains` 行為與文件不符；session 規則更新過慢（改用動態規則）；上游 `make-nodejs.sh` 另外漏了 `trusted-tokens.js` 與 `resources/`（僅建置期需要）。
+- 新增：`extension/hybrid/entity-sw.js`、`tools/build-entity-rules.mjs`、`tests/hybrid/entity.mjs`、`docs/PHASE3-REPORT.md`；案例 NET-015。
+- 仍未執行：品牌版 Chrome、真實網站、H1、INV-01、清單散布條款。
+- 下一步：由使用者決定——繼續 Phase 3 剩餘項目，或先進行 Phase 4（實機試用以取得真實網站資料）。
