@@ -112,5 +112,5 @@
 - 使用者決定先做 Phase 4 實機試用。
 - 新增「匯出可分享的摘要」（Hybrid 0.3.1）：只含統計、造成差異的規則／DNR 規則與請求主機名稱，不含造訪的頁面。測試 HYB-SHADOW-01 增為 23 項（含「摘要不含頁面位址」）。
 - 新增 `docs/PHASE4-TRIAL.md`（Windows 手動步驟）；更新 `docs/LOCAL-SESSION.md`。
-- 文件中的 PowerShell 指令**未在 Windows 上執行過**；Chrome 以獨立 `--user-data-dir` 啟動時對主機的其他寫入未驗證。
+- 文件中的 `Get-FileHash` 與 `Expand-Archive` 指令已在 CI 的 Windows runner（Windows PowerShell）執行通過（run 50956987296）。啟動品牌版 Chrome、手動載入擴充功能的步驟**未執行過**；Chrome 以獨立 `--user-data-dir` 啟動時對主機的其他寫入未驗證。
 - 狀態：TRIAL-01 等待使用者執行並回報。品牌版 Chrome 上的一切仍屬未測試。
