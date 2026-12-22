@@ -160,6 +160,21 @@ jobs:
           fi
           test -f .work/hybrid-ext/manifest.json
           echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
+      - name: Check the commands documented in docs/PHASE4-TRIAL.md (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $zip = (Get-ChildItem .work\dl\hybrid-chromium-*.zip).FullName
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $expected = (Get-Content ($zip + '.sha256')).Split(' ')[0]
+          Write-Host "SUMMARY trialDoc.getFileHash: $hash"
+          if ($hash -ne $expected) { throw 'Get-FileHash does not match the published hash' }
+          Expand-Archive $zip -DestinationPath .work\trial-ext
+          if (-not (Test-Path .work\trial-ext\manifest.json)) { throw 'manifest.json is not at the top of the extracted folder' }
+          Write-Host "SUMMARY trialDoc.expandArchive: ok, $((Get-ChildItem .work\trial-ext -Recurse -File).Count) files"
+          $documented = (Select-String -Path docs\PHASE4-TRIAL.md -Pattern '\| SHA-256 \| `([0-9a-f]{64})`').Matches[0].Groups[1].Value
+          Write-Host "SUMMARY trialDoc.hashInDocMatchesBuild: $($documented -eq $hash)"
+          if ($documented -ne $hash) { throw 'docs/PHASE4-TRIAL.md names a different SHA-256 than this build' }
       - run: npm run engine
       - run: npm run test:engine | tee reports/engine-smoke.json
       - run: npm run test:probe
