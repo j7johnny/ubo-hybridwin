@@ -1,5 +1,5 @@
 {
-  "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine.",
+  "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine. A case may name its own page; otherwise it is placed on the default page.",
   "page": "https://fixture-site.test/",
   "canary": "NET-001",
   "cases": [
@@ -74,6 +74,22 @@
       "kind": "network",
       "type": "image",
       "url": "https://other-site.test/images/logo.png"
+    },
+    {
+      "id": "NET-013",
+      "kind": "network",
+      "type": "script",
+      "url": "https://static.gamezop.com/sdk.js",
+      "page": "https://gplinks.co/",
+      "note": "uBlock filters: ||gamezop.com^$domain=gplinks.* (entity domain; not expressible as a DNR initiator domain)"
+    },
+    {
+      "id": "NET-014",
+      "kind": "network",
+      "type": "script",
+      "url": "https://static.gamezop.com/sdk.js?c=control",
+      "page": "https://fixture-site.test/",
+      "note": "control for NET-013: same resource from an unrelated page must not be blocked"
     },
     {
       "id": "COS-001",

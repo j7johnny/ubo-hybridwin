@@ -40,6 +40,17 @@ if ( hyb ) {
     line('hybrid.smoke', { browser: h.browser, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => c.id) });
 } else { line('hybrid.smoke', 'missing'); }
 
+const sh = read('reports/hybrid-shadow.json');
+if ( sh ) {
+    const h = JSON.parse(sh);
+    line('hybrid.shadow', { browser: h.browser, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => `${c.id}: ${c.detail ?? ''}`) });
+    line('hybrid.shadow.engineFirstLoad', h.engineFirstLoad ?? null);
+    line('hybrid.shadow.engineAfterRestart', h.engineAfterRestart ?? null);
+    line('hybrid.shadow.counters', h.countersAfterFixture ?? null);
+    line('hybrid.shadow.match', h.match ?? null);
+    for ( const [ id, c ] of Object.entries(h.cases ?? {}) ) { line(`hybrid.shadow.case.${id}`, `${c.cls} shadow=${c.shadow} actual=${c.actual} filter=${c.filter ?? ''} dnr=${c.dnr ? `${c.dnr.rulesetId}#${c.dnr.ruleId}` : ''}`); }
+} else { line('hybrid.shadow', 'missing'); }
+
 const diff = read('reports/diff/diff.json');
 if ( diff ) {
     const d = JSON.parse(diff);

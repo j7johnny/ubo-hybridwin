@@ -77,6 +77,11 @@ jobs:
           else
             echo "SUMMARY hybridDelta.rulesetsIdenticalWithWrapperNamesMasked: false"; diff -rq .work/mU .work/mH | head; exit 1
           fi
+      - name: Static conversion coverage (from the upstream build log)
+        run: |
+          node tools/coverage-static.mjs --log .work/hybrid-stage/log.txt \
+            --manifest dist/hybrid-chromium/manifest.json --out reports
+          echo "SUMMARY hybrid.shadowData: $(du -sb dist/hybrid-chromium/hybrid | cut -f1) bytes in hybrid/"
       - name: Collect deliverables
         run: |
           cp dist/hybrid-chromium-*.zip dist/hybrid-chromium-*.zip.sha256 out/
@@ -159,6 +164,7 @@ jobs:
       - run: npm run test:engine | tee reports/engine-smoke.json
       - run: npm run test:probe
       - run: npm run test:hybrid
+      - run: npm run test:shadow
       - run: npm run test:diff
       - name: Evidence summary
         if: always()

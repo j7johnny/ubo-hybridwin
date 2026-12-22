@@ -17,7 +17,8 @@
     "clean": "node tools/clean.mjs",
     "lists": "bash tools/fetch-lists.sh",
     "build:hybrid": "bash tools/build-hybrid.sh",
-    "test:hybrid": "node tests/hybrid/smoke.mjs --out reports/hybrid-smoke.json"
+    "test:hybrid": "node tests/hybrid/smoke.mjs --out reports/hybrid-smoke.json",
+    "test:shadow": "node tests/hybrid/shadow.mjs --out reports/hybrid-shadow.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

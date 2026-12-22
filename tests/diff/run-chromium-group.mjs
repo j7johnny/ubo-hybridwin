@@ -37,15 +37,20 @@ try {
         const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
         report.extension = await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return { name: m.name, version: m.version }; });
     }
-    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector }));
+    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector, page: c.page ?? spec.page }));
+    const PROBE = (cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; }));
     let hidden = [];
     const loadOnce = async () => {
         fixture.take();
-        const page = await context.newPage();
-        await page.goto(spec.page, { waitUntil: 'load' });
-        await page.waitForTimeout(1500);
-        hidden = await page.evaluate((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })), cosmetic);
-        await page.close();
+        hidden = [];
+        for ( const pageURL of fixture.pageURLs ) {
+            const onPage = cosmetic.filter(c => c.page === pageURL);
+            const page = await context.newPage();
+            await page.goto(pageURL, { waitUntil: 'load' });
+            await page.waitForTimeout(1500);
+            hidden.push(...await page.evaluate(PROBE, onPage));
+            await page.close();
+        }
         return new Set(fixture.take());
     };
     const canary = spec.cases.find(c => c.id === spec.canary);

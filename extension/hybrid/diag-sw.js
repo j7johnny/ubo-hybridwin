@@ -1,0 +1,390 @@
+/*
+    uBO Hybrid — diagnostics / Shadow Engine (service worker side).
+    Unofficial; not affiliated with uBlock Origin.
+
+    Runs upstream uBlock Origin's static network filtering engine next to the
+    browser's declarativeNetRequest (DNR) rules and records, per request, what
+    the full engine would have decided and what actually happened. It only
+    observes: it never blocks, redirects, modifies or re-sends anything.
+
+    Off by default. Nothing leaves the browser; see hybrid/privacy.html.
+
+    License: GPL-3.0-or-later.
+*/
+
+import * as io from './engine/js/static-filtering-io.js';
+import * as snfeMod from './engine/js/static-net-filtering.js';
+import * as ctxMod from './engine/js/filtering-context.js';
+import * as s14e from './engine/js/s14e-serializer.js';
+import publicSuffixList from './engine/lib/publicsuffixlist/publicsuffixlist.js';
+import { MODE_NONE, getFilteringMode } from '../js/mode-manager.js';
+
+const dnr = chrome.declarativeNetRequest;
+const OWN_ORIGIN = chrome.runtime.getURL('').slice(0, -1);
+const KEY_ENABLED = 'hybrid.diag.enabled';
+const KEY_FULL_URLS = 'hybrid.diag.fullUrls';
+const KEY_SELFIE = 'hybrid.diag.engineSnapshot';
+const KEY_SESSION = 'hybrid.diag.session';
+const MAX_ENTRIES = 2000;       // in memory
+const MAX_PERSISTED = 500;      // in storage.session (cleared when the browser exits)
+const MAX_PENDING = 2000;
+const CLASSES = [ 'agree-block', 'agree-allow', 'dnr-missed', 'dnr-extra', 'exempt', 'unknown' ];
+
+/******************************************************************************/
+// State
+
+const state = {
+    enabled: false,
+    fullUrls: false,
+    listening: false,
+    engine: null,
+    enginePromise: null,
+    engineInfo: { ready: false },
+    lastRulesetCheck: 0,
+};
+const inflight = new Map();     // requestId -> entry
+const pending = [];             // entries waiting for the engine
+const tabTop = new Map();       // tabId -> hostname of the top document
+let entries = [];
+let counters = Object.fromEntries(CLASSES.map(c => [ c, 0 ]));
+let matchStats = { count: 0, totalMs: 0 };
+let seq = 0;
+let persistTimer;
+
+/******************************************************************************/
+// Engine
+
+const toASCII = hn => {
+    try { return new URL(`http://${hn}/`).hostname; } catch { return hn; }
+};
+const fetchText = async path => (await fetch(chrome.runtime.getURL(path))).text();
+
+async function loadEngine() {
+    const t0 = performance.now();
+    const index = JSON.parse(await fetchText('hybrid/shadow/index.json'));
+    const known = new Set(index.lists.map(l => l.id));
+    const enabledIds = (await dnr.getEnabledRulesets()).filter(id => known.has(id)).sort();
+    const key = `${index.dataId}:${enabledIds.join(',')}`;
+    publicSuffixList.parse(await fetchText('hybrid/shadow/psl.dat'), toASCII);
+    const snfe = new snfeMod.StaticNetFilteringEngine();
+    await snfe.init();
+    let source = 'compiled-lists';
+    const cached = (await chrome.storage.local.get(KEY_SELFIE))[KEY_SELFIE];
+    let restored = false;
+    if ( cached?.key === key ) {
+        try { restored = await snfe.fromSelfie(s14e.deserialize(cached.data)) === true; } catch { restored = false; }
+    }
+    if ( restored ) {
+        source = 'snapshot';
+    } else {
+        snfe.reset();
+        for ( const id of enabledIds ) {
+            snfe.fromCompiled(new io.CompiledListReader(await fetchText(`hybrid/shadow/lists/${id}.txt`)));
+        }
+        snfe.freeze();
+        snfe.optimize();
+        const data = s14e.serialize(await snfe.toSelfie(), { compress: true });
+        await chrome.storage.local.set({ [KEY_SELFIE]: { key, data } });
+    }
+    state.engine = { snfe, fctx: new ctxMod.FilteringContext(), key, rulesets: enabledIds };
+    state.engineInfo = {
+        ready: true, source, rulesets: enabledIds, env: index.env,
+        filterCount: snfe.getFilterCount(), initMs: Math.round(performance.now() - t0),
+    };
+    for ( const entry of pending.splice(0) ) { evaluate(entry); }
+}
+
+function ensureEngine() {
+    if ( state.enginePromise === null ) {
+        state.enginePromise = loadEngine().catch(e => {
+            state.engineInfo = { ready: false, error: String(e?.message ?? e).slice(0, 300) };
+            pending.length = 0;
+        });
+    }
+    return state.enginePromise;
+}
+
+// The user may enable or disable rulesets at any time: follow them.
+async function refreshIfRulesetsChanged() {
+    const now = Date.now();
+    if ( state.engine === null || now - state.lastRulesetCheck < 30000 ) { return; }
+    state.lastRulesetCheck = now;
+    const known = new Set(await knownIds());
+    const wanted = (await dnr.getEnabledRulesets()).filter(id => known.has(id)).sort();
+    if ( wanted.join(',') === state.engine?.rulesets.join(',') ) { return; }
+    state.engine = null;
+    state.enginePromise = null;
+    state.engineInfo = { ready: false };
+    ensureEngine();
+}
+let knownIdsCache;
+async function knownIds() {
+    knownIdsCache ??= JSON.parse(await fetchText('hybrid/shadow/index.json')).lists.map(l => l.id);
+    return knownIdsCache;
+}
+
+const KNOWN_TYPES = new Set([
+    'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font', 'object',
+    'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other',
+]);
+
+// Shadow decision: 0 = no match, 1 = block, 2 = allowed by an exception filter.
+function evaluate(entry) {
+    const { snfe, fctx } = state.engine;
+    const t0 = performance.now();
+    fctx.fromDetails({
+        originURL: entry.type === 'main_frame' ? entry.fullUrl : (entry.origin || entry.fullUrl),
+        url: entry.fullUrl,
+        type: KNOWN_TYPES.has(entry.type) ? entry.type : 'other',
+    });
+    entry.shadow = snfe.matchRequest(fctx);
+    entry.filter = entry.shadow !== 0 ? (snfe.toLogData()?.raw ?? null) : null;
+    matchStats.count += 1;
+    matchStats.totalMs += performance.now() - t0;
+    if ( entry.done ) { finalize(entry); }
+}
+
+/******************************************************************************/
+// Observation
+
+const isWebURL = url => url.startsWith('http://') || url.startsWith('https://') ||
+    url.startsWith('ws://') || url.startsWith('wss://');
+
+function onBeforeRequest(details) {
+    if ( state.enabled === false || isWebURL(details.url) === false ) { return; }
+    if ( details.type === 'main_frame' && details.frameId === 0 ) {
+        try { tabTop.set(details.tabId, new URL(details.url).hostname); } catch { /* ignore */ }
+    }
+    const entry = {
+        n: ++seq, t: Date.now(), tabId: details.tabId, frameId: details.frameId,
+        type: details.type, fullUrl: details.url, origin: details.initiator ?? '',
+        shadow: undefined, filter: null, actual: undefined, dnr: null, done: false,
+    };
+    inflight.set(details.requestId, entry);
+    if ( state.engine !== null ) {
+        evaluate(entry);
+        refreshIfRulesetsChanged();
+    } else if ( pending.length < MAX_PENDING ) {
+        pending.push(entry);
+        ensureEngine();
+    }
+}
+
+function settle(details, actual) {
+    const entry = inflight.get(details.requestId);
+    if ( entry === undefined ) { return; }
+    inflight.delete(details.requestId);
+    entry.actual = actual;
+    entry.done = true;
+    if ( entry.shadow !== undefined || state.engineInfo.error ) { finalize(entry); }
+}
+
+function onErrorOccurred(details) {
+    settle(details, details.error === 'net::ERR_BLOCKED_BY_CLIENT' ? 'blocked' : 'failed');
+}
+function onCompleted(details) { settle(details, 'allowed'); }
+function onBeforeRedirect(details) {
+    const to = details.redirectUrl ?? '';
+    // A redirect to an extension resource or to a data: URL is DNR neutralising
+    // the request. Web-accessible resources use a dynamic origin
+    // (use_dynamic_url), so the scheme is checked, not this extension's ID.
+    settle(details, to.startsWith('chrome-extension://') || to.startsWith('data:') ? 'redirected' : 'allowed');
+}
+function onRuleMatchedDebug(info) {
+    const entry = inflight.get(info.request.requestId);
+    if ( entry ) { entry.dnr = { rulesetId: info.rule.rulesetId, ruleId: info.rule.ruleId }; }
+}
+
+async function topHostnameOf(entry) {
+    if ( entry.type === 'main_frame' ) {
+        try { return new URL(entry.fullUrl).hostname; } catch { return ''; }
+    }
+    if ( tabTop.has(entry.tabId) ) { return tabTop.get(entry.tabId); }
+    if ( entry.tabId >= 0 ) {
+        try {
+            const tab = await chrome.tabs.get(entry.tabId);
+            if ( tab?.url ) {
+                const hn = new URL(tab.url).hostname;
+                tabTop.set(entry.tabId, hn);
+                return hn;
+            }
+        } catch { /* tab is gone */ }
+    }
+    try { return new URL(entry.origin).hostname; } catch { return ''; }
+}
+
+function classify(entry, mode) {
+    if ( mode === MODE_NONE ) { return 'exempt'; }
+    if ( entry.shadow === undefined ) { return 'unknown'; }
+    const shadowBlocks = entry.shadow === 1;
+    const reallyBlocked = entry.actual === 'blocked' || entry.actual === 'redirected';
+    if ( shadowBlocks ) { return reallyBlocked ? 'agree-block' : 'dnr-missed'; }
+    return reallyBlocked ? 'dnr-extra' : 'agree-allow';
+}
+
+const displayURL = url => {
+    if ( state.fullUrls ) { return url; }
+    const q = url.search(/[?#]/);
+    return q === -1 ? url : `${url.slice(0, q)}?…`;
+};
+
+async function finalize(entry) {
+    if ( entry.finalized ) { return; }
+    entry.finalized = true;
+    const top = await topHostnameOf(entry);
+    let mode;
+    try { mode = top ? await getFilteringMode(top) : undefined; } catch { mode = undefined; }
+    const cls = classify(entry, mode);
+    counters[cls] += 1;
+    entries.push({
+        n: entry.n, t: entry.t, tabId: entry.tabId, frameId: entry.frameId, type: entry.type,
+        url: displayURL(entry.fullUrl), origin: entry.origin, top,
+        shadow: entry.shadow ?? null, filter: entry.filter, actual: entry.actual,
+        dnr: entry.dnr, cls,
+    });
+    if ( entries.length > MAX_ENTRIES ) { entries = entries.slice(-MAX_ENTRIES); }
+    schedulePersist();
+}
+
+function schedulePersist() {
+    if ( persistTimer !== undefined ) { return; }
+    persistTimer = setTimeout(( ) => {
+        persistTimer = undefined;
+        chrome.storage.session.set({ [KEY_SESSION]: {
+            counters, matchStats, seq, entries: entries.slice(-MAX_PERSISTED),
+        } }).catch(( ) => {});
+    }, 1000);
+}
+
+/******************************************************************************/
+// Listener management.
+//
+// Listeners are added synchronously at start-up (required for the events that
+// woke the service worker to be delivered), then removed again if diagnostics
+// turn out to be disabled, so that a disabled Shadow Engine does not keep
+// waking the service worker for every request.
+
+const ALL = { urls: [ '<all_urls>' ] };
+
+function startListening() {
+    if ( state.listening ) { return; }
+    state.listening = true;
+    chrome.webRequest.onBeforeRequest.addListener(onBeforeRequest, ALL);
+    chrome.webRequest.onBeforeRedirect.addListener(onBeforeRedirect, ALL);
+    chrome.webRequest.onCompleted.addListener(onCompleted, ALL);
+    chrome.webRequest.onErrorOccurred.addListener(onErrorOccurred, ALL);
+    dnr.onRuleMatchedDebug?.addListener(onRuleMatchedDebug);
+}
+
+function stopListening() {
+    if ( state.listening === false ) { return; }
+    state.listening = false;
+    chrome.webRequest.onBeforeRequest.removeListener(onBeforeRequest);
+    chrome.webRequest.onBeforeRedirect.removeListener(onBeforeRedirect);
+    chrome.webRequest.onCompleted.removeListener(onCompleted);
+    chrome.webRequest.onErrorOccurred.removeListener(onErrorOccurred);
+    dnr.onRuleMatchedDebug?.removeListener(onRuleMatchedDebug);
+    inflight.clear();
+    pending.length = 0;
+}
+
+startListening();
+// Until the stored setting is known, behave as enabled so that no event is lost.
+state.enabled = true;
+
+const ready = (async ( ) => {
+    const stored = await chrome.storage.local.get([ KEY_ENABLED, KEY_FULL_URLS ]);
+    state.enabled = stored[KEY_ENABLED] === true;
+    state.fullUrls = stored[KEY_FULL_URLS] === true;
+    if ( state.enabled === false ) {
+        stopListening();
+        return;
+    }
+    const session = (await chrome.storage.session.get(KEY_SESSION))[KEY_SESSION];
+    if ( session ) {
+        counters = { ...counters, ...session.counters };
+        matchStats = session.matchStats ?? matchStats;
+        seq = Math.max(seq, session.seq ?? 0);
+        entries = (session.entries ?? []).concat(entries);
+    }
+    ensureEngine();
+})();
+
+/******************************************************************************/
+// Control API (extension pages only)
+
+async function clearLog() {
+    entries = [];
+    counters = Object.fromEntries(CLASSES.map(c => [ c, 0 ]));
+    matchStats = { count: 0, totalMs: 0 };
+    await chrome.storage.session.remove(KEY_SESSION);
+}
+
+const api = {
+    async getState() {
+        await ready;
+        return {
+            enabled: state.enabled, fullUrls: state.fullUrls, listening: state.listening,
+            engine: state.engineInfo, counters, logged: entries.length,
+            inflight: inflight.size, pending: pending.length,
+            match: {
+                count: matchStats.count,
+                avgMicroseconds: matchStats.count ? Math.round(matchStats.totalMs / matchStats.count * 1000) : null,
+            },
+        };
+    },
+    async setEnabled(enabled) {
+        await ready;
+        state.enabled = enabled === true;
+        await chrome.storage.local.set({ [KEY_ENABLED]: state.enabled });
+        if ( state.enabled ) {
+            startListening();
+            await ensureEngine();
+        } else {
+            stopListening();
+            await clearLog();
+            // Drop the engine and its cached snapshot: nothing stays behind when off.
+            state.engine = null;
+            state.enginePromise = null;
+            state.engineInfo = { ready: false };
+            await chrome.storage.local.remove(KEY_SELFIE);
+        }
+        return api.getState();
+    },
+    async setFullUrls(fullUrls) {
+        await ready;
+        state.fullUrls = fullUrls === true;
+        await chrome.storage.local.set({ [KEY_FULL_URLS]: state.fullUrls });
+        return api.getState();
+    },
+    async getLog({ limit = 500, cls } = {}) {
+        await ready;
+        const list = cls ? entries.filter(e => e.cls === cls) : entries;
+        return list.slice(-limit);
+    },
+    async clear() {
+        await ready;
+        await clearLog();
+        return api.getState();
+    },
+    async whenEngineReady() {
+        await ready;
+        if ( state.enabled ) { await ensureEngine(); }
+        return state.engineInfo;
+    },
+};
+
+chrome.runtime.onMessage.addListener((request, sender, callback) => {
+    if ( typeof request?.what !== 'string' || request.what.startsWith('hybrid:diag:') === false ) { return; }
+    // Only this extension's own pages may talk to the diagnostics API.
+    if ( sender.id !== chrome.runtime.id || sender.origin !== OWN_ORIGIN || sender.tab?.url?.startsWith(OWN_ORIGIN) === false ) {
+        return;
+    }
+    const fn = api[request.what.slice('hybrid:diag:'.length)];
+    if ( typeof fn !== 'function' ) { return; }
+    fn(request.arg).then(callback, e => callback({ error: String(e?.message ?? e) }));
+    return true;
+});
+
+// For automated tests driving the service worker directly.
+globalThis.hybridDiag = api;

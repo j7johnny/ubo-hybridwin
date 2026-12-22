@@ -74,17 +74,21 @@ try {
         await wd('POST', `/session/${sessionId}/moz/addon/install`, { path: xpi, temporary: true });
         report.extension = { file: xpi.split(/[\\/]/).pop(), sha256: createHash('sha256').update(bytes).digest('hex') };
     }
-    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector }));
+    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector, page: c.page ?? spec.page }));
     let hidden = [];
     const loadOnce = async () => {
         fixture.take();
-        await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
-        await wd('POST', `/session/${sessionId}/url`, { url: spec.page });
-        await sleep(1500);
-        hidden = await wd('POST', `/session/${sessionId}/execute/sync`, {
-            script: `return ((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })))(arguments[0]);`,
-            args: [ cosmetic ],
-        });
+        hidden = [];
+        for ( const pageURL of fixture.pageURLs ) {
+            const onPage = cosmetic.filter(c => c.page === pageURL);
+            await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
+            await wd('POST', `/session/${sessionId}/url`, { url: pageURL });
+            await sleep(1500);
+            hidden.push(...await wd('POST', `/session/${sessionId}/execute/sync`, {
+                script: `return ((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })))(arguments[0]);`,
+                args: [ onPage ],
+            }));
+        }
         return new Set(fixture.take());
     };
     const canary = spec.cases.find(c => c.id === spec.canary);

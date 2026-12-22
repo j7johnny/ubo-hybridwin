@@ -102,7 +102,27 @@ edit('dashboard.html', t => replaceOnce(t,
     'dashboard.html'));
 log.push('about: unofficial-build notice added');
 
-// 6. Build provenance inside the package.
+// 6. Diagnostics (Shadow Engine): our own modules, the upstream engine and
+//    pre-compiled lists were placed under hybrid/ by build-hybrid.sh; wire them in.
+cpSync(`${root}/extension/hybrid`, `${out}/hybrid`, { recursive: true });
+for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json' ] ) {
+    if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
+}
+edit('js/background.js', t => {
+    if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n`;
+});
+edit('dashboard.html', t => replaceOnce(t,
+    '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
+    '<a href="hybrid/privacy.html" target="_blank" data-i18n="aboutPrivacyPolicy"></a>',
+    'dashboard.html'));
+edit('dashboard.html', t => replaceOnce(t,
+    '</div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
+    '</div>\n        <div class="liul">\n            <div class="li"><a href="hybrid/diag.html" target="_blank">Diagnostics (Shadow Engine)</a></div>\n        </div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
+    'dashboard.html'));
+log.push('diagnostics: hybrid/ modules added, background.js imports hybrid/diag-sw.js, privacy link and diagnostics link in About');
+
+// 7. Build provenance inside the package.
 writeFileSync(`${out}/hybrid-build.json`, JSON.stringify({
     name: brand.name, version: brand.version, extensionId: brand.extensionId,
     homepage: brand.homepage, license: 'GPL-3.0-or-later', ...info, transform: log,

@@ -6,20 +6,23 @@ import https from 'node:https';
 
 export async function startFixture(spec, tlsMaterial) {
     const hits = [];
-    const tags = spec.cases.map(c => {
-        if ( c.type === 'script' ) { return `<script src="${c.url}"></script>`; }
-        if ( c.type === 'image' ) { return `<img src="${c.url}">`; }
-        if ( c.type === 'sub_frame' ) { return `<iframe src="${c.url}"></iframe>`; }
-        if ( c.kind === 'cosmetic' ) { return c.html; }
-        return '';
-    }).join('\n');
-    const page = `<!doctype html><title>fixture</title>\n${tags}`;
+    // One HTML document per distinct page URL, holding the cases assigned to it.
+    const pages = new Map();
+    for ( const c of spec.cases ) {
+        const pageURL = c.page ?? spec.page;
+        const tag =
+            c.kind === 'cosmetic' ? c.html :
+            c.type === 'script' ? `<script src="${c.url}"></script>` :
+            c.type === 'image' ? `<img src="${c.url}">` :
+            c.type === 'sub_frame' ? `<iframe src="${c.url}"></iframe>` : '';
+        pages.set(pageURL, `${pages.get(pageURL) ?? '<!doctype html><title>fixture</title>'}\n${tag}`);
+    }
     const gif = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64');
     const handler = scheme => (req, res) => {
         const url = /^https?:\/\//.test(req.url) ? req.url : `${scheme}://${req.headers.host}${req.url}`;
         hits.push(url);
         res.setHeader('cache-control', 'no-store');
-        if ( url === spec.page ) { res.setHeader('content-type', 'text/html'); return res.end(page); }
+        if ( pages.has(url) ) { res.setHeader('content-type', 'text/html'); return res.end(pages.get(url)); }
         const path = new URL(url).pathname;
         if ( path.endsWith('.js') ) { res.setHeader('content-type', 'text/javascript'); return res.end('/* fixture */'); }
         if ( /\.(png|gif)$/.test(path) || path === '/tr' ) { res.setHeader('content-type', 'image/gif'); return res.end(gif); }
@@ -48,6 +51,7 @@ export async function startFixture(spec, tlsMaterial) {
     const port = await new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port)));
     return {
         port,
+        pageURLs: [ ...pages.keys() ],
         take() { return hits.splice(0); },
         refused() { return [ ...new Set(refused) ]; },
         close() { server.closeAllConnections?.(); return new Promise(r => server.close(r)); },

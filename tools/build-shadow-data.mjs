@@ -1,0 +1,58 @@
+// Build the data the in-extension Shadow Engine needs:
+//   <out>/hybrid/engine/   upstream engine modules (from tools/assemble-engine.sh)
+//   <out>/hybrid/shadow/   per-ruleset network filters, pre-compiled with the
+//                          upstream compiler, + public suffix list + index
+// Usage: node tools/build-shadow-data.mjs --engine <dir> --snapshot <mv3-data dir>
+//        --rulesets <rulesets.json> --psl <effective_tld_names.dat> --out <package dir>
+// Deterministic: same inputs give the same bytes. No network access.
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+import { loadEngine } from '../engine/snfe-adapter.mjs';
+
+const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
+const engineDir = resolve(arg('engine'));
+const snap = resolve(arg('snapshot'));
+const out = resolve(arg('out'));
+const rulesets = JSON.parse(readFileSync(resolve(arg('rulesets')), 'utf8'));
+
+// The Shadow Engine answers "what would full uBO decide in this browser":
+// uBO's own preprocessor environment on desktop Chromium, not uBO Lite's.
+const env = [ 'ublock', 'chromium', 'user_stylesheet', 'native_css_has' ];
+
+// 1. Engine modules: only what runs in the browser.
+const engOut = `${out}/hybrid/engine`;
+rmSync(engOut, { recursive: true, force: true });
+mkdirSync(engOut, { recursive: true });
+cpSync(`${engineDir}/js`, `${engOut}/js`, { recursive: true, filter: src => /\.(wasm|wat|json|md)$/.test(src) === false && src.endsWith('wasm') === false });
+cpSync(`${engineDir}/lib`, `${engOut}/lib`, { recursive: true, filter: src => /\.(wasm|wat|json|md)$/.test(src) === false && /[\\/]wasm$/.test(src) === false });
+cpSync(`${engineDir}/LICENSE.txt`, `${engOut}/LICENSE.txt`);
+
+// 2. Pre-compiled network filters per ruleset.
+const api = await loadEngine(pathToFileURL(engineDir + '/').href, { env });
+const shadowOut = `${out}/hybrid/shadow`;
+rmSync(shadowOut, { recursive: true, force: true });
+mkdirSync(`${shadowOut}/lists`, { recursive: true });
+const index = { schema: 1, env, lists: [] };
+const hash = createHash('sha256');
+for ( const r of rulesets ) {
+    const file = `${snap}/chromium/${r.id}`;
+    if ( existsSync(file) === false ) { continue; }
+    const errors = [];
+    const compiled = api.compileList({ name: r.id, raw: readFileSync(file, 'utf8'), trusted: r.trusted === true }, errors);
+    writeFileSync(`${shadowOut}/lists/${r.id}.txt`, compiled);
+    hash.update(r.id).update(compiled);
+    index.lists.push({ id: r.id, chars: compiled.length, compileErrors: errors.length });
+}
+const psl = readFileSync(resolve(arg('psl')));
+writeFileSync(`${shadowOut}/psl.dat`, psl);
+hash.update(psl);
+for ( const f of readdirSync(`${engOut}/js`).sort() ) {
+    if ( statSync(`${engOut}/js/${f}`).isFile() ) { hash.update(readFileSync(`${engOut}/js/${f}`)); }
+}
+// Cache key for engine snapshots stored by the extension.
+index.dataId = hash.digest('hex').slice(0, 16);
+writeFileSync(`${shadowOut}/index.json`, JSON.stringify(index, null, 1) + '\n');
+const total = index.lists.reduce((a, l) => a + l.chars, 0);
+console.log(`shadow-data: ${index.lists.length} lists, ${(total / 1e6).toFixed(1)} MB compiled, dataId ${index.dataId}`);

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid Blocker — Privacy</title>
+<link rel="icon" type="image/png" href="../img/icon_64.png">
+<link rel="stylesheet" href="diag.css">
+</head>
+<body>
+<h1>Privacy — Hybrid Blocker (unofficial)</h1>
+<p>This is an unofficial, modified build of uBlock Origin Lite. It is not affiliated with uBlock Origin. This page describes this build only.</p>
+
+<h2>Summary</h2>
+<ul>
+<li>The extension does not send your browsing data anywhere. It has no server, no account, no telemetry and no analytics.</li>
+<li>Filtering is done by the browser from rules shipped inside the extension. No filter lists are downloaded unless you import one yourself.</li>
+<li>The upstream “report a filter issue” feature has been removed from this build.</li>
+</ul>
+
+<h2>Diagnostics (Shadow Engine) — off by default</h2>
+<p>If you switch diagnostics on, the extension observes network requests made by your tabs in order to compare what the full uBlock Origin engine would decide with what the browser’s rules actually did.</p>
+<table>
+<thead><tr><th>What</th><th>Details</th></tr></thead>
+<tbody>
+<tr><td>Read</td><td>For each request: its URL, resource type, the origin of the page that made it, tab and frame numbers, and whether it completed, failed or was blocked. Request and response headers and bodies, cookies and form data are never read.</td></tr>
+<tr><td>Kept</td><td>The most recent 2,000 entries in memory, and the most recent 500 in the browser’s session storage so the log survives the extension being suspended. Both are erased when the browser exits. Query strings and fragments are removed from logged URLs unless you choose to keep them.</td></tr>
+<tr><td>Written to disk</td><td>Only a snapshot of the compiled filter engine (filters, not browsing data) and your two diagnostics settings.</td></tr>
+<tr><td>Sent</td><td>Nothing. The log leaves the browser only if you press “Export” and then share the file yourself.</td></tr>
+<tr><td>Turning it off</td><td>Stops observation, erases the log and deletes the engine snapshot.</td></tr>
+</tbody>
+</table>
+<p>While diagnostics are on, the extension’s background process stays active during browsing, which uses more memory and CPU than uBlock Origin Lite normally does.</p>
+
+<h2>Permissions added by this build</h2>
+<ul>
+<li><code>webRequest</code>: used only by diagnostics, and only to observe. This build cannot block or modify requests through it.</li>
+<li><code>declarativeNetRequestFeedback</code>: lets diagnostics see which built-in rule matched a request.</li>
+</ul>
+
+<h2>繁體中文摘要</h2>
+<ul>
+<li>本擴充功能不會把您的瀏覽資料傳送到任何地方：沒有伺服器、帳號、遙測或分析。</li>
+<li>「診斷」預設關閉。開啟後會觀察分頁發出的請求（網址、類型、來源頁面的 origin、是否被阻擋），不讀取標頭、內容、Cookie 或表單資料。</li>
+<li>記錄只保存在記憶體與瀏覽器的工作階段儲存區，關閉瀏覽器即清除。預設會移除網址中的查詢字串。</li>
+<li>只有在您按下「匯出」並自行分享檔案時，記錄才會離開瀏覽器。關閉診斷會清除記錄與引擎快照。</li>
+</ul>
+<p><a href="https://github.com/j7johnny/ubo-hybridwin">Source code and issue tracker</a></p>
+</body>
+</html>

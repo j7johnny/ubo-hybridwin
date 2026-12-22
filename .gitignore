@@ -1,5 +1,5 @@
-.work/
-.profiles/
+.work
+.profiles
 .tmp/
 .cache/
 .tools/

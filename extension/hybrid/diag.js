@@ -1,0 +1,98 @@
+// uBO Hybrid diagnostics page. GPL-3.0-or-later.
+const STR = {
+    en: {
+        title: 'Diagnostics — Shadow Engine',
+        intro: 'When enabled, the full uBlock Origin network filtering engine runs alongside the browser’s declarative rules and records, for each request, what the full engine would decide and what actually happened. It only observes. The log lives in memory for this browser session and is never sent anywhere.',
+        privacyLink: 'What is recorded and where it is kept',
+        enable: 'Enable diagnostics', fullUrls: 'Keep query strings in logged URLs',
+        clear: 'Clear log', export: 'Export log as JSON', show: 'Show: ', all: 'all',
+        colTime: 'Time', colClass: 'Result', colType: 'Type', colUrl: 'URL', colPage: 'Page',
+        colShadow: 'Full engine', colActual: 'Actual',
+        engineOff: 'Diagnostics are off. No request is being observed.',
+        engineLoading: 'Engine is loading…',
+        engineReady: (i, m) => `Engine ready: ${i.filterCount.toLocaleString()} filters from ${i.rulesets.length} rulesets, loaded from ${i.source} in ${i.initMs} ms. ${m.count.toLocaleString()} requests evaluated${m.avgMicroseconds === null ? '' : `, ${m.avgMicroseconds} µs each on average`}.`,
+        engineError: e => `Engine failed to load: ${e}`,
+        none: 'no match', block: 'block', allow: 'allow (exception)',
+    },
+    'zh-TW': {
+        title: '診斷 — Shadow Engine',
+        intro: '啟用後，完整版 uBlock Origin 的網路過濾引擎會與瀏覽器的宣告式規則並行，逐一記錄每個請求「完整引擎會怎麼判定」以及「實際發生了什麼」。它只觀察，不會攔截或修改任何請求。記錄只存在於本次瀏覽器工作階段的記憶體中，不會傳送到任何地方。',
+        privacyLink: '記錄了什麼、保存在哪裡',
+        enable: '啟用診斷', fullUrls: '在記錄的網址中保留查詢字串',
+        clear: '清除記錄', export: '匯出記錄（JSON）', show: '顯示：', all: '全部',
+        colTime: '時間', colClass: '結果', colType: '類型', colUrl: '網址', colPage: '頁面',
+        colShadow: '完整引擎', colActual: '實際',
+        engineOff: '診斷已關閉，目前沒有觀察任何請求。',
+        engineLoading: '引擎載入中…',
+        engineReady: (i, m) => `引擎就緒：${i.filterCount.toLocaleString()} 條規則，來自 ${i.rulesets.length} 個 ruleset，由 ${i.source} 載入，耗時 ${i.initMs} ms。已評估 ${m.count.toLocaleString()} 個請求${m.avgMicroseconds === null ? '' : `，平均每個 ${m.avgMicroseconds} µs`}。`,
+        engineError: e => `引擎載入失敗：${e}`,
+        none: '無符合', block: '阻擋', allow: '放行（例外規則）',
+    },
+};
+const lang = navigator.language.startsWith('zh') ? 'zh-TW' : 'en';
+const T = STR[lang];
+document.documentElement.lang = lang;
+for ( const el of document.querySelectorAll('[data-t]') ) { el.textContent = T[el.dataset.t]; }
+document.title = `Hybrid Blocker — ${T.title}`;
+
+const $ = id => document.getElementById(id);
+const call = (name, arg) => chrome.runtime.sendMessage({ what: `hybrid:diag:${name}`, arg });
+const CLASSES = [ 'dnr-missed', 'dnr-extra', 'agree-block', 'agree-allow', 'exempt', 'unknown' ];
+const shadowText = v => v === 1 ? T.block : v === 2 ? T.allow : v === 0 ? T.none : '?';
+
+function cell(tr, text) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    tr.append(td);
+    return td;
+}
+
+async function render() {
+    const st = await call('getState');
+    if ( st === undefined || st.error ) { return; }
+    $('enabled').checked = st.enabled;
+    $('fullUrls').checked = st.fullUrls;
+    $('engine').textContent =
+        st.enabled === false ? T.engineOff :
+        st.engine.error ? T.engineError(st.engine.error) :
+        st.engine.ready ? T.engineReady(st.engine, st.match) : T.engineLoading;
+    const box = $('counters');
+    box.replaceChildren(...CLASSES.map(c => {
+        const d = document.createElement('div');
+        const b = document.createElement('b');
+        b.textContent = (st.counters[c] ?? 0).toLocaleString();
+        d.append(b, c);
+        return d;
+    }));
+    const log = await call('getLog', { limit: 500, cls: $('cls').value || undefined });
+    const rows = (log ?? []).reverse().map(e => {
+        const tr = document.createElement('tr');
+        tr.className = e.cls;
+        cell(tr, new Date(e.t).toLocaleTimeString());
+        cell(tr, e.cls);
+        cell(tr, e.type);
+        cell(tr, e.url);
+        cell(tr, e.top ?? '');
+        const s = cell(tr, shadowText(e.shadow));
+        if ( e.filter ) { const c = document.createElement('code'); c.textContent = ` ${e.filter}`; s.append(c); }
+        cell(tr, e.actual + (e.dnr ? ` (${e.dnr.rulesetId}#${e.dnr.ruleId})` : ''));
+        return tr;
+    });
+    $('rows').replaceChildren(...rows);
+}
+
+$('enabled').addEventListener('change', async ev => { await call('setEnabled', ev.target.checked); render(); });
+$('fullUrls').addEventListener('change', async ev => { await call('setFullUrls', ev.target.checked); render(); });
+$('clear').addEventListener('click', async ( ) => { await call('clear'); render(); });
+$('cls').addEventListener('change', render);
+$('export').addEventListener('click', async ( ) => {
+    const data = { state: await call('getState'), log: await call('getLog', { limit: 2000 }) };
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ JSON.stringify(data, null, 1) ], { type: 'application/json' }));
+    a.download = 'hybrid-diagnostics.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+});
+
+render();
+setInterval(render, 2000);

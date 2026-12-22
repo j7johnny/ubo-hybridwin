@@ -25,7 +25,17 @@ done
 ( cd "$UBO" && bash tools/make-mv3.sh chromium "$VERSION" ) > .work/hybrid-upstream-build.log 2>&1 \
   || { tail -30 .work/hybrid-upstream-build.log; exit 1; }
 
-# 4. Hybrid transform.
+# 4. Shadow Engine: upstream engine modules + pre-compiled lists, staged for the transform.
+bash tools/assemble-engine.sh "$UBO" .work/engine > /dev/null
+STAGE=.work/hybrid-stage
+rm -rf "$STAGE"; mkdir -p "$STAGE"
+cp -R "$UBO/dist/build/uBOLite.chromium/." "$STAGE/"
+node tools/build-shadow-data.mjs --engine .work/engine \
+  --snapshot "$UBO/dist/build/mv3-data" --rulesets "$UBO/platform/mv3/rulesets.json" \
+  --psl .work/upstream/uAssets/thirdparties/publicsuffix.org/list/effective_tld_names.dat \
+  --out "$STAGE"
+
+# 5. Hybrid transform.
 INFO="$(node -e '
 const lock = require("./upstream.lock.json"), lists = require("./lists.lock.json");
 const fs = require("fs");
@@ -35,9 +45,9 @@ console.log(JSON.stringify({
   patches: fs.readdirSync("patches").filter(f => f.endsWith(".patch")).sort(),
 }))')"
 mkdir -p dist
-node tools/transform-hybrid.mjs --in "$UBO/dist/build/uBOLite.chromium" --out dist/hybrid-chromium --info "$INFO"
+node tools/transform-hybrid.mjs --in "$STAGE" --out dist/hybrid-chromium --info "$INFO"
 
-# 5. Deterministic ZIP: sorted entries, fixed timestamps, no extra fields.
+# 6. Deterministic ZIP: sorted entries, fixed timestamps, no extra fields.
 ZIP="$ROOT/dist/hybrid-chromium-$VERSION.zip"
 rm -f "$ZIP"
 # Normalise permissions too: the ZIP records them, and umask differs between machines.
