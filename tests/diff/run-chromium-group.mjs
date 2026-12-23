@@ -1,14 +1,12 @@
 // Black-box run of one Chromium group against the fixture.
 // Usage: node tests/diff/run-chromium-group.mjs --group D|B|C [--ext <unpacked dir>] --out <json>
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureCerts } from './make-certs.mjs';
 import { startFixture } from './fixture-proxy.mjs';
+import { launch } from '../lib/launch.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -21,27 +19,25 @@ rmSync(profile, { recursive: true, force: true });
 
 const tlsMaterial = ensureCerts(`${root}/.work/certs`, spec);
 const fixture = await startFixture(spec, tlsMaterial);
-const args = [ `--ignore-certificate-errors-spki-list=${tlsMaterial.spkiSha256}` ];
-if ( ext ) { args.push(`--disable-extensions-except=${ext}`, `--load-extension=${ext}`); }
-// CHROME_PATH selects a specific build (Chrome for Testing); default is Playwright's Chromium.
-const executablePath = process.env.CHROME_PATH || undefined;
-const report = { group, extension: null, cases: {}, ready: null, browserSource: executablePath ? 'CHROME_PATH' : 'playwright-chromium' };
-const context = await chromium.launchPersistentContext(profile, {
-    ...(executablePath ? { executablePath } : { channel: 'chromium' }), headless: true, args,
+const report = { group, extension: null, cases: {}, ready: null };
+const { context, info, extensionId, serviceWorker } = await launch({
+    profile, ext,
     proxy: { server: `http://127.0.0.1:${fixture.port}` },
+    args: [ `--ignore-certificate-errors-spki-list=${tlsMaterial.spkiSha256}` ],
 });
+report.browserSource = info.source;
 try {
-    report.browser = context.browser()?.version() ?? null;
+    report.browser = info.version;
+    report.brands = info.brands;
     report.browserName = 'chromium';
     if ( ext ) {
-        const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
+        const sw = await serviceWorker();
         report.extension = await sw.evaluate(() => { const m = chrome.runtime.getManifest(); return { name: m.name, version: m.version }; });
     }
     // Optional: switch the extension's default filtering mode first (uBOL-style
     // extensions only), e.g. --mode 3 for "Complete".
     if ( ext && arg('mode') ) {
-        const sw = context.serviceWorkers()[0];
-        const id = new URL(sw.url()).host;
+        const id = extensionId;
         const p = await context.newPage();
         await p.goto(`chrome-extension://${id}/dashboard.html`, { waitUntil: 'load' });
         await p.waitForTimeout(1500);

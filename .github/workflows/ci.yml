@@ -196,3 +196,63 @@ jobs:
             reports/
             SHA256SUMS.txt
           retention-days: 30
+
+  branded-chrome:
+    name: Hybrid on installed Google Chrome (${{ matrix.os }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, windows-2025 ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Google Chrome as preinstalled on the runner image (a branded build).
+      # It ignores --load-extension; the tests load the extension through the
+      # DevTools protocol instead (see tests/lib/launch.mjs).
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run upstream
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hybrid-extension
+          path: .work/dl
+      - name: Unpack the Hybrid extension (hash-verified)
+        run: |
+          ( cd .work/dl && sha256sum -c hybrid-chromium-*.zip.sha256 )
+          mkdir -p .work/hybrid-ext reports
+          if command -v unzip >/dev/null; then
+            unzip -q .work/dl/hybrid-chromium-*.zip -d .work/hybrid-ext
+          else
+            7z x -y -o.work/hybrid-ext .work/dl/hybrid-chromium-*.zip > /dev/null
+          fi
+          echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
+      - run: npm run engine
+      - run: npm run test:hybrid
+      - run: npm run test:shadow
+        if: always()
+      - run: npm run test:entity
+        if: always()
+      - run: npm run test:diff
+        if: always()
+      - name: Evidence summary
+        if: always()
+        run: node tools/summarize-reports.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-branded-${{ matrix.os }}
+          path: reports/
+          retention-days: 30
+

@@ -37,7 +37,7 @@ if ( probe ) {
 const hyb = read('reports/hybrid-smoke.json');
 if ( hyb ) {
     const h = JSON.parse(hyb);
-    line('hybrid.smoke', { browser: h.browser, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => c.id) });
+    line('hybrid.smoke', { browser: h.browser, source: h.browserInfo?.source, loadedVia: h.browserInfo?.loadedVia, brands: h.browserInfo?.brands, checks: h.checks.length, failed: h.failed, error: h.error ?? null, failedIds: h.checks.filter(c => !c.pass).map(c => c.id) });
 } else { line('hybrid.smoke', 'missing'); }
 
 const sh = read('reports/hybrid-shadow.json');

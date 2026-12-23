@@ -2,12 +2,10 @@
 // Usage: node tests/hybrid/smoke.mjs [--ext <unpacked dir>] --out <json>
 // Without --ext: $HYBRID_EXT, else dist/hybrid-chromium.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { launch } from '../lib/launch.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const ext = resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`);
@@ -24,15 +22,12 @@ const checks = [];
 const check = (id, pass, detail) => { checks.push({ id, pass: pass === true, detail }); };
 const report = { test: 'HYB-SMOKE-01', checks };
 
-const context = await chromium.launchPersistentContext(profile, {
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' }),
-    headless: true, locale: 'en-US',
-    args: [ `--disable-extensions-except=${ext}`, `--load-extension=${ext}` ],
-});
+const { context, info, extensionId, serviceWorker } = await launch({ profile, ext });
+report.browserInfo = info;
 try {
-    const sw = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
-    report.browser = context.browser()?.version() ?? null;
-    const id = new URL(sw.url()).host;
+    const sw = await serviceWorker();
+    report.browser = info.version;
+    const id = extensionId;
     check('fixed-extension-id', id === brand.extensionId, `${id} (expected ${brand.extensionId})`);
 
     const m = await sw.evaluate(() => chrome.runtime.getManifest());

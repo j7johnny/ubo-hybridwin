@@ -2,14 +2,12 @@
 // checks what the diagnostics log records.
 // Usage: node tests/hybrid/shadow.mjs [--ext <unpacked dir>] --out <json>
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureCerts } from '../diff/make-certs.mjs';
 import { startFixture } from '../diff/fixture-proxy.mjs';
+import { launch } from '../lib/launch.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -28,17 +26,15 @@ const strip = url => { const q = url.search(/[?#]/); return q === -1 ? url : `${
 
 const tls = ensureCerts(`${root}/.work/certs`, spec);
 const fixture = await startFixture(spec, tls);
-const context = await chromium.launchPersistentContext(profile, {
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' }),
-    headless: true, locale: arg('locale') ?? 'en-US',
-    ...(arg('screenshot') ? { deviceScaleFactor: 2, viewport: { width: 1180, height: 760 } } : {}),
+const { context, info, extensionId, serviceWorker } = await launch({
+    profile, ext,
     proxy: { server: `http://127.0.0.1:${fixture.port}` },
-    args: [
-        `--ignore-certificate-errors-spki-list=${tls.spkiSha256}`,
-        `--disable-extensions-except=${ext}`, `--load-extension=${ext}`,
-    ],
+    args: [ `--ignore-certificate-errors-spki-list=${tls.spkiSha256}` ],
+    extraOptions: arg('screenshot') ? { deviceScaleFactor: 2, viewport: { width: 1180, height: 760 } } : {},
+    locale: arg('locale') ?? 'en-US',
 });
-const getSW = async () => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker', { timeout: 15000 });
+report.browserInfo = info;
+const getSW = serviceWorker;
 const diag = async (fn, a) => (await getSW()).evaluate(([ fn, a ]) => globalThis.hybridDiag[fn](a), [ fn, a ]);
 const loadAll = async () => {
     fixture.take();
@@ -54,8 +50,8 @@ const loadAll = async () => {
 
 try {
     let sw = await getSW();
-    report.browser = context.browser()?.version() ?? null;
-    const extId = new URL(sw.url()).host;
+    report.browser = info.version;
+    const extId = extensionId;
     await new Promise(r => setTimeout(r, 3000)); // first-run setup of the extension
 
     // Entity-domain rules are switched off first, so that the gap they close

@@ -1,14 +1,12 @@
 // Entity-domain rules test (domain=name.*) for the Hybrid extension.
 // Usage: node tests/hybrid/entity.mjs [--ext <unpacked dir>] --out <json>
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureCerts } from '../diff/make-certs.mjs';
 import { startFixture } from '../diff/fixture-proxy.mjs';
+import { launch } from '../lib/launch.mjs';
 
-const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const ext = resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`);
@@ -27,16 +25,13 @@ const report = { test: 'HYB-ENTITY-01', checks, measurements };
 
 const tls = ensureCerts(`${root}/.work/certs`, spec);
 const fixture = await startFixture(spec, tls);
-const context = await chromium.launchPersistentContext(profile, {
-    ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chromium' }),
-    headless: true, locale: 'en-US',
+const { context, info, extensionId, serviceWorker } = await launch({
+    profile, ext,
     proxy: { server: `http://127.0.0.1:${fixture.port}` },
-    args: [
-        `--ignore-certificate-errors-spki-list=${tls.spkiSha256}`,
-        `--disable-extensions-except=${ext}`, `--load-extension=${ext}`,
-    ],
+    args: [ `--ignore-certificate-errors-spki-list=${tls.spkiSha256}` ],
 });
-const getSW = async () => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker', { timeout: 15000 });
+report.browserInfo = info;
+const getSW = serviceWorker;
 const ent = async (fn, a) => (await getSW()).evaluate(([ fn, a ]) => globalThis.hybridEntity[fn](a), [ fn, a ]);
 // Visit a URL once; return the set of URLs the fixture server received.
 const visit = async url => {
@@ -58,7 +53,7 @@ const stopServiceWorker = async () => {
 
 try {
     await getSW();
-    report.browser = context.browser()?.version() ?? null;
+    report.browser = info.version;
     await new Promise(r => setTimeout(r, 3000)); // first-run setup of the extension
     const A = byId['NET-013'], CTRL = byId['NET-014'], B = byId['NET-015'];
 
