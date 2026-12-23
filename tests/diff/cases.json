@@ -220,6 +220,23 @@
       "expr": "typeof (window.googletag && window.googletag.cmd)",
       "expectBaseline": "undefined",
       "note": "redirect resource: gpt.js replaced by a neutered script that defines googletag"
+    },
+    {
+      "id": "COS-006",
+      "kind": "cosmetic",
+      "selector": ".werbung",
+      "html": "<div class=\"werbung\">cos-006</div>",
+      "page": "https://transfermarkt.co.uk/",
+      "note": "entity-based specific cosmetic filter: transfermarkt.*##.werbung (class chosen so that no generic filter matches it)"
+    },
+    {
+      "id": "EVAL-007",
+      "kind": "eval",
+      "page": "https://megalink.io/",
+      "html": "<script>window.app_vars = { force_disable_adblock: 1 }; window.__read = 'pending'; try { void window.app_vars.force_disable_adblock; window.__read = 'read-ok'; } catch (e) { window.__read = 'aborted'; }</script>",
+      "expr": "String(window.__read)",
+      "expectBaseline": "read-ok",
+      "note": "entity-based scriptlet: megalink.*##+js(aopr, app_vars.force_disable_adblock)"
     }
   ]
 }

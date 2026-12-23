@@ -357,7 +357,7 @@ jobs:
           - { os: ubuntu-24.04, browser: chrome-for-testing }
           - { os: windows-2025, browser: google-chrome }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 80
     defaults:
       run:
         shell: bash
@@ -394,6 +394,11 @@ jobs:
           fi
           echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
       - run: npm run test:realsites
+      - name: Same sites with no extension, official uBO Lite and Hybrid
+        if: always()
+        run: |
+          npm run upstream
+          npm run test:realsites-compare
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

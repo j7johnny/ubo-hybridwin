@@ -24,7 +24,8 @@
     "test:reload": "node tests/probe/reload-reindex.mjs --out reports/h1-reload.json",
     "test:native": "node tests/native/roundtrip.mjs --out reports/native.json",
     "test:dynrules": "node tests/hybrid/dynrules.mjs --out reports/hybrid-dynrules.json",
-    "test:dynrules-ext": "node tests/hybrid/dynrules-ext.mjs --out reports/hybrid-dynrules-ext.json"
+    "test:dynrules-ext": "node tests/hybrid/dynrules-ext.mjs --out reports/hybrid-dynrules-ext.json",
+    "test:realsites-compare": "node tests/realsites/compare-groups.mjs --ubol .work/upstream/uBOL-home/chromium --out reports/realsites-compare.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",
