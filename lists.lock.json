@@ -1,9 +1,10 @@
 {
-  "schema": 1,
-  "tag": "lists-20261221-1459",
-  "url": "https://github.com/j7johnny/ubo-hybridwin/releases/download/lists-20261221-1459/list-snapshot.tar.gz",
-  "sha256": "38d765e396982bdf0f54e1cfcdaa31b25f4401a9d8f8ba1dfe8a96d5a4c06eac",
-  "files": 58,
-  "created_by_run": "https://github.com/j7johnny/ubo-hybridwin/actions/runs/50828251778",
+  "schema": 2,
+  "format": "raw",
+  "tag": "lists-20261223-0938",
+  "url": "https://github.com/j7johnny/ubo-hybridwin/releases/download/lists-20261223-0938/list-snapshot.tar.gz",
+  "sha256": "cc287a20e47d189195420496b9efa57de56a8659c26ef37acb6f08939d8f6850",
+  "files": 96,
+  "created_by_run": "https://github.com/j7johnny/ubo-hybridwin/actions/runs/51299712141",
   "upstream_commit": "5f4b98cf0e1ee7c27a10df7f8c6052c9d26c59e2"
 }

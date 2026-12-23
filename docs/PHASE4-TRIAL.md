@@ -8,8 +8,8 @@
 
 | 項目 | 值 |
 |---|---|
-| 檔案 | `hybrid-chromium-0.3.1.zip` |
-| SHA-256 | `7ed0851045323ce78dc6249b0800f888848c3a5eaf094bc628ed7ef3ecac0dd1` |
+| 檔案 | `hybrid-chromium-0.4.0.zip` |
+| SHA-256 | `feeea29ff536efda22e776f141696286802fbc0d22d82b1f80f2810677f092b8` |
 | Extension ID（載入後應顯示） | `eljbgaibcchnjgnimeloonbehkieclmp` |
 | 取得方式 | 對話中附上的檔案；或 GitHub → Actions → 最新一次 `main` 的 `ci` → Artifacts → `hybrid-extension` |
 
@@ -34,7 +34,7 @@
 確認檔案完整：
 
 ```powershell
-Get-FileHash .\hybrid-chromium-0.3.1.zip -Algorithm SHA256
+Get-FileHash .\hybrid-chromium-0.4.0.zip -Algorithm SHA256
 ```
 
 輸出的 `Hash` 必須與第 0 節的 SHA-256 相同（大小寫不拘）。不同就請停下來告訴我。
@@ -42,7 +42,7 @@ Get-FileHash .\hybrid-chromium-0.3.1.zip -Algorithm SHA256
 解壓縮：
 
 ```powershell
-Expand-Archive .\hybrid-chromium-0.3.1.zip -DestinationPath C:\ubo-hybrid-trial\ext
+Expand-Archive .\hybrid-chromium-0.4.0.zip -DestinationPath C:\ubo-hybrid-trial\ext
 ```
 
 ## 3. 以獨立設定檔啟動 Chrome
@@ -69,7 +69,7 @@ Expand-Archive .\hybrid-chromium-0.3.1.zip -DestinationPath C:\ubo-hybrid-trial\
 1. 在試用視窗的網址列輸入 `chrome://extensions`。
 2. 開啟右上角的「開發人員模式」。
 3. 按「載入未封裝項目」，選擇 `C:\ubo-hybrid-trial\ext` 資料夾（裡面直接有 `manifest.json` 的那一層）。
-4. 確認卡片顯示：名稱 **Hybrid Blocker (unofficial)**、版本 **0.3.1**、ID **eljbgaibcchnjgnimeloonbehkieclmp**。
+4. 確認卡片顯示：名稱 **Hybrid Blocker (unofficial)**、版本 **0.4.0**、ID **eljbgaibcchnjgnimeloonbehkieclmp**。
 5. 卡片上若出現紅色的「錯誤」按鈕，請點開並把內容記下來。
 
 選用：點卡片的「詳細資料」，開啟「允許使用者指令碼」。不開也能試用；這個開關只影響自訂規則裡的部分進階功能。
@@ -138,7 +138,7 @@ Remove-Item -Recurse -Force C:\ubo-hybrid-trial
 
 ## 10. 這個版本的已知限制
 
-- 過濾清單是建置當時的快照（`lists-20261221-1459`），不會自動更新。
+- 過濾清單是建置當時的快照（`lists-20261223-0938`），不會自動更新。
 - 實體網域規則首次造訪不保證生效（見 `docs/PHASE3-REPORT.md` 第 5 節）。
 - 診斷只比對靜態網路規則的阻擋與放行；cosmetic、scriptlet、redirect、removeparam 不在比對範圍。
 - 開啟診斷時背景程序會持續運作，比平常耗資源。

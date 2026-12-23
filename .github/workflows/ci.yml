@@ -52,17 +52,25 @@ jobs:
           mkdir -p out
           for n in 1 2; do
             sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" bash tools/build-hybrid.sh
-            cp dist/hybrid-chromium-*.zip.sha256 "out/build-$n.sha256"
+            cp "dist/hybrid-chromium-$(node -p 'require("./hybrid/branding.json").version').zip.sha256" "out/build-$n.sha256"
           done
           if cmp -s out/build-1.sha256 out/build-2.sha256; then
             echo "SUMMARY hybrid.zipReproducible: true"
           else
             echo "SUMMARY hybrid.zipReproducible: false"; cat out/build-*.sha256; exit 1
           fi
-          echo "SUMMARY hybrid.zip: $(cat dist/hybrid-chromium-*.zip.sha256)"
+          echo "SUMMARY hybrid.zip: $(cat out/build-1.sha256)"
           echo "SUMMARY hybrid.files: $(find dist/hybrid-chromium -type f | wc -l)"
           echo "SUMMARY hybrid.contentTree: $(bash tools/tree-hash.sh dist/hybrid-chromium)"
           echo "SUMMARY hybrid.zipTool: $(zip -v | sed -n 2p)"
+      - name: Release-profile build (without the lists in licenses/release-excluded.json)
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" HYBRID_PROFILE=release bash tools/build-hybrid.sh
+          echo "SUMMARY hybridRelease.zip: $(cat dist/hybrid-chromium-release-*.zip.sha256)"
+          echo "SUMMARY hybridRelease.rulesets: $(node -p 'require("./dist/hybrid-chromium-release/manifest.json").declarative_net_request.rule_resources.length')"
+          # The full-profile tree is what the following steps compare and package.
+          sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" bash tools/build-hybrid.sh > /dev/null
       - name: What the Hybrid build changes relative to the unmodified build
         run: |
           mkdir -p reports
@@ -89,7 +97,10 @@ jobs:
           echo "SUMMARY hybrid.shadowData: $(du -sb dist/hybrid-chromium/hybrid | cut -f1) bytes in hybrid/"
       - name: Collect deliverables
         run: |
-          cp dist/hybrid-chromium-*.zip dist/hybrid-chromium-*.zip.sha256 out/
+          VERSION="$(node -p 'require("./hybrid/branding.json").version')"
+          cp "dist/hybrid-chromium-$VERSION.zip" "dist/hybrid-chromium-$VERSION.zip.sha256" out/
+          mkdir -p out-release
+          cp "dist/hybrid-chromium-release-$VERSION.zip" "dist/hybrid-chromium-release-$VERSION.zip.sha256" dist/hybrid-chromium-release/LIST-LICENSES.md out-release/
           rm -f out/build-*.sha256
           cp LICENSE out/LICENSE.txt
           cp dist/hybrid-chromium/hybrid-build.json out/
@@ -97,6 +108,11 @@ jobs:
         with:
           name: hybrid-extension
           path: out/
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hybrid-extension-release-profile
+          path: out-release/
           retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
