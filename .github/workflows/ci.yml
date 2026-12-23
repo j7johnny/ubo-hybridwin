@@ -186,6 +186,7 @@ jobs:
       - run: npm run test:hybrid
       - run: npm run test:shadow
       - run: npm run test:entity
+      - run: npm run test:reload
       - run: npm run test:diff
       - name: Evidence summary
         if: always()
@@ -249,6 +250,68 @@ jobs:
         if: always()
       - run: npm run test:entity
         if: always()
+      - run: npm run test:reload
+        if: always()
+      - name: Native messaging round trip (prototype host)
+        if: always()
+        env:
+          # On Windows this lets the test write, and then delete, one HKCU value
+          # on the throw-away runner. It never runs on a user's machine by default.
+          UBH_ALLOW_REGISTRY_TEST: '1'
+        run: npm run test:native
+      - name: Tray indicator prototype (compile with the .NET Framework that ships with Windows)
+        if: always() && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          Write-Host "SUMMARY tray.cscPresent: $(Test-Path $csc)"
+          $rel = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
+          Write-Host "SUMMARY tray.netFrameworkRelease: $rel"
+          New-Item -ItemType Directory -Force .work\tray | Out-Null
+          & $csc /nologo /target:winexe /optimize+ /out:.work\tray\HybridTray.exe /r:System.Windows.Forms.dll /r:System.Drawing.dll native\tray\TrayIcon.cs
+          if ($LASTEXITCODE -ne 0) { throw 'csc failed' }
+          $exe = Get-Item .work\tray\HybridTray.exe
+          Write-Host "SUMMARY tray.exeBytes: $($exe.Length)"
+          $p = New-Object System.Diagnostics.Process
+          $p.StartInfo.FileName = $exe.FullName
+          $p.StartInfo.Arguments = '--selftest'
+          $p.StartInfo.UseShellExecute = $false
+          $p.StartInfo.RedirectStandardOutput = $true
+          $p.StartInfo.RedirectStandardInput = $true
+          [void]$p.Start()
+          $exited = $p.WaitForExit(15000)
+          if (-not $exited) { $p.Kill() }
+          $out = $p.StandardOutput.ReadToEnd().Trim() -replace "\s+", ' '
+          Write-Host "SUMMARY tray.selftest: exited=$exited code=$($p.ExitCode) output=[$out]"
+          # Command protocol: start normally, change state, ask it to quit.
+          $q = New-Object System.Diagnostics.Process
+          $q.StartInfo.FileName = $exe.FullName
+          $q.StartInfo.UseShellExecute = $false
+          $q.StartInfo.RedirectStandardOutput = $true
+          $q.StartInfo.RedirectStandardInput = $true
+          [void]$q.Start()
+          Start-Sleep -Milliseconds 1200
+          $q.StandardInput.WriteLine('state degraded')
+          $q.StandardInput.WriteLine('tip Hybrid Blocker test')
+          Start-Sleep -Milliseconds 500
+          $q.StandardInput.WriteLine('quit')
+          $exited2 = $q.WaitForExit(10000)
+          if (-not $exited2) { $q.Kill() }
+          $out2 = $q.StandardOutput.ReadToEnd().Trim() -replace "\s+", ' '
+          Write-Host "SUMMARY tray.commands: exitedOnQuit=$exited2 output=[$out2]"
+          # It must also exit when its parent goes away (stdin closed).
+          $r = New-Object System.Diagnostics.Process
+          $r.StartInfo.FileName = $exe.FullName
+          $r.StartInfo.UseShellExecute = $false
+          $r.StartInfo.RedirectStandardOutput = $true
+          $r.StartInfo.RedirectStandardInput = $true
+          [void]$r.Start()
+          Start-Sleep -Milliseconds 1200
+          $r.StandardInput.Close()
+          $exited3 = $r.WaitForExit(10000)
+          if (-not $exited3) { $r.Kill() }
+          Write-Host "SUMMARY tray.exitsWhenParentCloses: $exited3"
+          if (-not ($exited -and $exited2 -and $exited3)) { throw 'tray prototype did not behave as expected' }
       - run: npm run test:diff
         if: always()
       - name: Evidence summary

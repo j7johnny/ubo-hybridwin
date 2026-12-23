@@ -130,7 +130,32 @@ edit('js/mode-manager.js', t => replaceOnce(t,
     'js/mode-manager.js'));
 log.push('default filtering mode: complete (upstream default: optimal)');
 
-// 8. Build provenance inside the package.
+// 8. Licences of the bundled filter lists, as verified in licenses/.
+{
+    const verified = JSON.parse(readFileSync(`${root}/licenses/list-licenses-verified.json`, 'utf8'));
+    const bundled = new Set(JSON.parse(readFileSync(`${out}/manifest.json`, 'utf8')).declarative_net_request.rule_resources.map(r => r.id));
+    const lines = [
+        '# Filter lists bundled with this build', '',
+        'The rulesets in this package are compiled from the filter lists below. Each list remains the',
+        'work of its authors under its own licence. Source text of every list: the list snapshot named',
+        'in hybrid-build.json, published with the project. This table records what the project read',
+        'in the published licence texts; it is not legal advice.', '',
+        '| Ruleset | List | Licence | Conditions noted | Evidence |', '|---|---|---|---|---|',
+    ];
+    const cell = v => String(v ?? '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+    let n = 0;
+    for ( const v of verified ) {
+        if ( bundled.has(v.id) === false ) { continue; }
+        n += 1;
+        lines.push(`| ${cell(v.id)} | ${cell(v.name)} | ${cell(v.licenseName)}${v.spdx ? ` (${cell(v.spdx)})` : ''} | ${cell(v.conditions)} | ${cell(v.evidenceUrl)} |`);
+    }
+    const missing = [ ...bundled ].filter(id => verified.some(v => v.id === id) === false);
+    if ( missing.length !== 0 ) { throw new Error(`transform: no licence record for bundled rulesets: ${missing.join(', ')}`); }
+    writeFileSync(`${out}/LIST-LICENSES.md`, lines.join('\n') + '\n');
+    log.push(`LIST-LICENSES.md: ${n} bundled lists`);
+}
+
+// 9. Build provenance inside the package.
 writeFileSync(`${out}/hybrid-build.json`, JSON.stringify({
     name: brand.name, version: brand.version, extensionId: brand.extensionId,
     homepage: brand.homepage, license: 'GPL-3.0-or-later', ...info, transform: log,

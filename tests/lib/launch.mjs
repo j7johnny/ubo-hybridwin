@@ -16,7 +16,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
-export async function launch({ profile, ext, proxy, args = [], locale = 'en-US', extraOptions = {} }) {
+export async function launch({ profile, ext, proxy, args = [], locale = 'en-US', extraOptions = {}, developerMode = false }) {
     const channel = process.env.BROWSER_CHANNEL || undefined;
     const viaCDP = Boolean(ext) && (channel === 'chrome' || process.env.HYBRID_LOAD === 'cdp');
     const allArgs = [ ...args ];
@@ -38,6 +38,17 @@ export async function launch({ profile, ext, proxy, args = [], locale = 'en-US',
         loadedVia: ext ? (viaCDP ? 'cdp' : 'switch') : null,
         version: context.browser()?.version() ?? null,
     };
+    // Real users of an unpacked extension have Developer mode switched on.
+    // Without it Chrome (133+) disables the extension the next time it is
+    // reloaded, although the initial load from the command line still works.
+    if ( developerMode ) {
+        const page = await context.newPage();
+        await page.goto('chrome://extensions/');
+        info.developerMode = await page.evaluate(() => new Promise(r => {
+            chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }, () => r(chrome.runtime.lastError?.message ?? 'on'));
+        })).catch(e => `error: ${String(e).slice(0, 100)}`);
+        await page.close();
+    }
     let extensionId = null;
     if ( viaCDP ) {
         const cdp = await context.browser().newBrowserCDPSession();

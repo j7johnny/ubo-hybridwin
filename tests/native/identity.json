@@ -1,0 +1,5 @@
+{
+  "extensionId": "edghhmnadjeheghnbfaogmbbkgdlbeeh",
+  "hostName": "io.github.j7johnny.ubo_hybrid_probe",
+  "note": "Test-only identity for the native messaging probe. Public key only; the private key was discarded."
+}

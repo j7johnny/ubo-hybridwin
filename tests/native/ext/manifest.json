@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "uBO Hybrid native-messaging probe (test only)",
+  "version": "0.0.1",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAiG9vRBF39+xv43WFxEGs6rDNozdbyLkb7YdEyhz11vuUeOLvOFL0RFKI2sFYJ5k5g+4ZJRLQ12D3XpVh1Wc6fAtiTt7jOT7qZNLCdIG/Vnkyy7axxKmITd058vlD7OQztOgLEKmCBZCpy5e7NzakiHiuD2HTQcxCzfxklvfKVm/KVzYn3M/rPu5kMOEi8/8xetnD6XhdSWEKYDHG4f1HtHAPzO8eZuo/xTY68DleFWD8pizVlV5x8hIPKqwd6e8uYY+E7ue2Eel4G5k8fR2tdojyWJp/GncxHCeh+p7m0I85eUcbFWcP9m92HbTolZ6wx+Mf+RrhcCZIeeVlDxhRSQIDAQAB",
+  "permissions": [
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  }
+}

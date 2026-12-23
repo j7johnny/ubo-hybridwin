@@ -1,0 +1,9 @@
+{
+  "note": "Filter lists left out of the 'release' build profile because their redistribution terms are not cleared. See docs/LIST-LICENSES.md. This is a conservative project decision, not legal advice.",
+  "exclude": {
+    "pol-0": "CC BY-NC-SA 4.0: the NonCommercial term cannot be passed on under GPL-3.0.",
+    "pgl": "Reported to be under the McRae General Public License, which restricts money-making use; not verified on the author's site.",
+    "bgr-0": "No licence found.",
+    "pol-3": "No licence found for the list data."
+  }
+}

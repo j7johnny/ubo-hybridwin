@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Build the Hybrid extension from pinned upstream source + pinned list snapshot.
-# Usage: tools/build-hybrid.sh            (run `npm run upstream` first)
-# Output: dist/hybrid-chromium/ (unpacked) and dist/hybrid-chromium-<version>.zip
+# Usage: [HYBRID_PROFILE=full|release] tools/build-hybrid.sh   (run `npm run upstream` first)
+#   full     every upstream ruleset (default; for personal use)
+#   release  without the lists named in licenses/release-excluded.json
+# Output: dist/hybrid-chromium[-release]/ (unpacked) and dist/hybrid-chromium[-release]-<version>.zip
 # No network access is needed once upstream and the list snapshot are fetched.
 # Writes only under .work/ and dist/.
 set -euo pipefail
@@ -9,6 +11,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 UBO=".work/upstream/uBlock"
 VERSION="$(node -p 'require("./hybrid/branding.json").version')"
+PROFILE="${HYBRID_PROFILE:-full}"
+case "$PROFILE" in full) SUFFIX="" ;; release) SUFFIX="-release" ;; *) echo "unknown HYBRID_PROFILE: $PROFILE" >&2; exit 2 ;; esac
+OUTDIR="dist/hybrid-chromium$SUFFIX"
 
 # 1. Pristine upstream tree at the locked commit, then our patches.
 git -C "$UBO" checkout -q -- .
@@ -17,6 +22,19 @@ for p in patches/*.patch; do
   git -C "$UBO" apply --whitespace=nowarn "$ROOT/$p"
   echo "applied $p"
 done
+
+# 1b. Release profile: drop the lists whose redistribution terms are not cleared,
+#     before upstream's build ever sees them.
+if [ "$PROFILE" = "release" ]; then
+  node -e '
+const fs = require("fs");
+const file = process.argv[1] + "/platform/mv3/rulesets.json";
+const drop = new Set(Object.keys(require("./licenses/release-excluded.json").exclude));
+const all = JSON.parse(fs.readFileSync(file, "utf8"));
+const kept = all.filter(r => drop.has(r.id) === false);
+fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
+console.log("release profile: " + (all.length - kept.length) + " rulesets left out, " + kept.length + " kept");' "$UBO"
+fi
 
 # 2. List snapshot becomes the upstream build's cache: nothing is downloaded.
 [ -d "$UBO/dist/build/mv3-data/chromium" ] || bash tools/fetch-lists.sh
@@ -46,20 +64,22 @@ console.log(JSON.stringify({
   upstreamCommit: lock.repos["gorhill/uBlock"].commit,
   listsTag: lists.tag, listsSha256: lists.sha256,
   patches: fs.readdirSync("patches").filter(f => f.endsWith(".patch")).sort(),
-}))')"
+  profile: process.argv[1],
+  excludedLists: process.argv[1] === "release" ? Object.keys(require("./licenses/release-excluded.json").exclude) : [],
+}))' "$PROFILE")"
 mkdir -p dist
-node tools/transform-hybrid.mjs --in "$STAGE" --out dist/hybrid-chromium --info "$INFO"
+node tools/transform-hybrid.mjs --in "$STAGE" --out "$OUTDIR" --info "$INFO"
 
 # 6. Deterministic ZIP: sorted entries, fixed timestamps, no extra fields.
-ZIP="$ROOT/dist/hybrid-chromium-$VERSION.zip"
+ZIP="$ROOT/dist/hybrid-chromium$SUFFIX-$VERSION.zip"
 rm -f "$ZIP"
 # Normalise permissions too: the ZIP records them, and umask differs between machines.
-find dist/hybrid-chromium -type d -exec chmod 755 {} +
-find dist/hybrid-chromium -type f -exec chmod 644 {} +
-find dist/hybrid-chromium -exec touch -h -d '2026-01-01T00:00:00Z' {} +
-( cd dist/hybrid-chromium && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$ZIP" )
-( cd dist && sha256sum "hybrid-chromium-$VERSION.zip" | tee "hybrid-chromium-$VERSION.zip.sha256" )
-echo "content-tree-sha256: $(bash tools/tree-hash.sh dist/hybrid-chromium)"
+find "$OUTDIR" -type d -exec chmod 755 {} +
+find "$OUTDIR" -type f -exec chmod 644 {} +
+find "$OUTDIR" -exec touch -h -d '2026-01-01T00:00:00Z' {} +
+( cd "$OUTDIR" && find . -type f | LC_ALL=C sort | TZ=UTC zip -q -X -@ "$ZIP" )
+( cd dist && sha256sum "hybrid-chromium$SUFFIX-$VERSION.zip" | tee "hybrid-chromium$SUFFIX-$VERSION.zip.sha256" )
+echo "content-tree-sha256: $(bash tools/tree-hash.sh "$OUTDIR")"
 zip -v | sed -n 2p
 
 # Leave the upstream checkout pristine again.
