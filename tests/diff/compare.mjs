@@ -20,17 +20,27 @@ const order = [ 'A0', 'A', 'B', 'C', 'D' ];
 // A request only counts as blocked if the unfiltered baseline of the SAME
 // browser received it: A0 (Firefox, no extension) for A, D (Chromium) for B/C.
 const baselineOf = { A: 'A0', B: 'D', C: 'D', D: 'D', A0: 'A0' };
-const kindOf = Object.fromEntries(spec.cases.map(c => [ c.id, c.kind ]));
+const caseOf = Object.fromEntries(spec.cases.map(c => [ c.id, c ]));
 const outcome = (g, id) => {
     if ( groups[g] === undefined ) { return 'not-run'; }
     if ( groups[g].error ) { return 'unknown'; }
     if ( groups[g].extension && groups[g].ready !== true ) { return 'unknown'; }
     const base = groups[baselineOf[g]]?.cases[id];
     const r = groups[g].cases[id];
-    if ( kindOf[id] === 'cosmetic' ) {
+    const c = caseOf[id];
+    if ( c.kind === 'cosmetic' ) {
         // Only meaningful if the element exists and is visible without any extension.
         if ( base?.hidden !== false || typeof r?.hidden !== 'boolean' ) { return 'unknown'; }
         return r.hidden ? 'hidden' : 'visible';
+    }
+    if ( c.kind === 'eval' ) {
+        // Only meaningful if the unfiltered browser shows the value the case was built to show.
+        if ( base?.value !== c.expectBaseline || typeof r?.value !== 'string' ) { return 'unknown'; }
+        return `value=${r.value}`;
+    }
+    if ( c.kind === 'network-url' ) {
+        if ( base?.receivedSearch !== new URL(c.url).search || r?.receivedSearch === undefined ) { return 'unknown'; }
+        return r.receivedSearch === null ? 'not-received' : `query=${r.receivedSearch}`;
     }
     if ( base?.reachedServer !== true || r?.reachedServer === undefined ) { return 'unknown'; }
     return r.reachedServer ? 'allowed' : 'blocked';
@@ -38,7 +48,7 @@ const outcome = (g, id) => {
 const rows = spec.cases.map(c => {
     const hasOracle = c.kind === 'network';
     const expected = oracle.cases[c.id].decision === 'block' ? 'blocked' : 'allowed';
-    const row = { id: c.id, kind: c.kind, type: c.type ?? '', target: c.url ?? c.selector, oracle: oracle.cases[c.id].decision, oracleFilter: oracle.cases[c.id].filter ?? '' };
+    const row = { id: c.id, kind: c.kind, type: c.type ?? '', target: c.url ?? c.selector ?? c.expr, oracle: oracle.cases[c.id].decision, oracleFilter: oracle.cases[c.id].filter ?? '' };
     for ( const g of order ) {
         const o = outcome(g, c.id);
         row[g] = o;
@@ -69,7 +79,7 @@ const pair = (x, y, kind) => {
     return s;
 };
 const pairwise = {};
-for ( const kind of [ 'network', 'cosmetic' ] ) {
+for ( const kind of [ ...new Set(spec.cases.map(c => c.kind)) ] ) {
     pairwise[kind] = { 'A~B': pair('A', 'B', kind), 'A~C': pair('A', 'C', kind), 'B~C': pair('B', 'C', kind) };
 }
 const meta = Object.fromEntries(Object.entries(groups).map(([ k, v ]) => [ k, { browserName: v.browserName, browser: v.browser, extension: v.extension, ready: v.ready, error: v.error } ]));

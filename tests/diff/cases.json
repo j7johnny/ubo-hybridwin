@@ -1,5 +1,5 @@
 {
-  "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine. A case may name its own page; otherwise it is placed on the default page.",
+  "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine. A case may name its own page; otherwise it is placed on the default page. Kinds: network (did the request reach the server), navigation (same, for a top-level navigation), network-url (which query string reached the server), cosmetic (is the element hidden), eval (value of a page-script expression).",
   "page": "https://fixture-site.test/",
   "canary": "NET-001",
   "cases": [
@@ -126,6 +126,100 @@
       "selector": ".article-body",
       "html": "<div class=\"article-body\">cos-004</div>",
       "note": "control: must stay visible"
+    },
+    {
+      "id": "NET-016",
+      "kind": "network",
+      "type": "script",
+      "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?case=NET-016",
+      "page": "https://next-episode.net/",
+      "note": "exception filter: @@||pagead2.googlesyndication.com^$script,domain=next-episode.net"
+    },
+    {
+      "id": "NET-017",
+      "kind": "network",
+      "type": "script",
+      "url": "https://smartlook.com/app.js",
+      "page": "https://smartlook.com/",
+      "note": "first-party request against ||smartlook.com^$3p"
+    },
+    {
+      "id": "NET-018",
+      "kind": "network",
+      "type": "script",
+      "url": "https://web-sdk.smartlook.com/recorder.js",
+      "note": "third-party request against ||smartlook.com^$3p"
+    },
+    {
+      "id": "NAV-001",
+      "kind": "navigation",
+      "url": "https://ad.doubleclick.net/hybrid-nav",
+      "note": "strict blocking: top-level navigation to a blocked host"
+    },
+    {
+      "id": "URL-001",
+      "kind": "network-url",
+      "type": "image",
+      "url": "https://www.adweek.com/hybrid-pixel.png?traffic_source=test&keep=1",
+      "note": "||adweek.com^$removeparam=traffic_source"
+    },
+    {
+      "id": "COS-005",
+      "kind": "cosmetic",
+      "selector": ".global-banner",
+      "html": "<div class=\"global-banner\">cos-005</div>",
+      "page": "https://cyclingnews.com/",
+      "note": "specific cosmetic filter: cyclingnews.com##.global-banner"
+    },
+    {
+      "id": "EVAL-001",
+      "kind": "eval",
+      "page": "https://pahe.plus/",
+      "html": "<script>window.blurred = true;</script>",
+      "expr": "String(window.blurred)",
+      "expectBaseline": "true",
+      "note": "scriptlet: pahe.plus##+js(set, blurred, false)"
+    },
+    {
+      "id": "EVAL-002",
+      "kind": "eval",
+      "page": "https://pdftoshokan.com/",
+      "html": "<script>window.doAdRedirect = function(){ window.__redirected = 1; }; window.doAdRedirect();</script>",
+      "expr": "String(window.__redirected)",
+      "expectBaseline": "1",
+      "note": "scriptlet: pdftoshokan.com##+js(set, doAdRedirect, noopFunc)"
+    },
+    {
+      "id": "EVAL-003",
+      "kind": "eval",
+      "page": "https://community.ipinfo.io/",
+      "html": "<script>window.__w='pending';try{const w=new Worker(URL.createObjectURL(new Blob(['postMessage(1)'],{type:'text/javascript'})));w.onmessage=function(){window.__w='worker-ran'};w.onerror=function(){window.__w='worker-blocked'};}catch(e){window.__w='worker-blocked'}</script>",
+      "expr": "String(window.__w)",
+      "expectBaseline": "worker-ran",
+      "note": "CSP injection: ||community.ipinfo.io^$csp=worker-src 'none'"
+    },
+    {
+      "id": "EVAL-004",
+      "kind": "eval",
+      "page": "https://jeuxvideo.com/",
+      "html": "<script>var wadsBlocking = 1; window.__inline = 'ran';</script>",
+      "expr": "String(window.__inline)",
+      "expectBaseline": "ran",
+      "note": "HTML filtering (response body): jeuxvideo.com##^script:has-text(wadsBlocking). Needs a capability Chrome extensions do not have."
+    },
+    {
+      "id": "EVAL-005",
+      "kind": "eval",
+      "expr": "typeof window.ga",
+      "expectBaseline": "undefined",
+      "note": "redirect resource: google-analytics analytics.js replaced by a neutered script that defines ga()"
+    },
+    {
+      "id": "EVAL-006",
+      "kind": "eval",
+      "expr": "typeof (window.googletag && window.googletag.cmd)",
+      "expectBaseline": "undefined",
+      "note": "redirect resource: gpt.js replaced by a neutered script that defines googletag"
     }
   ]
 }

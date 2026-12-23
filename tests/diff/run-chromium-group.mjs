@@ -45,18 +45,29 @@ try {
         await p.waitForTimeout(2500);
         await p.close();
     }
-    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector, page: c.page ?? spec.page }));
-    const PROBE = (cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; }));
-    let hidden = [];
+    const inPage = spec.cases.filter(c => c.kind === 'cosmetic' || c.kind === 'eval')
+        .map(c => ({ id: c.id, kind: c.kind, selector: c.selector, expr: c.expr, page: c.page ?? spec.page }));
+    const PROBE = (items => items.map(it => {
+        if ( it.kind === 'cosmetic' ) {
+            const el = document.querySelector(it.selector);
+            return [ it.id, { hidden: el === null ? null : getComputedStyle(el).display === 'none' } ];
+        }
+        const w = window.wrappedJSObject || window;   // page realm in Firefox's WebDriver sandbox
+        try { return [ it.id, { value: String(w.eval(it.expr)) } ]; } catch (e) { return [ it.id, { value: `throw:${e.name}` } ]; }
+    }));
+    let probed = [];
     const loadOnce = async () => {
         fixture.take();
-        hidden = [];
+        probed = [];
         for ( const pageURL of fixture.pageURLs ) {
-            const onPage = cosmetic.filter(c => c.page === pageURL);
+            const onPage = inPage.filter(c => c.page === pageURL);
             const page = await context.newPage();
-            await page.goto(pageURL, { waitUntil: 'load' });
+            // A navigation that the extension blocks ends on an error or interstitial page.
+            await page.goto(pageURL, { waitUntil: 'load' }).catch(() => {});
             await page.waitForTimeout(1500);
-            hidden.push(...await page.evaluate(PROBE, onPage));
+            if ( onPage.length !== 0 ) {
+                probed.push(...await page.evaluate(PROBE, onPage).catch(e => onPage.map(c => [ c.id, { error: String(e).slice(0, 120) } ])));
+            }
             await page.close();
         }
         return new Set(fixture.take());
@@ -71,10 +82,17 @@ try {
         await new Promise(r => setTimeout(r, 1000));
     }
     seen = await loadOnce();
-    for ( const c of spec.cases.filter(c => c.kind === 'network') ) {
-        report.cases[c.id] = { reachedServer: seen.has(c.url) };
+    for ( const c of spec.cases ) {
+        if ( c.kind === 'network' || c.kind === 'navigation' ) {
+            report.cases[c.id] = { reachedServer: seen.has(c.url) };
+        } else if ( c.kind === 'network-url' ) {
+            // Which query string did the server receive for this path, if any?
+            const want = new URL(c.url);
+            const got = [ ...seen ].map(u => new URL(u)).find(u => u.origin === want.origin && u.pathname === want.pathname);
+            report.cases[c.id] = { receivedSearch: got ? got.search : null };
+        }
     }
-    for ( const [ id, isHidden ] of hidden ) { report.cases[id] = { hidden: isHidden }; }
+    for ( const [ id, result ] of probed ) { report.cases[id] = result; }
 } finally {
     await context.close();
     await fixture.close();

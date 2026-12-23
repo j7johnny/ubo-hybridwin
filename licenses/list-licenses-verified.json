@@ -1,0 +1,572 @@
+[
+  {
+    "id": "ublock-filters",
+    "name": "uBlock filters – Ads, trackers, and more",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE file is the unmodified GPLv3 text; no \"or any later version\" statement was found, so treated as GPL-3.0-only (the combined distribution is then effectively GPLv3 for this part). Header \"License:\" line confirmed in the uAssets source files."
+  },
+  {
+    "id": "easylist",
+    "name": "EasyList",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). The page names EasyList and EasyPrivacy explicitly as covered."
+  },
+  {
+    "id": "easyprivacy",
+    "name": "EasyPrivacy",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). The page names EasyList and EasyPrivacy explicitly as covered."
+  },
+  {
+    "id": "pgl",
+    "name": "Peter Lowe – Ads, trackers, and more",
+    "licenseName": "Not verified on the author's site. Secondary sources: \"McRae General Public License (version 4.r53)\"",
+    "spdx": null,
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/thirdparties/pgl.yoyo.org/as/README.md",
+    "conditions": "If the McRae GPL applies: text forbids \"to redistribute or use the work in any manner that could possibly be construed as making anybody any money\"; otherwise \"do what you like\". That is a non-commercial restriction.",
+    "verdict": "unclear",
+    "notes": "pgl.yoyo.org is not reachable from this session (host not allowed), so the claim could not be verified on the site. The list header (uAssets mirror) has no licence line, only a link to https://pgl.yoyo.org/adservers/policy.php. Secondary evidence read: (1) the uAssets README above quotes the site as \"everything licensed under the McRae General Public License (version 4.r53)\" and reproduces the text; (2) ScanCode licence data (https://raw.githubusercontent.com/aboutcode-org/scancode-toolkit/develop/src/licensedcode/data/licenses/mcrae-pl-4-r53.LICENSE) has the same text, owner pgl.yoyo.org, category Non-Commercial; (3) the uBO wiki (https://github.com/uBlockOrigin/uBlock-issues/wiki/Filter-list-licenses) lists it as \"McRae GPL, non-commercial\". If confirmed on https://pgl.yoyo.org/license/, the verdict would be incompatible (non-commercial restriction); treat as not bundleable until checked."
+  },
+  {
+    "id": "ublock-badware",
+    "name": "uBlock filters – Badware risks",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE file is the unmodified GPLv3 text; no \"or any later version\" statement was found, so treated as GPL-3.0-only (the combined distribution is then effectively GPLv3 for this part). Header \"License:\" line confirmed in the uAssets source files."
+  },
+  {
+    "id": "urlhaus-full",
+    "name": "Malicious URL Blocklist",
+    "licenseName": "Creative Commons Zero v1.0 Universal and MIT License (repository); upstream URLhaus data CC0",
+    "spdx": "CC0-1.0 AND MIT",
+    "evidenceUrl": "https://gitlab.com/malware-filter/urlhaus-filter/-/raw/main/README.md",
+    "conditions": "CC0: none. MIT: keep the copyright and permission notice (\"Copyright (c) 2023 Ming Di Leom\"). The README does not say which licence covers which files, so carrying the MIT notice is the safe reading.",
+    "verdict": "compatible-with-conditions",
+    "notes": "README \"License\" section read in full; LICENSE (MIT) and LICENSE-CC0.md (CC0 1.0) both present in the repo. README also notes the build uses Tranco (MIT), Cisco Umbrella and Cloudflare Radar popularity lists, and that the project is not endorsed by Abuse.ch."
+  },
+  {
+    "id": "adguard-mobile",
+    "name": "AdGuard/uBO – Mobile Ads",
+    "licenseName": "GNU General Public License v3 (uAssets part and AdGuard part)",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "Two sources: uAssets filters-mobile.txt (uAssets LICENSE, GPLv3: https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE) and AdGuard Mobile Ads filter 11 (AdguardFilters LICENSE, GPLv3). The AdGuard template for filter 11 includes only AdguardFilters sections. \"Or later\" not stated in either."
+  },
+  {
+    "id": "block-lan",
+    "name": "Block Outsider Intrusion into LAN",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE file is the unmodified GPLv3 text; no \"or any later version\" statement was found, so treated as GPL-3.0-only (the combined distribution is then effectively GPLv3 for this part). Header \"License:\" line confirmed in the uAssets source files."
+  },
+  {
+    "id": "adguard-spyware-url",
+    "name": "AdGuard/uBO – URL Tracking Protection",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE file is the unmodified GPLv3 text; no \"or any later version\" statement was found, so treated as GPL-3.0-only (the combined distribution is then effectively GPLv3 for this part). File header says it was forked from AdguardTeam/AdguardFilters (TrackParamFilter), which is also GPLv3 (https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE)."
+  },
+  {
+    "id": "annoyances-ai",
+    "name": "EasyList – AI Widgets",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header (checked in the uAssetsCDN mirror) carries \"Licence: https://easylist.to/pages/licence.html\"; these lists are built from the easylist/easylist repository. An older uBO wiki page (2024) still lists Fanboy lists as CC BY 3.0; the current headers do not say that."
+  },
+  {
+    "id": "annoyances-cookies",
+    "name": "EasyList/uBO – Cookie Notices",
+    "licenseName": "EasyList part: dual GPL v3 or later / CC BY-SA 3.0 or later; uBO part: GPL v3",
+    "spdx": "(GPL-3.0-or-later OR CC-BY-SA-3.0) AND GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\". uBO part: GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). Second source file is from uAssets (GPLv3 text, https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE); both headers confirmed."
+  },
+  {
+    "id": "annoyances-overlays",
+    "name": "EasyList/uBO – Overlay Notices",
+    "licenseName": "EasyList part: dual GPL v3 or later / CC BY-SA 3.0 or later; uBO part: GPL v3",
+    "spdx": "(GPL-3.0-or-later OR CC-BY-SA-3.0) AND GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\". uBO part: GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). Second source file is from uAssets (GPLv3 text, https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE); both headers confirmed."
+  },
+  {
+    "id": "annoyances-social",
+    "name": "EasyList – Social Widgets",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header (checked in the uAssetsCDN mirror) carries \"Licence: https://easylist.to/pages/licence.html\"; these lists are built from the easylist/easylist repository. An older uBO wiki page (2024) still lists Fanboy lists as CC BY 3.0; the current headers do not say that."
+  },
+  {
+    "id": "annoyances-widgets",
+    "name": "EasyList – Chat Widgets",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header (checked in the uAssetsCDN mirror) carries \"Licence: https://easylist.to/pages/licence.html\"; these lists are built from the easylist/easylist repository. An older uBO wiki page (2024) still lists Fanboy lists as CC BY 3.0; the current headers do not say that."
+  },
+  {
+    "id": "annoyances-others",
+    "name": "EasyList – Other Annoyances",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header (checked in the uAssetsCDN mirror) carries \"Licence: https://easylist.to/pages/licence.html\"; these lists are built from the easylist/easylist repository. An older uBO wiki page (2024) still lists Fanboy lists as CC BY 3.0; the current headers do not say that."
+  },
+  {
+    "id": "annoyances-notifications",
+    "name": "EasyList – Notifications",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header (checked in the uAssetsCDN mirror) carries \"Licence: https://easylist.to/pages/licence.html\"; these lists are built from the easylist/easylist repository. An older uBO wiki page (2024) still lists Fanboy lists as CC BY 3.0; the current headers do not say that."
+  },
+  {
+    "id": "stevoisiak-ai",
+    "name": "Stevo's AI Blocklist",
+    "licenseName": "MIT License",
+    "spdx": "MIT",
+    "evidenceUrl": "https://raw.githubusercontent.com/Stevoisiak/Stevos-AI-Blocklist/HEAD/LICENSE.txt",
+    "conditions": "Include the copyright notice (\"Copyright (c) 2026 Stevoisiak\") and the MIT permission notice with copies.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header has no licence line; repo root LICENSE.txt is MIT. README has no licence statement."
+  },
+  {
+    "id": "ublock-experimental",
+    "name": "uBlock filters – Experimental",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uAssets/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE file is the unmodified GPLv3 text; no \"or any later version\" statement was found, so treated as GPL-3.0-only (the combined distribution is then effectively GPLv3 for this part). Header \"License:\" line confirmed in the uAssets source files."
+  },
+  {
+    "id": "ubol-tests",
+    "name": "uBO Lite Test Filters",
+    "licenseName": "GNU General Public License v3 (repository licence)",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/uBlockOrigin/uBOL-home/HEAD/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header has no licence line. The file lives in the uBlockOrigin/uBOL-home repo (docs/tests/test-filters.txt), whose root LICENSE is the GPLv3 text. The published URL (ublockorigin.github.io) was not reachable; the repo copy was read instead."
+  },
+  {
+    "id": "alb-0",
+    "name": "🇦🇱al 🇽🇰xk: Adblock List for Albania",
+    "licenseName": "The Unlicense (public-domain dedication), by header reference only",
+    "spdx": "Unlicense",
+    "evidenceUrl": "https://raw.githubusercontent.com/AnXh3L0/blocklist/master/albanian-easylist-addition/Albania.txt",
+    "conditions": "None.",
+    "verdict": "compatible",
+    "notes": "Only evidence is the header line \"License: https://unlicense.org/\"; the repo has no LICENSE or README file (repo page checked). unlicense.org itself was not fetched; the Unlicense text was read in the fin-0 and svn-0 repos."
+  },
+  {
+    "id": "ara-0",
+    "name": "🇪🇬eg 🇸🇦sa 🇲🇦ma 🇩🇿dz: Liste AR",
+    "licenseName": "Creative Commons Attribution-ShareAlike 3.0",
+    "spdx": "CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/listear/master/README.md",
+    "conditions": "Attribution (credit Liste AR, link to the licence, keep notices) and ShareAlike. BY-SA 3.0 is not itself on the GPL-compatible path; a compiled (adapted) form would rely on BY-SA 3.0 allowing a later BY-SA version (4.0), and BY-SA 4.0 being one-way compatible with GPLv3 only.",
+    "verdict": "compatible-with-conditions",
+    "notes": "README and list header both say by-sa/3.0. The 3.0 -> 4.0 -> GPLv3 route is an inference: creativecommons.org was not reachable, and web-search results only confirm the 4.0 -> GPLv3 declaration (8 Oct 2015, one-way). Lower confidence than the 4.0 lists. Safest handling is to keep the list as separately licensed CC BY-SA data with attribution. The uBO wiki (2024) lists this list as BY-NC-SA 3.0; the current header and README do not say NonCommercial."
+  },
+  {
+    "id": "bgr-0",
+    "name": "🇧🇬bg: Bulgarian Adblock list",
+    "licenseName": "No licence found",
+    "spdx": null,
+    "evidenceUrl": "https://github.com/uBlockOrigin/uBlock-issues/wiki/Filter-list-licenses",
+    "conditions": "Unknown.",
+    "verdict": "unclear",
+    "notes": "stanev.org is not reachable from this session (host not allowed), so neither the home page nor the list header could be read; the input says the header has no licence line. The uBO wiki lists this list under \"Undetermined\". A web search surfaced a third-party page (adblockultimate.net/filters) calling it GPLv3; that page was not fetched and is not the author's statement."
+  },
+  {
+    "id": "chn-0",
+    "name": "🇨🇳cn 🇹🇼tw: AdGuard Chinese (中文)",
+    "licenseName": "GNU General Public License v3 (AdGuard part); embeds EasyList China (EasyList dual licence)",
+    "spdx": "GPL-3.0-only AND (GPL-3.0-or-later OR CC-BY-SA-3.0)",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for filter 224 includes easylistchina.txt with comments stripped; EasyList China's header declares the EasyList licence (dual GPLv3+/CC BY-SA 3.0+), which is satisfied under the GPL option."
+  },
+  {
+    "id": "cze-0",
+    "name": "🇨🇿cz 🇸🇰sk: EasyList Czech and Slovak",
+    "licenseName": "Creative Commons Attribution-ShareAlike 4.0 International",
+    "spdx": "CC-BY-SA-4.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/tomasko126/easylistczechandslovak/HEAD/LICENSE",
+    "conditions": "Attribution (credit the list/authors, link to the licence, indicate changes) and ShareAlike. A compiled (adapted) form may be licensed under GPLv3 through the one-way BY-SA 4.0 -> GPLv3 compatibility; that covers GPL version 3 specifically.",
+    "verdict": "compatible-with-conditions",
+    "notes": "Repo LICENSE is the CC BY-SA 4.0 legal code; header says \"CC-BY-SA v4.0\". One-way GPLv3 compatibility was corroborated only via web search (CC announcement of 8 Oct 2015); creativecommons.org was not reachable."
+  },
+  {
+    "id": "deu-0",
+    "name": "🇩🇪de 🇨🇭ch 🇦🇹at: EasyList Germany",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylistgermany/HEAD/README.md",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "README: \"EasyList Germany is dual-licensed under the GNU General Public License (version 3 or later) and the Creative Commons Attribution-ShareAlike 3.0 Unported licence.\" The EasyList licence page (https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html) also names EasyList Germany."
+  },
+  {
+    "id": "est-0",
+    "name": "🇪🇪ee: Eesti saitidele kohandatud filter",
+    "licenseName": "CC0 1.0 Universal",
+    "spdx": "CC0-1.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/sander85/uBO-et/HEAD/LICENSE",
+    "conditions": "None.",
+    "verdict": "compatible",
+    "notes": "Repo LICENSE is the CC0 1.0 legal code; header says the same."
+  },
+  {
+    "id": "fin-0",
+    "name": "🇫🇮fi: Adblock List for Finland",
+    "licenseName": "The Unlicense",
+    "spdx": "Unlicense",
+    "evidenceUrl": "https://raw.githubusercontent.com/finnish-easylist-addition/finnish-easylist-addition/HEAD/LICENSE",
+    "conditions": "None.",
+    "verdict": "compatible",
+    "notes": "Repo LICENSE is the Unlicense text (\"free and unencumbered software released into the public domain\"); header points to unlicense.org."
+  },
+  {
+    "id": "fra-0",
+    "name": "🇫🇷fr 🇧🇪be 🇨🇦ca: AdGuard Français",
+    "licenseName": "GNU General Public License v3 (AdGuard part); embeds Liste FR (CC BY-SA 3.0)",
+    "spdx": "GPL-3.0-only AND CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "AdGuard part: GPLv3 terms. Embedded Liste FR part: CC BY-SA 3.0 attribution and ShareAlike (credit Liste FR, link the licence); same 3.0 -> 4.0 -> GPLv3 caveat as ara-0.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. Surprise: the FiltersRegistry template for filter 16 (https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/filters/filter_16_French/template.txt) includes liste_fr.txt with comments stripped, and metadata describes the filter as \"Liste FR + AdGuard French filter\". Liste FR's own header (https://raw.githubusercontent.com/easylist/listefr/master/liste_fr.txt) says \"Licence : https://creativecommons.org/licenses/by-sa/3.0/\". The published AdGuard file declares only the GPLv3 licence."
+  },
+  {
+    "id": "grc-0",
+    "name": "🇬🇷gr 🇨🇾cy: Greek AdBlock Filter",
+    "licenseName": "Creative Commons Attribution-ShareAlike 4.0 International",
+    "spdx": "CC-BY-SA-4.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/kargig/greek-adblockplus-filter/HEAD/LICENSE.md",
+    "conditions": "Attribution (credit, licence link, indicate changes) and ShareAlike; compiled form may go under GPLv3 via one-way BY-SA 4.0 -> GPLv3 compatibility (version 3 specifically).",
+    "verdict": "compatible-with-conditions",
+    "notes": "Repo LICENSE.md is the CC BY-SA 4.0 legal code; header declares the same. Same corroboration caveat as cze-0."
+  },
+  {
+    "id": "hrv-0",
+    "name": "🇭🇷hr 🇷🇸rs: Dandelion Sprout's Serbo-Croatian filters",
+    "licenseName": "Dandelicence v1.4 (repository licence)",
+    "spdx": null,
+    "evidenceUrl": "https://raw.githubusercontent.com/DandelionSprout/adfilt/HEAD/LICENSE.md",
+    "conditions": "Custom licence. Permits redistribution and use \"in all forms, with or without modification, with or without commercial purpose\" if: (1) (near-)unmodified redistributions keep the licence text or a URL to it; (3) no use of the author's name for endorsement; (7) (near-)unmodified redistributions must be accessible in at least 100 countries; (8) no selling (near-)unmodified copies as standalone paid products in runs under 500,000. Section 6 lets \"transformative\" versions (>20% of lines altered) be relicensed under any licence.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header has no licence line (first 6 KB checked); repo root LICENSE.md is the Dandelicence v1.4 (2 Dec 2021), and its section 5 says a per-file licence would take precedence if one were given. Not an FSF/OSI-reviewed licence; clauses 7 and 8 are restrictions GPLv3 does not have, so the list text itself cannot simply be relabelled GPL. Redistribution alongside a GPL project is permitted by the licence text if the licence URL is kept; treat as separately licensed data. Lowest-confidence \"with conditions\" entry. The uBO wiki (2024) describes the Dandelicence as \"attribution, non-commercial, good intent\"; the current v1.4 text explicitly allows commercial purpose."
+  },
+  {
+    "id": "hun-0",
+    "name": "🇭🇺hu: hufilter",
+    "licenseName": "Creative Commons Attribution 4.0 International",
+    "spdx": "CC-BY-4.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/hufilter/hufilter/HEAD/LICENSE",
+    "conditions": "Attribution: credit hufilter, link to the licence, indicate if changes were made, keep notices. No ShareAlike.",
+    "verdict": "compatible-with-conditions",
+    "notes": "Repo LICENSE is the CC BY 4.0 legal code; README: \"Hufilter is licensed under the 'Creative Commons Attribution 4.0' license\" (quotation marks adjusted). GPL compatibility of CC BY 4.0 was corroborated only via web search (gnu.org not reachable)."
+  },
+  {
+    "id": "idn-0",
+    "name": "🇮🇩id 🇲🇾my: ABPindo",
+    "licenseName": "ABPindo Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/ABPindo/indonesianadblockrules/master/LICENSE",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply. Text says: if required, attribute \"The ABPindo authors\".",
+    "verdict": "compatible",
+    "notes": "LICENSE read in full; it mirrors the EasyList wording. README badges show GPL-3.0 and CC-BY-SA 3.0."
+  },
+  {
+    "id": "ind-0",
+    "name": "🇮🇳in 🇱🇰lk 🇳🇵np: IndianList",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later (adopted by reference in the list header)",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). The repo (mediumkreation/IndianList) has no LICENSE file and its README has no licence statement; the only declaration is the header line pointing at the EasyList licence page (per the input; the published file on easylist-downloads.adblockplus.org was not reachable). Note the EasyList page says subscriptions other than EasyList, EasyPrivacy, EasyList Germany and EasyList Italy \"may be available under other conditions\", so this rests on the list's own header."
+  },
+  {
+    "id": "irn-0",
+    "name": "🇮🇷ir: فارسی (Persian)",
+    "licenseName": "GNU Affero General Public License v3",
+    "spdx": "AGPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/PersianBlocker/PersianBlocker/main/LICENSE",
+    "conditions": "GPLv3 section 13 permits combining with AGPLv3 work, but the list stays under AGPLv3 (it cannot be relabelled GPL); keep its licence notice and offer its source. The AGPL network clause then applies to the combination.",
+    "verdict": "compatible-with-conditions",
+    "notes": "LICENSE is the AGPLv3 text in both PersianBlocker/PersianBlocker and MasterKia/PersianBlocker (identical files); README badge says AGPL v3. \"Or later\" not stated."
+  },
+  {
+    "id": "isl-0",
+    "name": "🇮🇸is: Icelandic ABP List",
+    "licenseName": "Mozilla Public License 2.0 (repository licence); upstream origin unlicensed in the file",
+    "spdx": "MPL-2.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/brave/adblock-lists/HEAD/LICENSE",
+    "conditions": "MPL 2.0 file-level copyleft: keep the file under MPL, tell recipients where the source form is. MPL section 3.3 allows distribution in a larger work under GPL (a \"Secondary License\") because the file carries no \"Incompatible With Secondary Licenses\" notice.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header has no licence line; it says \"Forked from https://adblock.gardar.net\". The MPL-2.0 is brave/adblock-lists' repo-level licence; the licence of the original gardar.net list was not found (adblock.gardar.net was not fetched), so provenance is a residual uncertainty. The uBO wiki lists this list under \"Undetermined\"."
+  },
+  {
+    "id": "isr-0",
+    "name": "🇮🇱il: EasyList Hebrew",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). List header in the repo (easylist/EasyListHebrew, inside the github.com/easylist organisation the licence page refers to) carries \"Licence: https://easylist.to/pages/licence.html\". Repo has no LICENSE file."
+  },
+  {
+    "id": "ita-0",
+    "name": "🇮🇹it: EasyList Italy",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). The licence page names EasyList Italy explicitly as covered. The repo (easylist/easylistitaly) has no LICENSE or README, and the published file (easylist-downloads.adblockplus.org) was not reachable, so the header could not be re-read; the input says it has no licence line."
+  },
+  {
+    "id": "jpn-1",
+    "name": "🇯🇵jp: AdGuard Japanese",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for this filter includes only AdguardFilters sections (no third-party list)."
+  },
+  {
+    "id": "kor-1",
+    "name": "🇰🇷kr: 한국어 (Korean)",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/FilteringDev/filterslists-KO/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE is the GPLv3 text; README states the filter list is licensed under GNU GPLv3 and that the repo was forked from List-KR/List-KR. \"Or later\" not stated."
+  },
+  {
+    "id": "ltu-0",
+    "name": "🇱🇹lt: EasyList Lithuania",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/EasyList-Lithuania/easylist_lithuania/HEAD/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "The header does declare a licence, in Lithuanian: \"Licencija: ... GNU GPL3 ... https://www.gnu.org/licenses/gpl-3.0.txt\" (missed by an English-only \"License:\" match). Repo LICENSE is the GPLv3 text."
+  },
+  {
+    "id": "lva-0",
+    "name": "🇱🇻lv: Latvian List",
+    "licenseName": "Creative Commons Attribution-ShareAlike 4.0 International (header declaration only)",
+    "spdx": "CC-BY-SA-4.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/Latvian-List/adblock-latvian/master/lists/latvian-list.txt",
+    "conditions": "Attribution (credit, licence link, indicate changes) and ShareAlike; compiled form may go under GPLv3 via one-way BY-SA 4.0 -> GPLv3 compatibility (version 3 specifically).",
+    "verdict": "compatible-with-conditions",
+    "notes": "Header: \"Licence: CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/\". The repo has no LICENSE file and the README has no licence statement. Same corroboration caveat as cze-0."
+  },
+  {
+    "id": "mkd-0",
+    "name": "🇲🇰mk: Macedonian adBlock Filters",
+    "licenseName": "MIT License",
+    "spdx": "MIT",
+    "evidenceUrl": "https://raw.githubusercontent.com/DeepSpaceHarbor/Macedonian-adBlock-Filters/HEAD/LICENSE",
+    "conditions": "Include the copyright line (\"Copyright (c) 2016\", no holder named) and the MIT permission notice with copies.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header has no licence line; repo root LICENSE is MIT."
+  },
+  {
+    "id": "nld-0",
+    "name": "🇳🇱nl 🇧🇪be: AdGuard Dutch",
+    "licenseName": "GNU General Public License v3 (AdGuard part); embeds EasyList Dutch (EasyList dual licence)",
+    "spdx": "GPL-3.0-only AND (GPL-3.0-or-later OR CC-BY-SA-3.0)",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for filter 8 includes easylistdutch.txt with comments stripped; EasyList Dutch's header declares the EasyList licence, satisfied under the GPL option."
+  },
+  {
+    "id": "nor-0",
+    "name": "🇳🇴no 🇩🇰dk 🇮🇸is: Dandelion Sprouts nordiske filtre",
+    "licenseName": "Dandelicence v1.4",
+    "spdx": null,
+    "evidenceUrl": "https://raw.githubusercontent.com/DandelionSprout/adfilt/HEAD/LICENSE.md",
+    "conditions": "Custom licence. Permits redistribution and use \"in all forms, with or without modification, with or without commercial purpose\" if: (1) (near-)unmodified redistributions keep the licence text or a URL to it; (3) no use of the author's name for endorsement; (7) (near-)unmodified redistributions must be accessible in at least 100 countries; (8) no selling (near-)unmodified copies as standalone paid products in runs under 500,000. Section 6 lets \"transformative\" versions (>20% of lines altered) be relicensed under any licence.",
+    "verdict": "compatible-with-conditions",
+    "notes": "The header does declare a licence: \"Lisens / Licence: https://github.com/DandelionSprout/adfilt/blob/master/LICENSE.md\" (missed by an English-only \"License:\" match). Not an FSF/OSI-reviewed licence; clauses 7 and 8 are restrictions GPLv3 does not have, so the list text itself cannot simply be relabelled GPL. Redistribution alongside a GPL project is permitted by the licence text if the licence URL is kept; treat as separately licensed data. Lowest-confidence \"with conditions\" entry. The uBO wiki (2024) describes the Dandelicence as \"attribution, non-commercial, good intent\"; the current v1.4 text explicitly allows commercial purpose."
+  },
+  {
+    "id": "pol-0",
+    "name": "🇵🇱pl: Oficjalne Polskie Filtry do uBlocka Origin",
+    "licenseName": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+    "spdx": "CC-BY-NC-SA-4.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/MajkiIT/polish-ads-filter/HEAD/LICENSE",
+    "conditions": "Attribution, NonCommercial, ShareAlike (adaptations must stay BY-NC-SA).",
+    "verdict": "incompatible",
+    "notes": "NonCommercial clause: GPL forbids adding a commercial-use restriction, and BY-NC-SA adaptations (a compiled form) must remain BY-NC-SA, which GPL is not. Repo LICENSE is the BY-NC-SA 4.0 text; header: \"License: https://creativecommons.org/licenses/by-nc-sa/4.0/\" and \"Copyright (c) 2026 Certyficate IT\". README has no exception. Bundling would need the maintainers' permission."
+  },
+  {
+    "id": "pol-3",
+    "name": "🇵🇱pl: CERT.PL's Warning List",
+    "licenseName": "No licence found for the list data",
+    "spdx": null,
+    "evidenceUrl": "https://raw.githubusercontent.com/CERT-Polska/warning-list-tools/HEAD/README.md",
+    "conditions": "Unknown.",
+    "verdict": "unclear",
+    "notes": "cert.pl and hole.cert.pl are not reachable from this session (hosts not allowed), so neither the home page nor the list header could be read; the input says the header has no licence line. The CERT-Polska/warning-list-tools repo has a BSD-3-Clause-style LICENSE (\"Copyright (c) 2024, CERT Polska\") covering that repo's scripts and docs; its README does not state terms for the list data. Web search found descriptions of the list as open and free of charge but no licence text. Also relevant for bundling: the README says the list must be refreshed about every 5 minutes to be effective."
+  },
+  {
+    "id": "rou-1",
+    "name": "🇷🇴ro 🇲🇩md: Romanian Ad (ROad) Block List Light",
+    "licenseName": "MIT License",
+    "spdx": "MIT",
+    "evidenceUrl": "https://raw.githubusercontent.com/tcptomato/ROad-Block/HEAD/LICENSE",
+    "conditions": "Include the copyright notice (\"Copyright (c) 2019 ROad Block\") and the MIT permission notice with copies.",
+    "verdict": "compatible-with-conditions",
+    "notes": "List header has no licence line; repo root LICENSE is MIT. README has no licence statement."
+  },
+  {
+    "id": "rus-0",
+    "name": "🇷🇺ru 🇺🇦ua 🇺🇿uz 🇰🇿kz: RU AdList",
+    "licenseName": "Creative Commons Attribution 3.0 (RU AdList); one included part under the EasyList dual licence",
+    "spdx": "CC-BY-3.0 AND (GPL-3.0-or-later OR CC-BY-SA-3.0)",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/ruadlist/master/advblock.txt",
+    "conditions": "Attribution per CC BY 3.0: credit RU AdList and its authors, link to the licence, keep notices. No ShareAlike or NonCommercial term.",
+    "verdict": "compatible-with-conditions",
+    "notes": "Surprise: the declared \"Licence: https://easylist.to/pages/licence.html\" line comes only from the included AWRL-non-sync.txt (Adblock Warning Removal List). RuAdList-uBO.txt itself and the 11 advblock/*.txt parts carry no licence line, and the main RU AdList file in the same repo (advblock.txt) says \"Лицензия CC-BY: http://creativecommons.org/licenses/by/3.0/\". The repo has no LICENSE or README. css-fixes/js-fixes parts have no licence line either. CC BY 3.0 legal code was not fetched (creativecommons.org not reachable)."
+  },
+  {
+    "id": "rus-1",
+    "name": "🇷🇺ru 🇺🇦ua 🇺🇿uz 🇰🇿kz: RU AdList: Counters",
+    "licenseName": "Creative Commons Attribution 3.0",
+    "spdx": "CC-BY-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/ruadlist/master/cntblock.txt",
+    "conditions": "Attribution per CC BY 3.0: credit RU AdList: Counters and its authors, link to the licence, keep notices.",
+    "verdict": "compatible-with-conditions",
+    "notes": "The header does declare a licence, in Russian: \"Лицензия CC-BY: http://creativecommons.org/licenses/by/3.0/\" (missed by an English-only \"License:\" match). Header also says it includes fragments of Fanboy's list and EasyPrivacy. CC BY 3.0 legal code was not fetched (creativecommons.org not reachable)."
+  },
+  {
+    "id": "spa-0",
+    "name": "🇪🇸es 🇦🇷ar 🇲🇽mx 🇨🇴co: EasyList Spanish",
+    "licenseName": "EasyList Repository Licences: dual GPL v3 or later / CC BY-SA 3.0 Unported or later",
+    "spdx": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist/easylist.github.io/master/pages/licence.html",
+    "conditions": "Either licence may be chosen; under the GPL option the usual GPL terms apply (keep notices, provide source of the list). Page says: if required, attribute \"The EasyList authors (https://easylist.to/)\".",
+    "verdict": "compatible",
+    "notes": "Read in the GitHub Pages source of easylist.to (repo easylist/easylist.github.io); the live page https://easylist.to/pages/licence.html was not reachable from this session (host not allowed). Header declaration per the input (published file on easylist-downloads.adblockplus.org not reachable). The repo (easylist/easylistspanish, inside the github.com/easylist organisation the licence page refers to) has no LICENSE or README."
+  },
+  {
+    "id": "spa-1",
+    "name": "🇪🇸es 🇦🇷ar 🇧🇷br 🇵🇹pt: AdGuard Spanish/Portuguese",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for this filter includes only AdguardFilters sections (no third-party list)."
+  },
+  {
+    "id": "svn-0",
+    "name": "🇸🇮si: Slovenian List",
+    "licenseName": "The Unlicense",
+    "spdx": "Unlicense",
+    "evidenceUrl": "https://raw.githubusercontent.com/betterwebleon/slovenian-list/HEAD/LICENSE.txt",
+    "conditions": "None.",
+    "verdict": "compatible",
+    "notes": "Repo LICENSE.txt is the Unlicense text; README \"Licenca\" section links to it."
+  },
+  {
+    "id": "swe-1",
+    "name": "🇸🇪se: Frellwit's Swedish Filter",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/lassekongo83/Frellwits-filter-lists/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE is the GPLv3 text (byte-identical to the uAssets LICENSE); header says \"GPL3\". \"Or later\" not stated."
+  },
+  {
+    "id": "tha-0",
+    "name": "🇹🇭th: EasyList Thailand",
+    "licenseName": "Apache License 2.0",
+    "spdx": "Apache-2.0",
+    "evidenceUrl": "https://raw.githubusercontent.com/easylist-thailand/easylist-thailand/master/LICENSE",
+    "conditions": "Give recipients a copy of the Apache licence, keep copyright/attribution notices (\"Copyright 2016-2017 EasyList Thailand\"), and mark modified files as changed.",
+    "verdict": "compatible-with-conditions",
+    "notes": "LICENSE is the Apache 2.0 text; header and README badge point to it. Apache-2.0 being combinable into GPLv3 work is the commonly cited FSF position; gnu.org was not reachable to quote it."
+  },
+  {
+    "id": "tur-0",
+    "name": "🇹🇷tr: AdGuard Turkish",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for this filter includes only AdguardFilters sections (no third-party list)."
+  },
+  {
+    "id": "ukr-0",
+    "name": "🇺🇦ua: AdGuard Ukrainian",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "List header (FiltersRegistry template) points to the AdguardFilters LICENSE, which is the GPLv3 text. \"Or later\" not stated. The FiltersRegistry template for this filter includes only AdguardFilters sections (no third-party list)."
+  },
+  {
+    "id": "vie-1",
+    "name": "🇻🇳vn: ABPVN List",
+    "licenseName": "GNU General Public License v3",
+    "spdx": "GPL-3.0-only",
+    "evidenceUrl": "https://raw.githubusercontent.com/abpvn/abpvn/master/LICENSE",
+    "conditions": "GPLv3 copyleft: keep licence/copyright notices; when shipping a compiled form, make the corresponding source (the filter text) available. No extra attribution text required beyond that.",
+    "verdict": "compatible",
+    "notes": "LICENSE is the GPLv3 text; README: \"Under GNU GPLv3\". \"Or later\" not stated."
+  }
+]

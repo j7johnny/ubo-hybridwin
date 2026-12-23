@@ -10,9 +10,11 @@ export async function startFixture(spec, tlsMaterial) {
     // One HTML document per distinct page URL, holding the cases assigned to it.
     const pages = new Map();
     for ( const c of spec.cases ) {
-        const pageURL = c.page ?? spec.page;
+        // A navigation case is its own (otherwise empty) page.
+        const pageURL = c.kind === 'navigation' ? c.url : (c.page ?? spec.page);
         const tag =
-            c.kind === 'cosmetic' ? c.html :
+            c.kind === 'cosmetic' || c.kind === 'eval' ? (c.html ?? '') :
+            c.kind === 'navigation' ? '' :
             c.type === 'script' ? `<script src="${c.url}"></script>` :
             c.type === 'image' ? `<img src="${c.url}">` :
             c.type === 'sub_frame' ? `<iframe src="${c.url}"></iframe>` : '';

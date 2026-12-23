@@ -74,20 +74,32 @@ try {
         await wd('POST', `/session/${sessionId}/moz/addon/install`, { path: xpi, temporary: true });
         report.extension = { file: xpi.split(/[\\/]/).pop(), sha256: createHash('sha256').update(bytes).digest('hex') };
     }
-    const cosmetic = spec.cases.filter(c => c.kind === 'cosmetic').map(c => ({ id: c.id, selector: c.selector, page: c.page ?? spec.page }));
-    let hidden = [];
+    const inPage = spec.cases.filter(c => c.kind === 'cosmetic' || c.kind === 'eval')
+        .map(c => ({ id: c.id, kind: c.kind, selector: c.selector, expr: c.expr, page: c.page ?? spec.page }));
+    const PROBE = (items => items.map(it => {
+        if ( it.kind === 'cosmetic' ) {
+            const el = document.querySelector(it.selector);
+            return [ it.id, { hidden: el === null ? null : getComputedStyle(el).display === 'none' } ];
+        }
+        const w = window.wrappedJSObject || window;   // page realm in Firefox's WebDriver sandbox
+        try { return [ it.id, { value: String(w.eval(it.expr)) } ]; } catch (e) { return [ it.id, { value: `throw:${e.name}` } ]; }
+    }));
+    let probed = [];
     const loadOnce = async () => {
         fixture.take();
-        hidden = [];
+        probed = [];
         for ( const pageURL of fixture.pageURLs ) {
-            const onPage = cosmetic.filter(c => c.page === pageURL);
+            const onPage = inPage.filter(c => c.page === pageURL);
             await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
-            await wd('POST', `/session/${sessionId}/url`, { url: pageURL });
+            // A navigation that the extension blocks is reported as an error by WebDriver.
+            await wd('POST', `/session/${sessionId}/url`, { url: pageURL }).catch(() => {});
             await sleep(1500);
-            hidden.push(...await wd('POST', `/session/${sessionId}/execute/sync`, {
-                script: `return ((cases => cases.map(c => { const el = document.querySelector(c.selector); return [ c.id, el === null ? null : getComputedStyle(el).display === 'none' ]; })))(arguments[0]);`,
-                args: [ onPage ],
-            }));
+            if ( onPage.length !== 0 ) {
+                probed.push(...await wd('POST', `/session/${sessionId}/execute/sync`, {
+                    script: `return (${PROBE.toString()})(arguments[0]);`,
+                    args: [ onPage ],
+                }).catch(e => onPage.map(c => [ c.id, { error: String(e).slice(0, 120) } ])));
+            }
         }
         return new Set(fixture.take());
     };
@@ -103,10 +115,17 @@ try {
     }
     seen = await loadOnce();
     report.pageReached = seen.has(spec.page);
-    for ( const c of spec.cases.filter(c => c.kind === 'network') ) {
-        report.cases[c.id] = { reachedServer: seen.has(c.url) };
+    for ( const c of spec.cases ) {
+        if ( c.kind === 'network' || c.kind === 'navigation' ) {
+            report.cases[c.id] = { reachedServer: seen.has(c.url) };
+        } else if ( c.kind === 'network-url' ) {
+            // Which query string did the server receive for this path, if any?
+            const want = new URL(c.url);
+            const got = [ ...seen ].map(u => new URL(u)).find(u => u.origin === want.origin && u.pathname === want.pathname);
+            report.cases[c.id] = { receivedSearch: got ? got.search : null };
+        }
     }
-    for ( const [ id, isHidden ] of hidden ) { report.cases[id] = { hidden: isHidden }; }
+    for ( const [ id, result ] of probed ) { report.cases[id] = result; }
     report.refusedTunnels = fixture.refused().length;
 } catch (e) {
     report.error = `${String(e?.message ?? e).slice(0, 1000)} | geckodriver: ${geckoErr.slice(-500)}`;
