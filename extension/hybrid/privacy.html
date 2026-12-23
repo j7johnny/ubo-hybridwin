@@ -35,6 +35,9 @@
 <h2>Entity-domain rules — on by default</h2>
 <p>Some filters apply to a site name under any top-level domain (for example <code>name.*</code>). The browser’s rule format cannot express that, so this build adds the matching rules for the concrete site when you navigate to one whose name is on the list shipped with the extension. For this it is notified of navigations to hosts containing one of those names; other navigations do not reach the extension. Nothing about these navigations is stored or sent; the added rules (which name the site, at most 500 sites) are kept in the extension’s rule storage on this device and are removed when you switch the feature off, change filter lists or update the extension. You can switch this off on the diagnostics page.</p>
 
+<h2>My rules (dynamic filtering)</h2>
+<p>Rules you type on the settings page are stored as text in the extension’s local storage on this device, together with the browser rules compiled from them. They are not sent anywhere. Applying an empty text removes them.</p>
+
 <h2>Permissions added by this build</h2>
 <ul>
 <li><code>webRequest</code>: used only by diagnostics, and only to observe. This build cannot block or modify requests through it.</li>

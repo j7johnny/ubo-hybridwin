@@ -19,3 +19,13 @@
 | 選配 | CNAME / DNS、WFP / WinDivert | 另議 |
 
 Phase 1–4 完成後即可得到不需任何常駐程式、不動登錄檔與憑證的 Lite+ 版本。Phase 5 之後才涉及主機變更。
+
+## 進度（2026-12-23）
+
+| 階段 | 狀態 |
+|---|---|
+| 0、0b、0c、1、2 | 完成 |
+| 3 | 完成：通用 cosmetic、實體網域規則、動態過濾（My rules，文字編輯）、`$~doc` 誤擋修正。未做：動態過濾的 Popup 矩陣介面、uBO 版 Dashboard 分頁、否定實體條件、清單自動更新流程 |
+| 4 | 可載入版本與說明已備妥；CI 已在品牌版 Chrome 與真實網站上驗證。使用者實機試用尚未進行 |
+| 5 | 僅原型：Native Messaging 往返、系統匣圖示（皆只在 CI 驗證，未整合進擴充功能）。Proxy 未開始 |
+| 6、7 | 未開始。註冊提案見 `docs/PROPOSAL-NATIVE-MESSAGING.md`（待核准） |
