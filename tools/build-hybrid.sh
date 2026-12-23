@@ -36,11 +36,10 @@ fs.writeFileSync(file, JSON.stringify(kept, null, 2) + "\n");
 console.log("release profile: " + (all.length - kept.length) + " rulesets left out, " + kept.length + " kept");' "$UBO"
 fi
 
-# 2. List snapshot becomes the upstream build's cache: nothing is downloaded.
-[ -d "$UBO/dist/build/mv3-data/chromium" ] || bash tools/fetch-lists.sh
-
-# 3. Upstream's own build script, unmodified.
-( cd "$UBO" && bash tools/make-mv3.sh chromium "$VERSION" ) > .work/hybrid-upstream-build.log 2>&1 \
+# 2+3. Upstream's own build script, unmodified, fed from the raw list snapshot
+#      (nothing is downloaded; see tools/build-upstream.sh and tools/fetch-shim.mjs).
+[ -f .work/lists/raw/index.json ] || bash tools/fetch-lists.sh
+bash tools/build-upstream.sh "$VERSION" > .work/hybrid-upstream-build.log 2>&1 \
   || { tail -30 .work/hybrid-upstream-build.log; exit 1; }
 
 # 4. Shadow Engine: upstream engine modules + pre-compiled lists, staged for the transform.
@@ -48,8 +47,8 @@ bash tools/assemble-engine.sh "$UBO" .work/engine > /dev/null
 STAGE=.work/hybrid-stage
 rm -rf "$STAGE"; mkdir -p "$STAGE"
 cp -R "$UBO/dist/build/uBOLite.chromium/." "$STAGE/"
-node tools/build-shadow-data.mjs --engine .work/engine \
-  --snapshot "$UBO/dist/build/mv3-data" --rulesets "$UBO/platform/mv3/rulesets.json" \
+UBH_FETCH_MODE=replay UBH_RAW_DIR="$ROOT/.work/lists/raw" node tools/build-shadow-data.mjs --engine .work/engine \
+  --built "$UBO/dist/build/uBOLite.chromium" --rulesets "$UBO/platform/mv3/rulesets.json" \
   --psl .work/upstream/uAssets/thirdparties/publicsuffix.org/list/effective_tld_names.dat \
   --out "$STAGE"
 node tools/build-entity-rules.mjs --engine .work/engine \

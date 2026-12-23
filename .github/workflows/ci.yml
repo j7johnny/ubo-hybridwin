@@ -40,12 +40,12 @@ jobs:
       - name: Unmodified upstream build, no network (comparison baseline)
         run: |
           NODE_DIR="$(dirname "$(command -v node)")"
-          cd .work/upstream/uBlock
+          VERSION="$(node -p 'require("./hybrid/branding.json").version')"
           sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" \
-            bash tools/make-mv3.sh chromium "$(node -p 'require(process.env.GITHUB_WORKSPACE + "/hybrid/branding.json").version')" > "$GITHUB_WORKSPACE/unmodified-build.log" 2>&1 \
-            || { tail -30 "$GITHUB_WORKSPACE/unmodified-build.log"; exit 1; }
-          rm -rf "$GITHUB_WORKSPACE/.work/unmodified"
-          cp -R dist/build/uBOLite.chromium "$GITHUB_WORKSPACE/.work/unmodified"
+            bash tools/build-upstream.sh "$VERSION" > unmodified-build.log 2>&1 \
+            || { tail -30 unmodified-build.log; exit 1; }
+          rm -rf .work/unmodified
+          cp -R .work/upstream/uBlock/dist/build/uBOLite.chromium .work/unmodified
       - name: Hybrid build twice, no network
         run: |
           NODE_DIR="$(dirname "$(command -v node)")"

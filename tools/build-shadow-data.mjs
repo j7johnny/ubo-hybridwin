@@ -2,9 +2,18 @@
 //   <out>/hybrid/engine/   upstream engine modules (from tools/assemble-engine.sh)
 //   <out>/hybrid/shadow/   per-ruleset network filters, pre-compiled with the
 //                          upstream compiler, + public suffix list + index
-// Usage: node tools/build-shadow-data.mjs --engine <dir> --snapshot <mv3-data dir>
-//        --rulesets <rulesets.json> --psl <effective_tld_names.dat> --out <package dir>
+// Usage: UBH_FETCH_MODE=replay UBH_RAW_DIR=<raw snapshot> node tools/build-shadow-data.mjs
+//        --engine <dir> --built <uBOLite.chromium dir> --rulesets <rulesets.json>
+//        --psl <effective_tld_names.dat> --out <package dir>
+//
+// The lists are read from the RAW snapshot and assembled by upstream's own
+// list fetcher under the full uBO preprocessor environment. (The per-ruleset
+// text that the uBO Lite build caches has already been cut down to uBO Lite's
+// environment and must not be used here: doing so loses, among other things,
+// `badfilter` lines, and makes the Shadow Engine report differences that do
+// not exist.)
 // Deterministic: same inputs give the same bytes. No network access.
+import './fetch-shim.mjs';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +22,10 @@ import { loadEngine } from '../engine/snfe-adapter.mjs';
 
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const engineDir = resolve(arg('engine'));
-const snap = resolve(arg('snapshot'));
+const built = resolve(arg('built'));
+if ( process.env.UBH_FETCH_MODE !== 'replay' ) { console.error('build-shadow-data: UBH_FETCH_MODE=replay and UBH_RAW_DIR are required'); process.exit(2); }
+const { fetchList } = await import(pathToFileURL(`${built}/js/offscreen/fetch-list.js`).href);
+const TRUSTED_PREFIX = 'https://ublockorigin.github.io/uAssets/filters/';
 const out = resolve(arg('out'));
 const rulesets = JSON.parse(readFileSync(resolve(arg('rulesets')), 'utf8'));
 
@@ -39,13 +51,15 @@ mkdirSync(`${shadowOut}/lists`, { recursive: true });
 const index = { schema: 1, env, lists: [] };
 const hash = createHash('sha256');
 for ( const r of rulesets ) {
-    const file = `${snap}/chromium/${r.id}`;
-    if ( existsSync(file) === false ) { continue; }
+    if ( Array.isArray(r.urls) === false || r.urls.length === 0 ) { continue; }
+    const raw = await fetchList({ env }, r);
+    if ( typeof raw !== 'string' || raw === '' ) { throw new Error(`build-shadow-data: list ${r.id} is missing from the snapshot`); }
+    const trusted = r.trusted === true || r.urls.every(u => u.startsWith(TRUSTED_PREFIX));
     const errors = [];
-    const compiled = api.compileList({ name: r.id, raw: readFileSync(file, 'utf8'), trusted: r.trusted === true }, errors);
+    const compiled = api.compileList({ name: r.id, raw, trusted }, errors);
     writeFileSync(`${shadowOut}/lists/${r.id}.txt`, compiled);
     hash.update(r.id).update(compiled);
-    index.lists.push({ id: r.id, chars: compiled.length, compileErrors: errors.length });
+    index.lists.push({ id: r.id, chars: compiled.length, rawChars: raw.length, trusted, compileErrors: errors.length });
 }
 const psl = readFileSync(resolve(arg('psl')));
 writeFileSync(`${shadowOut}/psl.dat`, psl);

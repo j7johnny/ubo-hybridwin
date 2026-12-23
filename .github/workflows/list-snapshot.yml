@@ -23,38 +23,53 @@ jobs:
         with:
           node-version: '22.x'
       - run: npm run upstream
-      - name: Online upstream build (populates the list cache)
-        working-directory: .work/upstream/uBlock
+      - name: Record every list file (online upstream build + full uBO environment)
         run: |
-          git submodule update --init --depth 1
-          bash tools/make-mv3.sh chromium
+          export UBH_FETCH_MODE=record UBH_RAW_DIR="$PWD/.work/lists/raw"
+          git -C .work/upstream/uBlock submodule update --init --depth 1
+          bash tools/build-upstream.sh 0.0.0 > upstream-build.log 2>&1 || { tail -40 upstream-build.log; exit 1; }
+          node tools/record-lists.mjs --built .work/upstream/uBlock/dist/build/uBOLite.chromium \
+            --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json
+      - name: Check that the snapshot is sufficient for an offline build
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          cp lists.lock.json /tmp/lists.lock.backup
+          sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" UBH_FETCH_MODE=replay \
+            bash tools/build-upstream.sh 0.0.0 > offline-build.log 2>&1 || { tail -40 offline-build.log; exit 1; }
+          echo "SUMMARY snapshot.offlineBuildOk: true"
       - name: Package snapshot
         id: pkg
         run: |
-          SNAP=.work/upstream/uBlock/dist/build/mv3-data
+          RAW=.work/lists/raw
           TAG="lists-$(date -u +%Y%m%d-%H%M)"
-          mkdir -p out reports
-          ( cd "$SNAP" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) > out/list-snapshot.files.sha256
+          mkdir -p out
+          node -e '
+          const ix = require("./.work/lists/raw/index.json");
+          const e = Object.entries(ix.entries);
+          console.log("SUMMARY snapshot.urls: " + e.length + ", ok: " + e.filter(([, v]) => v.status === 200).length);
+          for (const [u, v] of e) if (v.status !== 200) console.log("SUMMARY snapshot.notOk: " + v.status + " " + u);
+          require("fs").writeFileSync("out/list-snapshot.files.sha256", e.filter(([, v]) => v.status === 200).map(([u, v]) => v.sha256 + "  " + u).join("\n") + "\n");'
           tar --sort=name --mtime='2026-01-01 00:00:00Z' --owner=0 --group=0 --numeric-owner \
-            -C "$SNAP" -czf out/list-snapshot.tar.gz .
+            -C "$RAW" -czf out/list-snapshot.tar.gz .
           node tools/list-licenses.mjs \
             --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json \
-            --snapshot "$SNAP" --out out
+            --snapshot .work/upstream/uBlock/dist/build/mv3-data --out out
           SHA="$(sha256sum out/list-snapshot.tar.gz | cut -d' ' -f1)"
           UBO="$(git -C .work/upstream/uBlock rev-parse HEAD)"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "SUMMARY snapshot.tag: $TAG"
           echo "SUMMARY snapshot.sha256: $SHA"
-          echo "SUMMARY snapshot.files: $(wc -l < out/list-snapshot.files.sha256)"
+          echo "SUMMARY snapshot.files: $(find "$RAW/files" -type f | wc -l)"
           echo "SUMMARY snapshot.bytes: $(stat -c %s out/list-snapshot.tar.gz)"
           echo "SUMMARY snapshot.upstreamCommit: $UBO"
           {
             echo "Filter list snapshot for reproducible builds. This is build input data, not an installable product."
             echo
             echo "- Created (UTC): $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo "- Produced by the unmodified upstream build of gorhill/uBlock at \`$UBO\`"
+            echo "- Format: raw. Every list file exactly as its server sent it (\`files/<sha256 of URL>\`), with \`index.json\` mapping URLs to files."
+            echo "- Covers what the upstream build of gorhill/uBlock at \`$UBO\` downloads, plus the files the full uBlock Origin preprocessor environment includes."
             echo "- \`list-snapshot.tar.gz\` SHA-256: \`$SHA\`"
-            echo "- \`list-snapshot.files.sha256\`: per-file hashes"
+            echo "- \`list-snapshot.files.sha256\`: per-file hashes with source URLs"
             echo "- \`list-licenses.csv\` / \`.json\`: license line each list declares in its own header"
             echo
             echo "The lists are the work of their respective authors and remain under their own licenses."
