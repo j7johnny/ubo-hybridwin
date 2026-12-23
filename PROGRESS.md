@@ -114,3 +114,35 @@
 - 新增 `docs/PHASE4-TRIAL.md`（Windows 手動步驟）；更新 `docs/LOCAL-SESSION.md`。
 - 文件中的 `Get-FileHash` 與 `Expand-Archive` 指令已在 CI 的 Windows runner（Windows PowerShell）執行通過（run 50956987296）。啟動品牌版 Chrome、手動載入擴充功能的步驟**未執行過**；Chrome 以獨立 `--user-data-dir` 啟動時對主機的其他寫入未驗證。
 - 狀態：TRIAL-01 等待使用者執行並回報。品牌版 Chrome 上的一切仍屬未測試。
+
+## 2026-12-23 — Phase 3 後續、Phase 4 自動化驗證、Phase 5 原型：完成，等待審核
+
+- 使用者指示：在其可用額度重置前盡量推進，以減少日後測試與開發時間；專案內容可公開。
+- 分支 `claude/overnight-1`。CI run：51295047651（品牌版 Chrome 首次通過）、51296124766（真實網站巡覽，修正前）、51299712141（原始清單快照）、51301072733（修正後巡覽）、51305997002（失敗：CI 的資料一致性檢查未涵蓋 `$~doc` 修正，已更新檢查）、51362760061（全部通過，含三組比較）。
+- 產物：Hybrid 0.4.0（`full` 與 `release` 兩個設定檔）。
+- 完成：
+  - 測試可在 runner 上安裝的品牌版 Google Chrome 執行（DevTools 協定載入）。Windows Google Chrome 159.0.8154.59 上全部套件通過。
+  - 真實網站巡覽（56 個首頁）與三組比較。修正 Shadow Engine 後漏擋 0、多擋 0、未知 0。
+  - 修正 Shadow Engine 的資料來源錯誤；清單快照改存原始清單，建置以 fetch shim 離線重播（快照 `lists-20261223-0938`）。
+  - 動態過濾（My rules）：編譯器、設定頁、測試（5,088 樣本 0 差異）。
+  - `$~doc` 誤擋修正。
+  - 差異測試增為 34 個案例、5 個類別。C 與 A：32 相同、2 不同、0 未知。
+  - H1 成立。
+  - Native Messaging 往返與系統匣圖示原型（僅 CI）。
+  - 清單授權查證；`release` 設定檔；`release.yml`（未執行）。
+  - `ARCHITECTURE.md` 改寫；`parity/status.json`／`.csv`；`docs/PROPOSAL-NATIVE-MESSAGING.md`。
+- 更正先前的說法：
+  - Phase 2／3 報告把假設 H1 列為「未知」，實為測試設定檔未開啟開發人員模式所致；現已驗證成立。
+  - Phase 2 的 Shadow Engine 在真實網站上會產生假的 `dnr-missed`；fixture 上的結果不受影響。
+  - Phase 0c 的清單快照（處理後的文字）已由原始清單快照取代。
+- 未通過 / 未知 / 未執行：
+  - 使用者實機試用仍未進行。
+  - EVAL-003：Firefox 上的 uBO 未套用一條 CSP 規則，Hybrid 與 uBOL 有套用；原因未查明。
+  - EVAL-004：HTML filtering，平台限制。
+  - 信任網站上的動態規則偶爾（約 1/40）仍擋下一個早期請求；Chrome 的行為。
+  - 約 11 個網站對 CI 回應 401／403，未取得有效資料。
+  - 系統匣圖示未在真實桌面上目視確認；原型未與擴充功能整合。
+  - `pgl`、`bgr-0`、`pol-3` 的授權未能在作者網站確認。
+  - 記憶體占用與 Complete 模式成本未量測。
+  - 途中一項測試曾不穩定（信任網站與實體規則），已改為撤除信任網站上的實體規則並重測 6 次穩定。
+- 下一步由使用者決定，見對話中的建議。

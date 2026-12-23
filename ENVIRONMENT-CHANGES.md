@@ -12,5 +12,7 @@
 | 2026-12-21 | Phase 1：分支 `claude/phase-1`、GitHub Actions 執行；發布 prerelease `lists-20261221-1459`（清單快照） | GitHub repo、Release、runner 工作目錄；雲端容器 `dist/`、`.work/` | 同左 | 使用者同意以 Release 保存快照並開始 Phase 1 | 刪除 Release 與標籤；刪除分支 | 使用者 Windows 主機：未連線，未寫入 |
 | 2026-12-22 | Phase 2：分支 `claude/phase-2`、GitHub Actions 執行；雲端容器建置與測試 | GitHub repo、runner 工作目錄；雲端容器 `dist/`、`.work/`、`.profiles/`、`reports/` | 同左 | 使用者同意開始 Phase 2 | 刪除分支；容器回收 | 使用者 Windows 主機：未連線，未寫入 |
 | 2026-12-22 | Phase 3：分支 `claude/phase-3`、GitHub Actions 執行；雲端容器建置與測試 | GitHub repo、runner 工作目錄；雲端容器 `dist/`、`.work/`、`.profiles/`、`reports/` | 同左 | 使用者同意開始 Phase 3 | 刪除分支；容器回收 | 使用者 Windows 主機：未連線，未寫入 |
+| 2026-12-23 | 分支 `claude/overnight-1`、GitHub Actions 多次執行；發布 prerelease `lists-20261223-0938`（原始清單快照）；CI 造訪 56 個公開網站首頁 | GitHub repo、Release、runner 工作目錄；雲端容器 `dist/`、`.work/`、`.profiles/`、`reports/` | 同左 | 使用者要求盡量推進並同意公開 | 刪除 Release 與分支；容器回收 | 使用者 Windows 主機：未連線，未寫入 |
+| 2026-12-23 | Native Messaging 測試在 **GitHub 的 Windows runner** 上寫入並刪除 `HKCU\Software\Google\Chrome\NativeMessagingHosts\io.github.j7johnny.ubo_hybrid_probe` | 拋棄式 runner 的登錄檔 | 同左；測試結束時確認已刪除 | 屬 CI 內的測試；需設定 `UBH_ALLOW_REGISTRY_TEST=1` 才會執行 | runner 執行後即銷毀 | 使用者主機上**沒有**任何登錄檔變更 |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。
