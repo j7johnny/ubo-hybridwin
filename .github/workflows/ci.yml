@@ -79,16 +79,21 @@ jobs:
           echo "SUMMARY hybridDelta.locales: $(grep -c '_locales' reports/hybrid-vs-unmodified.txt || true)"
           echo "SUMMARY hybridDelta.rulesets: $(grep -c '/rulesets[/:]' reports/hybrid-vs-unmodified.txt || true)"
           grep -v '_locales' reports/hybrid-vs-unmodified.txt | sed -e 's#.work/unmodified#U#g' -e 's#dist/hybrid-chromium#H#g' | while read -r l; do echo "SUMMARY hybridDelta.entry: $l"; done
-          # Filtering data must be the same apart from the wrapper names fixed by patch P-002.
+          # Filtering data must be the same as in the unmodified build once the two
+          # documented changes are accounted for: the wrapper names fixed by patch
+          # P-002, and the strict-block correction (tools/fix-strictblock.mjs),
+          # which is applied to the copy of the unmodified build here.
           rm -rf .work/mU .work/mH
-          cp -R .work/unmodified/rulesets .work/mU; cp -R dist/hybrid-chromium/rulesets .work/mH
+          mkdir -p .work/mU .work/mH
+          cp -R .work/unmodified/rulesets .work/mU/rulesets; cp -R dist/hybrid-chromium/rulesets .work/mH/rulesets
+          echo "SUMMARY hybridDelta.strictBlockFix: $(node tools/fix-strictblock.mjs --built .work/mU --snapshot .work/upstream/uBlock/dist/build/mv3-data)"
           for d in .work/mU .work/mH; do
             { grep -rlE 'zeta_[0-9a-f]{32}' "$d" || true; } | xargs -r sed -i -E 's/zeta_[0-9a-f]{32}/zeta_MASKED/g'
           done
           if diff -rq .work/mU .work/mH > /dev/null; then
-            echo "SUMMARY hybridDelta.rulesetsIdenticalWithWrapperNamesMasked: true"
+            echo "SUMMARY hybridDelta.rulesetsIdenticalAfterDocumentedChanges: true"
           else
-            echo "SUMMARY hybridDelta.rulesetsIdenticalWithWrapperNamesMasked: false"; diff -rq .work/mU .work/mH | head; exit 1
+            echo "SUMMARY hybridDelta.rulesetsIdenticalAfterDocumentedChanges: false"; diff -rq .work/mU .work/mH | head; exit 1
           fi
       - name: Static conversion coverage (from the upstream build log)
         run: |

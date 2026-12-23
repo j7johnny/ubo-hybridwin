@@ -19,6 +19,7 @@
 
 import publicSuffixList from './engine/lib/publicsuffixlist/publicsuffixlist.js';
 import { ENTITY_DATA_ID, ENTITY_NAMES, ENTITY_RULES } from './entity/data.js';
+import { MODE_NONE, getFilteringMode } from '../js/mode-manager.js';
 
 const dnr = chrome.declarativeNetRequest;
 const KEY_ENABLED = 'hybrid.entity.enabled';
@@ -138,6 +139,22 @@ async function install(hostname, t0) {
     const wanted = await matchingSites(hostname);
     if ( wanted.length === 0 ) { return; }
     const { installed } = state;
+    // A site the user set to "no filtering" gets no entity rules at all, and
+    // loses the ones it has. uBO Lite's own allow-all rule for such sites does
+    // outrank ours, but measured in Chrome 158 it does not always reach the
+    // first requests of a page (roughly 1 visit in 10 on a trivial page).
+    let mode;
+    try { mode = await getFilteringMode(hostname); } catch { mode = undefined; }
+    if ( mode === MODE_NONE ) {
+        const sites = new Set(wanted.map(w => w.site));
+        const removeRuleIds = (await dnr.getDynamicRules()).filter(ours)
+            .filter(r => sites.has(r.condition.initiatorDomains?.[0])).map(r => r.id);
+        if ( removeRuleIds.length !== 0 ) {
+            await dnr.updateDynamicRules({ removeRuleIds });
+            for ( const site of sites ) { installed.delete(site); }
+        }
+        return;
+    }
     const addRules = [];
     for ( const { site, rules } of wanted ) {
         if ( installed.has(site) ) { continue; }
