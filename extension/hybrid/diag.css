@@ -17,3 +17,5 @@ tr.dnr-missed td:nth-child(2) { color: var(--bad); font-weight: 600; }
 tr.dnr-extra td:nth-child(2) { color: var(--warn); font-weight: 600; }
 tr.agree-block td:nth-child(2) { color: var(--ok); }
 code { font-size: 12px; }
+h2 { font-size: 16px; margin: 20px 0 6px; }
+textarea { width: 100%; box-sizing: border-box; font: 13px/1.4 ui-monospace, Consolas, monospace; }

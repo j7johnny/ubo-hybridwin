@@ -78,7 +78,7 @@ Expand-Archive .\hybrid-chromium-0.4.0.zip -DestinationPath C:\ubo-hybrid-trial\
 
 1. 點工具列的拼圖圖示，把 Hybrid Blocker 釘選到工具列。
 2. 對圖示按右鍵 →「選項」，開啟設定頁。
-3. 切到「About」分頁，點「Diagnostics (Shadow Engine)」。
+3. 切到「About」分頁，點「Hybrid settings: My rules, entity rules, diagnostics」。
 4. 勾選「啟用診斷」。幾秒內狀態列應顯示「引擎就緒」與規則數量。
 5. 這個分頁可以留著，它每 2 秒更新一次。
 

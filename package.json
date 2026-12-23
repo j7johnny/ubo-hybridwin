@@ -22,7 +22,9 @@
     "test:entity": "node tests/hybrid/entity.mjs --out reports/hybrid-entity.json",
     "test:realsites": "node tests/realsites/crawl.mjs --out reports/realsites.json",
     "test:reload": "node tests/probe/reload-reindex.mjs --out reports/h1-reload.json",
-    "test:native": "node tests/native/roundtrip.mjs --out reports/native.json"
+    "test:native": "node tests/native/roundtrip.mjs --out reports/native.json",
+    "test:dynrules": "node tests/hybrid/dynrules.mjs --out reports/hybrid-dynrules.json",
+    "test:dynrules-ext": "node tests/hybrid/dynrules-ext.mjs --out reports/hybrid-dynrules-ext.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

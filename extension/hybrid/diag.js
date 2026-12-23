@@ -1,7 +1,12 @@
 // uBO Hybrid diagnostics page. GPL-3.0-or-later.
 const STR = {
     en: {
-        title: 'Diagnostics — Shadow Engine',
+        title: 'Hybrid settings and diagnostics',
+        diagTitle: 'Diagnostics — Shadow Engine',
+        dynTitle: 'My rules (dynamic filtering)',
+        dynHelp: 'uBlock Origin dynamic filtering rules, one per line: source destination type action. Example: “* * 3p-script block”, “example.com * 3p-script noop”. Types: * 3p 3p-script 3p-frame 1p-script image. Actions: block allow noop. Not supported here: inline-script, switches, URL rules.',
+        dynSave: 'Apply rules',
+        dynState: r => `${r.installedRules} browser rules active` + (r.accepted !== undefined ? `; ${r.accepted} lines accepted` : '') + (r.rejected?.length ? `; ${r.rejected.length} invalid: ${r.rejected.slice(0, 3).join(' | ')}` : '') + (r.unsupported?.length ? `; ${r.unsupported.length} unsupported: ${r.unsupported.slice(0, 3).map(u => u.line).join(' | ')}` : ''),
         intro: 'When enabled, the full uBlock Origin network filtering engine runs alongside the browser’s declarative rules and records, for each request, what the full engine would decide and what actually happened. It only observes. The log lives in memory for this browser session and is never sent anywhere.',
         privacyLink: 'What is recorded and where it is kept',
         entity: 'Apply filters restricted to entity domains (domain=name.*) — not possible in uBO Lite',
@@ -19,7 +24,12 @@ const STR = {
         none: 'no match', block: 'block', allow: 'allow (exception)',
     },
     'zh-TW': {
-        title: '診斷 — Shadow Engine',
+        title: 'Hybrid 設定與診斷',
+        diagTitle: '診斷 — Shadow Engine',
+        dynTitle: '我的規則（動態過濾）',
+        dynHelp: 'uBlock Origin 的動態過濾規則，每行一條：來源 目的地 類型 動作。例如「* * 3p-script block」「example.com * 3p-script noop」。類型：* 3p 3p-script 3p-frame 1p-script image。動作：block allow noop。這裡不支援：inline-script、開關、網址規則。',
+        dynSave: '套用規則',
+        dynState: r => `瀏覽器規則 ${r.installedRules} 條生效中` + (r.accepted !== undefined ? `；接受 ${r.accepted} 行` : '') + (r.rejected?.length ? `；${r.rejected.length} 行無效：${r.rejected.slice(0, 3).join(' | ')}` : '') + (r.unsupported?.length ? `；${r.unsupported.length} 行不支援：${r.unsupported.slice(0, 3).map(u => u.line).join(' | ')}` : ''),
         intro: '啟用後，完整版 uBlock Origin 的網路過濾引擎會與瀏覽器的宣告式規則並行，逐一記錄每個請求「完整引擎會怎麼判定」以及「實際發生了什麼」。它只觀察，不會攔截或修改任何請求。記錄只存在於本次瀏覽器工作階段的記憶體中，不會傳送到任何地方。',
         privacyLink: '記錄了什麼、保存在哪裡',
         entity: '套用限定於實體網域的規則（domain=name.*）— uBO Lite 無法做到',
@@ -45,7 +55,7 @@ document.title = `Hybrid Blocker — ${T.title}`;
 
 const $ = id => document.getElementById(id);
 const call = (name, arg) => chrome.runtime.sendMessage({ what: `hybrid:diag:${name}`, arg });
-const CLASSES = [ 'dnr-missed', 'dnr-extra', 'agree-block', 'agree-allow', 'exempt', 'unknown' ];
+const CLASSES = [ 'dnr-missed', 'dnr-extra', 'agree-block', 'agree-allow', 'user-rule', 'exempt', 'unknown' ];
 const shadowText = v => v === 1 ? T.block : v === 2 ? T.allow : v === 0 ? T.none : '?';
 
 function cell(tr, text) {
@@ -114,6 +124,17 @@ $('export').addEventListener('click', async ( ) => {
     a.download = 'hybrid-diagnostics.json';
     a.click();
     URL.revokeObjectURL(a.href);
+});
+
+const dyn = (name, arg) => chrome.runtime.sendMessage({ what: `hybrid:dyn:${name}`, arg });
+dyn('getState').then(st => {
+    if ( st === undefined || st.error ) { return; }
+    $('dynText').value = st.text;
+    $('dynState').textContent = T.dynState(st);
+});
+$('dynSave').addEventListener('click', async ( ) => {
+    const r = await dyn('setRules', $('dynText').value);
+    $('dynState').textContent = r?.error ? r.error : T.dynState(r);
 });
 
 render();

@@ -28,7 +28,10 @@ const KEY_SESSION = 'hybrid.diag.session';
 const MAX_ENTRIES = 2000;       // in memory
 const MAX_PERSISTED = 500;      // in storage.session (cleared when the browser exits)
 const MAX_PENDING = 2000;
-const CLASSES = [ 'agree-block', 'agree-allow', 'dnr-missed', 'dnr-extra', 'exempt', 'unknown' ];
+const CLASSES = [ 'agree-block', 'agree-allow', 'dnr-missed', 'dnr-extra', 'user-rule', 'exempt', 'unknown' ];
+// DNR dynamic rule IDs used by the user's own dynamic filtering rules (dynrules.js).
+const USER_RULE_ID_MIN = 6000000;
+const USER_RULE_ID_MAX = 6999999;
 
 /******************************************************************************/
 // State
@@ -221,6 +224,9 @@ async function topHostnameOf(entry) {
 
 function classify(entry, mode) {
     if ( mode === MODE_NONE ) { return 'exempt'; }
+    // Decided by one of the user's own dynamic filtering rules: the static
+    // engine has no say, so this is neither agreement nor a gap.
+    if ( entry.dnr?.rulesetId === '_dynamic' && entry.dnr.ruleId >= USER_RULE_ID_MIN && entry.dnr.ruleId <= USER_RULE_ID_MAX ) { return 'user-rule'; }
     if ( entry.shadow === undefined ) { return 'unknown'; }
     const shadowBlocks = entry.shadow === 1;
     const reallyBlocked = entry.actual === 'blocked' || entry.actual === 'redirected';

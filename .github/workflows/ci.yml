@@ -203,6 +203,8 @@ jobs:
       - run: npm run test:shadow
       - run: npm run test:entity
       - run: npm run test:reload
+      - run: npm run test:dynrules
+      - run: npm run test:dynrules-ext
       - run: npm run test:diff
       - name: Evidence summary
         if: always()
@@ -267,6 +269,10 @@ jobs:
       - run: npm run test:entity
         if: always()
       - run: npm run test:reload
+        if: always()
+      - run: npm run test:dynrules
+        if: always()
+      - run: npm run test:dynrules-ext
         if: always()
       - name: Native messaging round trip (prototype host)
         if: always()

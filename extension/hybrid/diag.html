@@ -17,6 +17,16 @@
     <label><input type="checkbox" id="entity"> <span data-t="entity"></span></label>
     <span id="entityState" class="status"></span>
 </section>
+<section>
+    <h2 data-t="dynTitle"></h2>
+    <p class="status" data-t="dynHelp"></p>
+    <textarea id="dynText" spellcheck="false" rows="7"></textarea>
+    <div class="controls">
+        <button id="dynSave" type="button" data-t="dynSave"></button>
+        <span id="dynState" class="status"></span>
+    </div>
+</section>
+<h2 data-t="diagTitle"></h2>
 <section class="controls">
     <label><input type="checkbox" id="enabled"> <span data-t="enable"></span></label>
     <label><input type="checkbox" id="fullUrls"> <span data-t="fullUrls"></span></label>
@@ -35,6 +45,7 @@
             <option value="dnr-extra">dnr-extra</option>
             <option value="agree-block">agree-block</option>
             <option value="agree-allow">agree-allow</option>
+            <option value="user-rule">user-rule</option>
             <option value="exempt">exempt</option>
             <option value="unknown">unknown</option>
         </select>

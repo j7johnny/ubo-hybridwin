@@ -105,12 +105,12 @@ log.push('about: unofficial-build notice added');
 // 6. Diagnostics (Shadow Engine): our own modules, the upstream engine and
 //    pre-compiled lists were placed under hybrid/ by build-hybrid.sh; wire them in.
 cpSync(`${root}/extension/hybrid`, `${out}/hybrid`, { recursive: true });
-for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json', 'hybrid/entity/data.js' ] ) {
+for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-sw.js', 'hybrid/engine/js/dynamic-net-filtering.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json', 'hybrid/entity/data.js' ] ) {
     if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -118,7 +118,7 @@ edit('dashboard.html', t => replaceOnce(t,
     'dashboard.html'));
 edit('dashboard.html', t => replaceOnce(t,
     '</div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
-    '</div>\n        <div class="liul">\n            <div class="li"><a href="hybrid/diag.html" target="_blank">Diagnostics (Shadow Engine)</a></div>\n        </div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
+    '</div>\n        <div class="liul">\n            <div class="li"><a href="hybrid/diag.html" target="_blank">Hybrid settings: My rules, entity rules, diagnostics</a></div>\n        </div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
     'dashboard.html'));
 log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 
