@@ -1,0 +1,19 @@
+{
+  "note": "Public home pages of widely used sites, visited without logging in, twice each. Chosen by the project, not taken from anyone's browsing. Results can be published.",
+  "sites": [
+    "https://tw.yahoo.com/", "https://udn.com/news/index", "https://www.ltn.com.tw/", "https://www.ettoday.net/",
+    "https://www.chinatimes.com/", "https://www.setn.com/", "https://news.tvbs.com.tw/", "https://www.cna.com.tw/",
+    "https://www.storm.mg/", "https://www.mobile01.com/", "https://www.ptt.cc/bbs/hotboards.html", "https://www.pixnet.net/",
+    "https://www.momoshop.com.tw/", "https://24h.pchome.com.tw/", "https://www.ruten.com.tw/", "https://www.books.com.tw/",
+    "https://www.104.com.tw/", "https://www.gamer.com.tw/", "https://www.nownews.com/", "https://technews.tw/",
+    "https://www.businessweekly.com.tw/", "https://www.cw.com.tw/", "https://www.managertoday.com.tw/", "https://www.ithome.com.tw/",
+    "https://www.bbc.com/", "https://edition.cnn.com/", "https://www.theguardian.com/international", "https://www.reuters.com/",
+    "https://www.yahoo.com/", "https://www.msn.com/", "https://www.forbes.com/", "https://techcrunch.com/",
+    "https://www.theverge.com/", "https://www.engadget.com/", "https://www.cnet.com/", "https://www.ign.com/",
+    "https://www.gamespot.com/", "https://www.imdb.com/", "https://www.fandom.com/", "https://www.speedtest.net/",
+    "https://weather.com/", "https://www.dailymail.co.uk/", "https://www.foxnews.com/", "https://www.usatoday.com/",
+    "https://www.businessinsider.com/", "https://www.huffpost.com/", "https://www.buzzfeed.com/", "https://www.espn.com/",
+    "https://www.wikipedia.org/", "https://github.com/", "https://stackoverflow.com/questions", "https://www.w3schools.com/",
+    "https://www.twitch.tv/", "https://www.reddit.com/", "https://www.booking.com/", "https://www.tripadvisor.com/"
+  ]
+}

@@ -19,7 +19,8 @@
     "build:hybrid": "bash tools/build-hybrid.sh",
     "test:hybrid": "node tests/hybrid/smoke.mjs --out reports/hybrid-smoke.json",
     "test:shadow": "node tests/hybrid/shadow.mjs --out reports/hybrid-shadow.json",
-    "test:entity": "node tests/hybrid/entity.mjs --out reports/hybrid-entity.json"
+    "test:entity": "node tests/hybrid/entity.mjs --out reports/hybrid-entity.json",
+    "test:realsites": "node tests/realsites/crawl.mjs --out reports/realsites.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",
