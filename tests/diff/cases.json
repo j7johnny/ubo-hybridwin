@@ -157,6 +157,12 @@
       "note": "strict blocking: top-level navigation to a blocked host"
     },
     {
+      "id": "NAV-002",
+      "kind": "navigation",
+      "url": "https://pahe.plus/hybrid-nav",
+      "note": "||pahe.plus^$~doc: the filter excludes documents, so navigating to the site must not be blocked"
+    },
+    {
       "id": "URL-001",
       "kind": "network-url",
       "type": "image",

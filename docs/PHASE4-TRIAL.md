@@ -9,7 +9,7 @@
 | 項目 | 值 |
 |---|---|
 | 檔案 | `hybrid-chromium-0.4.0.zip` |
-| SHA-256 | `feeea29ff536efda22e776f141696286802fbc0d22d82b1f80f2810677f092b8` |
+| SHA-256 | `a1e702b5ae553a31c0d44f773749fc540a2fc630915fbc052b2fee5a3bb36cec` |
 | Extension ID（載入後應顯示） | `eljbgaibcchnjgnimeloonbehkieclmp` |
 | 取得方式 | 對話中附上的檔案；或 GitHub → Actions → 最新一次 `main` 的 `ci` → Artifacts → `hybrid-extension` |
 

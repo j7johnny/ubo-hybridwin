@@ -54,6 +54,7 @@ UBH_FETCH_MODE=replay UBH_RAW_DIR="$ROOT/.work/lists/raw" node tools/build-shado
 node tools/build-entity-rules.mjs --engine .work/engine \
   --snapshot "$UBO/dist/build/mv3-data" --rulesets "$UBO/platform/mv3/rulesets.json" \
   --out "$STAGE"
+node tools/fix-strictblock.mjs --built "$STAGE" --snapshot "$UBO/dist/build/mv3-data"
 
 # 5. Hybrid transform.
 INFO="$(node -e '
