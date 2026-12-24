@@ -75,7 +75,22 @@ PRODUCT-01 在真實套件上涵蓋：連線、回報版本、系統匣程序存
 
 ## 6. 發布
 
-（發布後填入。）
+- Release：<https://github.com/j7johnny/ubo-hybridwin/releases/tag/hybrid-0.5.0>（prerelease，`release` 設定檔）。
+- 發布的 run：[51508520300](https://github.com/j7johnny/ubo-hybridwin/actions/runs/51508520300)，在 `main` 的 commit `4465c1f`。`release` job 依賴 `build`、`verify`（兩個平台）、`branded-chrome`（兩個平台）、`product`，全部通過後才執行。
+
+| 檔案 | 大小 | SHA-256 |
+|---|---|---|
+| `UboHybrid-0.5.0-win.zip`（完整套件） | 11,624,659 | `086728552298c8b9c777b5fd9390656219fb399e80ab16080609abd854d96069` |
+| `hybrid-chromium-release-0.5.0.zip`（擴充功能；更新時下載的就是它） | 11,955,473 | `7770dcd290e1623fa96fdc7d5e7a5da5d13b3d4358a9a83031da329d6fb9e923` |
+| `update.json` | 435 | `bd7d52784f12f51d1fe1fb86c58a04953c12383baf0ef5f4aaa9237dcce4eed2` |
+| `companion\UboHybridCompanion.exe`（在套件內） | 29,184 | `9547aab56b565772c2d72cb9e2c7c2e1acf58c66fc0c76984cde7c5874387f89` |
+
+發布後的驗證：
+
+- 由雲端容器以一般 HTTPS 下載 `UboHybrid-0.5.0-win.zip` 與 `SHA256SUMS.txt`，雜湊相符；ZIP 內 1,145 個項目，`README.txt` 為含 BOM 的 UTF-8。
+- **PRODUCT-03（同一個 run 的 `post-release` job）**：在 Windows runner 上下載已發布的套件、安裝，把擴充功能的版本改成 0.0.1，再讓常駐程式從**真正的 GitHub Release** 檢查、下載、核對並套用更新。7/7 通過：回報的最新版為 0.5.0、下載並套用（2.1 秒）、套用的 ZIP 雜湊等於上表、舊版殘留的檔案被移除、重新載入後瀏覽器執行 0.5.0、ruleset 啟用、之後回報「已是最新」。隨後解除安裝，殘留檢查為乾淨。
+
+這個版本的清單日期是 2026-12-24。之後的每個版本都需要有人觸發 CI（`ci.yml`，輸入 `publish` 填入 `publish`，並先把 `hybrid/branding.json` 的版本號加一、視需要以 `tools/refresh-pins.mjs` 與 `list-snapshot.yml` 更新基準與清單）。
 
 ## 7. 未完成、未驗證
 

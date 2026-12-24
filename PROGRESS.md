@@ -170,3 +170,4 @@
   - 內嵌播放器在 headless 下未開始播放，無資料。
   - 定期自動建置與發布未啟用。
   - 記憶體占用未量測。
+  - 已發布 prerelease `hybrid-0.5.0`（run 51508520300，所有 job 通過後由 `release` job 發布）；發布後以真正的 Release 驗證更新流程（PRODUCT-03，7/7）。

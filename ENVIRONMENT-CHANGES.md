@@ -17,5 +17,6 @@
 | 2026-12-24 | 分支 `claude/product-1`、`claude/product-2`；GitHub Actions 多次執行；prerelease `lists-20261224-0246`；CI 造訪 YouTube 公開頁面 | GitHub repo、Release、runner | 同左 | 使用者要求研究 YouTube 並製作成品 | 刪除 Release 與分支 | 使用者主機：未連線，未寫入 |
 | 2026-12-24 | **GitHub 的 Windows runner** 上：`install.ps1` 寫入 `HKCU\Software\Google\Chrome\NativeMessagingHosts\io.github.j7johnny.ubo_hybrid`；Windows 自行寫入 `HKCU\Control Panel\NotifyIconSettings` 一筆；`uninstall.ps1` 將兩者刪除 | 拋棄式 runner 的登錄檔 | 同左；殘留檢查回報乾淨 | 驗證成品的安裝與解除安裝 | runner 執行後即銷毀 | 使用者主機上沒有任何登錄檔變更 |
 | （尚未發生）| 使用者自行執行套件的 `install.cmd` 並回答 Y 時：新增上述 HKCU 機碼；寫入 `companion\host-manifest.json`、`data\`；系統匣圖示出現後 Windows 11 會寫入一筆 `NotifyIconSettings` 記錄 | 使用者主機，目前使用者範圍 | 套件資料夾＋一個 HKCU 機碼＋Windows 自己的一筆圖示記錄 | 已核准的 `docs/PROPOSAL-NATIVE-MESSAGING.md` | `uninstall.cmd`，再以 `verify-clean.cmd` 確認 | 由使用者執行，本工作階段不會也無法代為執行 |
+| 2026-12-24 | 發布 prerelease `hybrid-0.5.0`（Windows 套件、擴充功能、`update.json`） | GitHub Release（公開） | 同左 | 使用者明確指示以 release 設定檔發布 prerelease | 在 GitHub 刪除該 Release 與標籤 | 以一般 HTTPS 下載後雜湊相符 |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。

@@ -56,7 +56,7 @@ Windows 自己對「執行過的程式」所做的記錄（Prefetch、相容性�
 | PRODUCT-01（stand-in） | 同上的擴充功能端邏輯，對象是 Node 寫的替身；另含「未註冊常駐程式時擴充功能照常運作」 | Linux，Chrome for Testing |
 | PRODUCT-02 | 移除擴充功能後設定檔內的殘留 | 兩個平台 |
 | 安裝／解除安裝 | 安裝前無殘留 → 安裝 → 使用 → 解除安裝 → 殘留檢查為乾淨、登錄機碼不存在 | Windows runner |
-| PRODUCT-03 | 從真正的 GitHub Release 檢查、下載、驗證、套用更新 | 發布後執行，見發布報告 |
+| PRODUCT-03 | 從真正的 GitHub Release 檢查、下載、驗證、套用更新 | Windows runner，發布後於同一個 CI 執行中進行 |
 
 結果數字見 `docs/PRODUCT-REPORT.md`。
 
