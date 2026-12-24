@@ -67,3 +67,23 @@ if ( diff ) {
     line('diff.pairwise', d.pairwise);
     for ( const r of d.rows ) { line(`diff.row.${r.id}`, `oracle=${r.oracle} A0=${r.A0} A=${r.A} B=${r.B} C=${r.C} D=${r.D}`); }
 } else { line('diff', 'missing'); }
+
+// The later tests print their own SUMMARY line when they run; this table puts
+// them in one place: test id, number of checks, which failed.
+{
+    const { readdirSync } = await import('node:fs');
+    const names = existsSync('reports') ? readdirSync('reports').filter(n => /^hybrid-.*\.json$/.test(n)).sort() : [];
+    for ( const name of names ) {
+        let r;
+        try { r = JSON.parse(read(`reports/${name}`)); } catch { line(`table.${name}`, 'unreadable'); continue; }
+        if ( Array.isArray(r.checks) === false ) { continue; }
+        const failed = r.checks.filter(c => c.pass !== true).map(c => c.id);
+        line(`table.${r.test ?? name}${name.includes('headed') ? '.headed' : ''}`, `${r.checks.length - failed.length}/${r.checks.length}${failed.length ? ` failed: ${failed.join(' ')}` : ''}${r.error ? ` error: ${String(r.error).slice(0, 200)}` : ''}`);
+    }
+    const mem = read('reports/hybrid-memory.json');
+    if ( mem ) {
+        const m = JSON.parse(mem);
+        const brief = s => s === undefined ? null : { heapMB: s.heap?.usedMB, buffersMB: s.heap?.backingStorageMB, privateMB: s.processes?.map(p => p.privateMB) };
+        line('table.HYB-MEM-01 (measurement)', { platform: m.platform, officialUboLite: brief(m.scenarios?.officialUboLite?.afterBrowsing), hybrid: brief(m.scenarios?.hybrid?.afterBrowsing), loggerOpen: brief(m.scenarios?.hybrid?.loggerOpen), afterLoggerClosed: brief(m.scenarios?.hybrid?.afterLoggerClosed) });
+    }
+}
