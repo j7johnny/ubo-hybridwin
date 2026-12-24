@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n// uBO Hybrid: refresh of lists followed between releases.\nimport '../hybrid/live-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n// uBO Hybrid: refresh of lists followed between releases.\nimport '../hybrid/live-sw.js';\n// uBO Hybrid: background side of uBlock Origin's logger page.\nimport '../hybrid/logger-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -136,7 +136,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     const dest = `${out}/hybrid/ubo`;
     // Copy the pages and everything they load (scripts, modules, styles, fonts,
     // images), following the references from the entry documents.
-    const ENTRY = [ 'popup-fenix.html', 'dashboard.html', 'settings.html', '3p-filters.html', '1p-filters.html', 'dyna-rules.html', 'whitelist.html', 'about.html', 'blank.html' ];
+    const ENTRY = [ 'popup-fenix.html', 'dashboard.html', 'settings.html', '3p-filters.html', '1p-filters.html', 'dyna-rules.html', 'whitelist.html', 'about.html', 'blank.html', 'logger-ui.html' ];
     // As in upstream's own build: platform files are laid over src/js.
     const sourceOf = rel => {
         const candidates = [ `${ubo}/src/${rel}` ];
@@ -187,6 +187,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         mkdirSync(dirname(`${dest}/${img}`), { recursive: true });
         cpSync(`${out}/${img}`, `${dest}/${img}`);
     }
+    cpSync(`${ubo}/src/img/ublock-defs.svg`, `${dest}/img/ublock-defs.svg`);
     // Every page: our messaging shim in place of vapi-client.js.
     const editPage = (name, fn) => {
         let html = readFileSync(`${dest}/${name}`, 'utf8');
@@ -199,7 +200,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         }
         writeFileSync(`${dest}/${name}`, fn ? fn(html) : html);
     };
-    for ( const name of ENTRY ) { if ( [ 'popup-fenix.html', 'dashboard.html', 'about.html', 'whitelist.html', '1p-filters.html', '3p-filters.html' ].includes(name) === false ) { editPage(name); } }
+    for ( const name of ENTRY ) { if ( [ 'popup-fenix.html', 'dashboard.html', 'about.html', 'whitelist.html', '1p-filters.html', '3p-filters.html', 'logger-ui.html' ].includes(name) === false ) { editPage(name); } }
     // About: the notice of modification, and this build's own links ahead of upstream's.
     editPage('about.html', html0 => {
         let html = html0;
@@ -212,6 +213,8 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     });
     // A line at the top of a pane saying how it differs here (text filled by hybrid-note.js).
     const withNote = key => html => replaceOnce(html, '<body>', `<body>\n<p class="hybridNote" data-hybrid-note="${key}"></p>`, key).replace('<script src="hybrid-shim.js"></script>', '<script src="hybrid-shim.js"></script>\n<script src="hybrid-note.js" type="module"></script>');
+    // The logger: our stylesheet; the icon sheet is addressed from the extension's root upstream.
+    editPage('logger-ui.html', html => replaceOnce(html, '</head>', '<link rel="stylesheet" href="hybrid-logger.css">\n</head>', 'logger-ui.html').replaceAll('"/img/ublock-defs.svg#', '"img/ublock-defs.svg#'));
     editPage('whitelist.html', withNote('whitelist'));
     editPage('1p-filters.html', withNote('userFilters'));
     editPage('3p-filters.html', withNote('lists'));
@@ -246,7 +249,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     }
     for ( const name of [ 'KB', 'MB', 'GB', 'genericBytes', 'storageUsed' ] ) { used.add(name); }
     const en = JSON.parse(readFileSync(`${ubo}/src/_locales/en/messages.json`, 'utf8'));
-    for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|logger|subscribe|elapsed|docblocked|unprocessed)/.test(k) ) { used.add(k); } }
+    for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|log[A-Z]|logger|picker|subscribe|elapsed|docblocked|unprocessed)/.test(k) ) { used.add(k); } }
     // Messages that exist in both projects under the same name but say something else.
     const liteEn = JSON.parse(readFileSync(`${out}/_locales/en/messages.json`, 'utf8'));
     const clash = [ ...used ].filter(k => liteEn[k] !== undefined && en[k] !== undefined && liteEn[k].message !== en[k].message.replace(/uBlock₀|uBlock Origin|uBO/g, brand.shortName));

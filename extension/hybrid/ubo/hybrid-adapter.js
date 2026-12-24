@@ -100,6 +100,19 @@ self.hybridAdapter = (( ) => {
 
     // ---- My filters --------------------------------------------------------
     Object.assign(handlers, {
+        async createUserFilter(msg) {
+            const filters = String(msg.filters ?? '').trim();
+            if ( filters === '' ) { return; }
+            const uf = await readUF();
+            let comment = '';
+            if ( msg.autoComment ) {
+                let origin = '';
+                try { origin = new URL(msg.docURL).origin; } catch { /* no page address */ }
+                comment = `! ${new Date().toISOString().slice(0, 10)} ${origin}`.trimEnd() + '\n';
+            }
+            const before = uf.text.trimEnd();
+            await writeUF({ text: `${before}${before !== '' ? '\n\n' : ''}${comment}${filters}\n`, enabled: uf.enabled });
+        },
         async readUserFilters() {
             const uf = await readUF();
             return { content: uf.text, enabled: uf.enabled, trusted: true };
@@ -257,6 +270,8 @@ self.hybridAdapter = (( ) => {
         handlers,
         // Returns a promise when the adapter takes the message, undefined otherwise.
         handle(channel, msg) {
+            // The logger's "create static filter": added to the user's own filters.
+            if ( channel === 'loggerUI' ) { return msg?.what === 'createUserFilter' ? handlers.createUserFilter(msg) : undefined; }
             const fn = channel === 'dashboard' ? handlers[msg?.what] : undefined;
             return typeof fn === 'function' ? fn(msg) : undefined;
         },

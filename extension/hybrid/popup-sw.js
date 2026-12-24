@@ -176,7 +176,7 @@ const handlers = {
     },
     async gotoURL(request) {
         const target = String(request.details?.url ?? '');
-        const url = target.startsWith('logger-ui.html') ? chrome.runtime.getURL('hybrid/ubo/dashboard.html#../diag.html')
+        const url = target.startsWith('logger-ui.html') ? chrome.runtime.getURL(`hybrid/ubo/${target}`)
             : target.startsWith('dashboard.html') ? chrome.runtime.getURL(`hybrid/ubo/${target}`)
             : /^https:\/\//.test(target) ? target
             : chrome.runtime.getURL('hybrid/diag.html');

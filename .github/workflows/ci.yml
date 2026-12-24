@@ -211,6 +211,7 @@ jobs:
       - run: npm run test:switches
       - run: npm run test:dashboard
       - run: npm run test:live
+      - run: npm run test:logger
       - name: Extension with a stand-in companion (connect, compare, update, rollback)
         if: runner.os == 'Linux'
         run: npm run test:product
@@ -290,6 +291,7 @@ jobs:
       - run: npm run test:switches
       - run: npm run test:dashboard
       - run: npm run test:live
+      - run: npm run test:logger
         if: always()
       - name: Native messaging round trip (prototype host)
         if: always()

@@ -49,6 +49,9 @@ self.vAPI ??= {};
             if ( channel === 'dashboard' || channel === 'default' || channel === 'cloudWidget' ) {
                 return chrome.runtime.sendMessage({ what: 'hybrid:uboPage', channel, msg }).catch(( ) => undefined);
             }
+            if ( channel === 'loggerUI' || channel === 'codeViewer' ) {
+                return chrome.runtime.sendMessage({ what: 'hybrid:logger', msg }).catch(( ) => undefined);
+            }
             if ( channel !== 'popupPanel' ) { return undefined; }
             return background(msg);
         },

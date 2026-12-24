@@ -13,6 +13,7 @@
 */
 
 import * as io from './engine/js/static-filtering-io.js';
+import * as sfp from './engine/js/static-filtering-parser.js';
 import * as snfeMod from './engine/js/static-net-filtering.js';
 import * as ctxMod from './engine/js/filtering-context.js';
 import * as s14e from './engine/js/s14e-serializer.js';
@@ -58,6 +59,11 @@ const MAX_AGG_KEYS = 1000;
 const newAgg = ( ) => ({ since: Date.now(), byClassType: {}, missed: {}, extra: {}, dropped: 0 });
 let agg = newAgg();
 let seq = 0;
+// A second consumer of the same observations: uBlock Origin's logger page
+// (logger-sw.js). While it is open, requests are observed even when
+// diagnostics are off; nothing is then recorded here.
+let loggerSink = null;
+const observing = ( ) => state.enabled || loggerSink !== null;
 let persistTimer;
 
 /******************************************************************************/
@@ -162,7 +168,7 @@ const isWebURL = url => url.startsWith('http://') || url.startsWith('https://') 
     url.startsWith('ws://') || url.startsWith('wss://');
 
 function onBeforeRequest(details) {
-    if ( state.enabled === false || isWebURL(details.url) === false ) { return; }
+    if ( observing() === false || isWebURL(details.url) === false ) { return; }
     if ( details.type === 'main_frame' && details.frameId === 0 ) {
         try { tabTop.set(details.tabId, new URL(details.url).hostname); } catch { /* ignore */ }
     }
@@ -249,6 +255,10 @@ async function finalize(entry) {
     let mode;
     try { mode = top ? await getFilteringMode(top) : undefined; } catch { mode = undefined; }
     const cls = classify(entry, mode);
+    if ( loggerSink !== null ) {
+        try { loggerSink(entry, cls, top, mode); } catch (e) { console.error('[hybrid logger]', e); }
+    }
+    if ( state.enabled === false ) { return; }
     counters[cls] += 1;
     aggregate(entry, cls);
     entries.push({
@@ -339,7 +349,7 @@ const ready = (async ( ) => {
     state.enabled = stored[KEY_ENABLED] === true;
     state.fullUrls = stored[KEY_FULL_URLS] === true;
     if ( state.enabled === false ) {
-        stopListening();
+        if ( loggerSink === null ) { stopListening(); }
         return;
     }
     const session = (await chrome.storage.session.get(KEY_SESSION))[KEY_SESSION];
@@ -384,6 +394,9 @@ const api = {
         if ( state.enabled ) {
             startListening();
             await ensureEngine();
+        } else if ( loggerSink !== null ) {
+            // The logger page is open and still needs the observations and the engine.
+            await clearLog();
         } else {
             stopListening();
             await clearLog();
@@ -443,6 +456,65 @@ const api = {
         return state.engineInfo;
     },
 };
+
+/******************************************************************************/
+// For the logger page (logger-sw.js)
+
+export function setLoggerSink(fn) {
+    loggerSink = fn;
+    if ( fn !== null ) {
+        startListening();
+        ensureEngine();
+    } else if ( state.enabled === false ) {
+        ready.then(( ) => {
+            if ( state.enabled || loggerSink !== null ) { return; }
+            stopListening();
+            // Free the engine's memory; its stored snapshot stays, so that the
+            // logger starts quickly next time.
+            state.engine = null;
+            state.enginePromise = null;
+            state.engineInfo = { ready: false };
+        });
+    }
+}
+
+// Which of the enabled lists hold a network filter. As upstream: the filter is
+// compiled, and the compiled form is searched for as a whole line in each
+// list's compiled content.
+let rulesetNames = null;
+export async function listsFromNetFilter(rawFilter) {
+    if ( typeof rawFilter !== 'string' || rawFilter === '' ) { return; }
+    await ensureEngine();
+    if ( state.engine === null ) { return; }
+    const { rulesets } = state.engine;
+    const parser = new sfp.AstFilterParser({ trustedSource: true, maxTokenLength: snfeMod.MAX_TOKEN_LENGTH });
+    parser.parse(rawFilter);
+    const writer = new io.CompiledListWriter();
+    if ( parser.isNetworkFilter() === false || new snfeMod.FilterCompiler().compile(parser, writer) === false ) { return; }
+    const needle = writer.last();
+    if ( typeof needle !== 'string' || needle === '' ) { return; }
+    if ( rulesetNames === null ) {
+        try {
+            rulesetNames = new Map(JSON.parse(await fetchText('rulesets/ruleset-details.json')).map(r => [ r.id, r ]));
+        } catch { rulesetNames = new Map(); }
+    }
+    const lists = [];
+    for ( const id of rulesets ) {
+        const content = await fetchText(`hybrid/shadow/lists/${id}.txt`);
+        let pos = 0;
+        for (;;) {
+            pos = content.indexOf(needle, pos);
+            if ( pos === -1 ) { break; }
+            const startsLine = pos === 0 || content.charCodeAt(pos - 1) === 0x0A;
+            pos += needle.length;
+            if ( startsLine === false || (pos !== content.length && content.charCodeAt(pos) !== 0x0A) ) { continue; }
+            const details = rulesetNames.get(id);
+            lists.push({ assetKey: id, title: details?.name ?? id, supportURL: details?.homeURL ?? '' });
+            break;
+        }
+    }
+    return { [rawFilter]: lists };
+}
 
 chrome.runtime.onMessage.addListener((request, sender, callback) => {
     if ( typeof request?.what !== 'string' || request.what.startsWith('hybrid:diag:') === false ) { return; }

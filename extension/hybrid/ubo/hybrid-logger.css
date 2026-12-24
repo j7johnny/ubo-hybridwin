@@ -1,0 +1,8 @@
+/* uBO Hybrid: parts of uBlock Origin's logger that have no counterpart here. */
+/* DOM inspector. */
+#showdom { display: none !important; }
+/* Entry details: URL rules, the element picker, and removing a filter temporarily. */
+.netFilteringDialog .header.dynamic,
+.netFilteringDialog .pane.dynamic,
+.netFilteringDialog .tools .picker,
+.netFilteringDialog .exceptor { display: none !important; }
