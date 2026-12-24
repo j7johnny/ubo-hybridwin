@@ -124,8 +124,19 @@ try {
     const setMode = level => dash.evaluate(lv => chrome.runtime.sendMessage({ what: 'setFilteringMode', hostname: 'switch-site.test', level: lv }), level);
     await setMode(0);
     await sleep(2500);
-    v = await visit();
-    check('trusted-site-is-exempt-from-switches', v.seen.has(APP_JS) && v.inline && v.noscriptShown === false, JSON.stringify({ app: v.seen.has(APP_JS), inline: v.inline, ns: v.noscriptShown }));
+    // Trusted hostnames are excluded inside the compiled rules (relying on uBO Lite's
+    // allow-all rule alone lost a script on about 1 visit in 8), so: every visit.
+    let exempt = 0;
+    const exemptDetail = [];
+    const exemptVisits = Number(process.env.UBH_EXEMPT_VISITS ?? 6);
+    for ( let i = 0; i < exemptVisits; i++ ) {
+        v = await visit();
+        if ( v.seen.has(APP_JS) && v.inline && v.noscriptShown === false ) { exempt += 1; }
+        exemptDetail.push(`${v.seen.has(APP_JS) ? 'app' : 'NOAPP'}/${v.seen.has(LIB_JS) ? 'lib' : 'NOLIB'}/${v.inline ? 'inline' : 'NOINLINE'}/${v.noscriptShown ? 'NS' : 'ns'}`);
+    }
+    report.trustedSiteExemptVisits = `${exempt}/${exemptVisits}`;
+    report.trustedSiteDetail = exemptDetail;
+    check('trusted-site-is-exempt-from-switches', exempt === exemptVisits, `exempt ${exempt}/${exemptVisits}: ${exemptDetail.join(' ')}`);
     await setMode(3);
     await sleep(2500);
     await setRules('');
@@ -183,7 +194,7 @@ try {
     await (await sw()).evaluate(t => hybridPopup.handle({ what: 'revertFirewallRules', tabId: t, srcHostname: 'switch-site.test', desHostnames: {} }), await tabId());
     d = await data();
     check('eraser-reverts-switches', d.noScripting === false && d.noRemoteFonts === true && d.matrixIsDirty === false);
-    const viaText = await setRules('no-scripting: * true\nno-scripting: switch-site.test false\n* * 3p-frame block\nno-csp-reports: * true');
+    const viaText = await setRules('no-scripting: * true\nno-scripting: switch-site.test false\n* * 3p-frame block\nno-strict-blocking: * true');
     check('rules-text-accepts-switches-and-reports-unsupported', viaText.unsupported.length === 1 && viaText.accepted === 3 && viaText.installedRules >= 4, JSON.stringify(viaText));
     v = await visit();
     const elsewhere = await context.newPage();
@@ -206,5 +217,5 @@ report.failed = checks.filter(c => c.pass === false).length + (report.error ? 1 
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 1));
 if ( report.error ) { console.log(`ERROR ${report.error}`); }
-console.log(`SUMMARY hybrid.switches: ${JSON.stringify({ browser: report.browserInfo?.version, brands: report.browserInfo?.brands, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), error: report.error ?? null })}`);
+console.log(`SUMMARY hybrid.switches: ${JSON.stringify({ browser: report.browserInfo?.version, brands: report.browserInfo?.brands, trustedSiteExemptVisits: report.trustedSiteExemptVisits, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), error: report.error ?? null })}`);
 process.exit(report.failed ? 1 : 0);

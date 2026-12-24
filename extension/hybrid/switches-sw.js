@@ -24,6 +24,10 @@ globalThis.hybridContentScripts = async toAdd => {
     const plan = await dynStore.plan();
     const details = await getFilteringModeDetails();
     applyPlanToContentScripts(toAdd, plan, [ ...(details.none ?? []) ]);
+    // uBO Lite registers its content scripts after every change of filtering mode,
+    // which makes this the place to notice a change in the set of trusted sites.
+    // Not awaited: recompiling may itself end in a registration.
+    dynStore.trustedMayHaveChanged().catch(e => console.error('[hybrid switches]', e));
 };
 dynStore.onPlanChanged(( ) => registerContentScripts());
 

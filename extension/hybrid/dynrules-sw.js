@@ -19,6 +19,7 @@ import HnSwitches from './engine/js/hnswitches.js';
 import { DYNAMIC_ID_BASE, DYNAMIC_ID_END, compileDynamicRules } from './dynrules.js';
 import { SWITCH_ID_BASE, SWITCH_ID_END, compileSwitches } from './switches.js';
 import { getUboSettings, onUboSettingChanged } from './settings-sw.js';
+import { getFilteringModeDetails } from '../js/mode-manager.js';
 
 const dnr = chrome.declarativeNetRequest;
 const KEY_TEXT = 'hybrid.dynrules.text';
@@ -43,6 +44,29 @@ function setFrom(text) {
     switches.fromString(text);
     return { firewall, switches };
 }
+// Sites with no filtering ("trusted") must not be touched by any of these
+// rules. uBO Lite's own allow-all rule for such sites outranks ours, but
+// measured in Chrome it does not always reach a page's earliest requests
+// (about 1 visit in 8 for a script on a trivial page). So the trusted
+// hostnames are excluded in the rules themselves.
+let trustedUsed = '';
+async function trustedHostnames() {
+    const details = await getFilteringModeDetails();
+    return [ ...(details.none ?? []) ].filter(h => h !== 'all-urls' && h !== '*').sort();
+}
+function exemptTrusted(rules, trusted) {
+    if ( trusted.length === 0 ) { return rules; }
+    for ( const rule of rules ) {
+        const c = rule.condition;
+        if ( (c.resourceTypes ?? []).includes('main_frame') ) {
+            c.excludedRequestDomains = [ ...new Set([ ...(c.excludedRequestDomains ?? []), ...trusted ]) ];
+        } else {
+            c.excludedTopDomains = [ ...new Set([ ...(c.excludedTopDomains ?? []), ...trusted ]) ];
+        }
+    }
+    return rules;
+}
+
 const textOf = set => [ set.firewall.toString(), set.switches.toString() ].filter(t => t !== '').join('\n');
 
 // Enforce `text`: one DNR update replaces the old rules atomically; content
@@ -53,7 +77,9 @@ async function enforce(text) {
     const set = setFrom(text);
     const sw = compileSwitches(set.switches, { largeMediaKB: (await getUboSettings()).largeMediaSize });
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
-    await dnr.updateDynamicRules({ removeRuleIds, addRules: [ ...compiled.rules, ...sw.rules ] });
+    const trusted = await trustedHostnames();
+    trustedUsed = trusted.join(' ');
+    await dnr.updateDynamicRules({ removeRuleIds, addRules: exemptTrusted([ ...compiled.rules, ...sw.rules ], trusted) });
     const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
     if ( JSON.stringify(sw.plan) !== before ) {
         await chrome.storage.session.set({ [KEY_PLAN]: sw.plan });
@@ -126,6 +152,13 @@ const api = {
         return compileSwitches(setFrom((await readTexts()).session).switches).plan;
     },
     onPlanChanged(fn) { planListeners.add(fn); },
+    // Called whenever uBO Lite's filtering modes may have changed: recompile if
+    // the set of trusted sites is no longer the one the rules were built with.
+    async trustedMayHaveChanged() {
+        if ( (await trustedHostnames()).join(' ') === trustedUsed ) { return false; }
+        await serial(async ( ) => { await enforce((await readTexts()).session); });
+        return true;
+    },
 };
 
 chrome.runtime.onMessage.addListener((request, sender, callback) => {

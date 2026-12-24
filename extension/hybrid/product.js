@@ -4,6 +4,9 @@ const STR = {
     en: {
         uiPopup: 'Toolbar popup: ', uiPopupUbo: 'uBlock Origin panel (counts, firewall)', uiPopupLite: 'uBO Lite panel (mode slider only)',
         uiPopupHelp: 'The uBlock Origin panel needs request counts, so the extension then watches which hosts each open tab contacts (kept in memory for the session, never sent). The uBO Lite panel does not.',
+        liteTitle: 'Filtering mode and uBO Lite settings', liteDefaultMode: 'Default filtering mode: ', liteDashboard: 'Open uBO Lite’s own settings page',
+        mode0: 'No filtering', mode1: 'Basic (network rules only)', mode2: 'Optimal (+ scriptlets, specific hiding)', mode3: 'Complete (+ generic hiding)',
+        liteHelp: 'The filtering mode decides how much of each ruleset is applied on a site; the popup panel can change it per site. uBO Lite’s own settings page has the remaining options of the underlying extension (strict blocking, automatic reload, its developer tools).',
         compTitle: 'Companion program and updates',
         compEnabled: 'Use the companion program (notification-area icon, updates, comparison browsers)',
         compAuto: 'Check for a newer version once a day (contacts GitHub; nothing is installed automatically)',
@@ -29,6 +32,9 @@ const STR = {
     'zh-TW': {
         uiPopup: '工具列彈出視窗：', uiPopupUbo: 'uBlock Origin 面板（統計、防火牆）', uiPopupLite: 'uBO Lite 面板（只有模式拉條）',
         uiPopupHelp: 'uBlock Origin 面板需要請求統計，因此擴充功能會觀察每個分頁連線到哪些主機（只保存在本次工作階段的記憶體，不會傳送）。uBO Lite 面板則不需要。',
+        liteTitle: '過濾模式與 uBO Lite 設定', liteDefaultMode: '預設過濾模式：', liteDashboard: '開啟 uBO Lite 原本的設定頁',
+        mode0: '不過濾', mode1: '基本（僅網路規則）', mode2: '最佳（＋指令碼與特定隱藏）', mode3: '完整（＋通用隱藏）',
+        liteHelp: '過濾模式決定每個清單在網站上套用到什麼程度；彈出面板可以針對個別網站調整。底層擴充功能的其餘選項（嚴格封鎖、自動重新載入、開發者工具）在 uBO Lite 原本的設定頁。',
         compTitle: '常駐程式與更新',
         compEnabled: '使用常駐程式（系統匣圖示、更新、對照瀏覽器）',
         compAuto: '每天檢查一次是否有新版（會連線到 GitHub；不會自動安裝）',
@@ -131,6 +137,9 @@ $('noteClear').addEventListener('click', async ( ) => { await chrome.storage.loc
 
 chrome.runtime.sendMessage({ what: 'hybrid:ui:getPopup' }).then(choice => { if ( choice ) { $('uiPopup').value = choice; } });
 $('uiPopup').addEventListener('change', ev => chrome.runtime.sendMessage({ what: 'hybrid:ui:setPopup', arg: ev.target.value }));
+
+chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }).then(level => { if ( typeof level === 'number' ) { $('liteDefaultMode').value = String(level); } });
+$('liteDefaultMode').addEventListener('change', ev => chrome.runtime.sendMessage({ what: 'setDefaultFilteringMode', level: Number(ev.target.value) }));
 
 // Deep links from the popup: #note=<hostname>, #compare=<url>
 const hash = new URLSearchParams(location.hash.slice(1));

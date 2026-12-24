@@ -127,3 +127,12 @@ D12 的做法沿用，但資料來源改為 D16 的原始快照，並使用上�
 
 ## D29 測試期間的版本可直接發布（2026-12-24，使用者授權）
 使用者原話：「發布 0.5.1，測試期間之後的版本可以直接發布」。範圍：使用者實測期間的 prerelease，使用 `release` 設定檔，且必須由 `ci.yml` 的 `release` job 發布（也就是同一次執行的 `build`、`verify`、`branded-chrome`、`product` 全部通過）。不包含：改為正式（非 prerelease）發布、啟用排程自動發布、變更 `release` 設定檔排除的清單；這些仍須先詢問。
+
+## D30 Dashboard 與每個網站的開關：同樣直接使用原版頁面（2026-12-24）
+延續 D28。`dashboard.html` 與 `settings`、`3p-filters`、`1p-filters`、`dyna-rules`、`whitelist`、`about` 各頁由上游原封複製；開關由上游的 `HnSwitches` 保存，與防火牆規則同屬「我的規則」。屬於 uBO Lite 自身管理的狀態，由頁面端轉接層翻成 uBO Lite 自己的訊息處理，不重寫它的邏輯。無對應功能的控制項以樣式隱藏。擴充功能的選項頁改為這個 Dashboard；uBO Lite 原本的設定頁仍可由 Hybrid 分頁開啟。細節與狀態表見 `docs/UI-PORT.md`。
+
+## D31 本專案的規則一律在規則內排除信任的網站（2026-12-24）
+取代 D21 的局部做法。見 `docs/UI-PORT.md` 最後一節。先前記錄的「信任網站上的動態規則約 1/40 仍擋下一個早期請求」因此消失。
+
+## D32 備份檔沿用原版的欄位名稱（2026-12-24）
+`userSettings`、`whitelist`、`dynamicFilteringString`、`hostnameSwitchesString`、`userFilters`、`selectedFilterLists`。因此原版 uBlock Origin 的備份可以還原進來（能對應的部分），這是從原版搬家的途徑。本專案專有的狀態放在 `hybrid` 欄位。

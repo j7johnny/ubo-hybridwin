@@ -10,3 +10,10 @@
 .li:has(> label [data-setting-name="cnameUncloakEnabled"]) { display: none !important; }
 /* Cloud storage widget on every pane. */
 #cloudWidget { display: none !important; }
+/* Filter lists: options with no counterpart (cache purge, deferred start-up, switching cosmetic parsing off: use the "no cosmetic filtering" default instead). */
+#buttonPurgeAll, div:has(> label #suspendUntilListsAreLoaded), div:has(> label #parseCosmeticFilters) { display: none !important; }
+/* My filters: every user filter is the user's own; there is no separate "trusted" state. */
+#trustMyFilters { display: none !important; }
+/* Advanced settings editor: not available. */
+[data-i18n-title="settingsAdvancedUserSettings"] { display: none !important; }
+.hybridNote { margin: 0 0 0.8em; padding: 0.5em 0.8em; font-size: var(--font-size-smaller, 13px); border-inline-start: 3px solid var(--accent-surface-1, #3498d6); background: color-mix(in srgb, currentColor 6%, transparent); }

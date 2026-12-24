@@ -29,13 +29,14 @@
       "tests": [
         "PRODUCT-01",
         "PRODUCT-03",
-        "H1-RELOAD"
+        "H1-RELOAD",
+        "HYB-DASH-01"
       ],
       "evidence": "docs/PRODUCT-REPORT.md",
       "remaining": [
-        "lists change only with a new build; updates are applied on request through the companion",
-        "no scheduled builds yet",
-        "custom subscriptions and My Filters untested"
+        "built-in lists change only with a new build",
+        "imported lists are fetched and refreshed in the extension (cosmetic filters and scriptlets need Allow User Scripts)",
+        "no scheduled builds yet"
       ]
     },
     {
@@ -45,7 +46,8 @@
       "status": "partial",
       "tests": [
         "DIFF-02 cosmetic",
-        "HYB-DYN-02 trusted-site checks"
+        "HYB-DYN-02 trusted-site checks",
+        "HYB-SWITCH-01"
       ],
       "evidence": "docs/PHASE3B-REPORT.md",
       "remaining": [
@@ -60,12 +62,15 @@
       "status": "partial",
       "tests": [
         "HYB-SMOKE-01",
-        "HYB-POPUP-01"
+        "HYB-POPUP-01",
+        "HYB-SWITCH-01",
+        "HYB-DASH-01"
       ],
-      "evidence": "docs/DECISIONS.md D28",
+      "evidence": "docs/UI-PORT.md",
       "remaining": [
-        "popup is uBlock Origin's own panel; its per-site switches row is hidden (not implemented)",
-        "dashboard is still uBO Lite's"
+        "uBlock Origin popup and dashboard pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
+        "no logger, no support pane",
+        "large-media click-to-load missing"
       ]
     },
     {
@@ -91,11 +96,13 @@
       "tests": [
         "HYB-DYN-01",
         "HYB-DYN-02",
-        "HYB-POPUP-01"
+        "HYB-POPUP-01",
+        "HYB-SWITCH-01",
+        "HYB-DASH-01"
       ],
       "evidence": "docs/PHASE3B-REPORT.md",
       "remaining": [
-        "switches and URL rules unsupported",
+        "URL rules unsupported",
         "party decided by initiator frame, not tab"
       ]
     },

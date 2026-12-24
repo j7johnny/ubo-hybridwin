@@ -63,6 +63,151 @@ self.hybridAdapter = (( ) => {
         },
     };
 
+    // ---- My filters --------------------------------------------------------
+    // The text is uBO Lite's "sandbox" of user filters, which it compiles
+    // itself: network filters become declarative rules, cosmetic filters and
+    // scriptlets become user scripts (those need the browser's "Allow User
+    // Scripts" switch for this extension). Kept here too, so that switching
+    // the filters off does not lose them.
+    const KEY_UF = 'hybrid.userFilters';
+    const readUF = async ( ) => {
+        const stored = (await chrome.storage.local.get(KEY_UF))[KEY_UF];
+        if ( stored ) { return stored; }
+        return { text: await lite({ what: 'getSandboxFilters' }) ?? '', enabled: true };
+    };
+    const writeUF = async uf => {
+        await chrome.storage.local.set({ [KEY_UF]: uf });
+        await lite({ what: 'setSandboxFilters', text: uf.enabled ? uf.text : '' });
+    };
+    Object.assign(handlers, {
+        async readUserFilters() {
+            const uf = await readUF();
+            return { content: uf.text, enabled: uf.enabled, trusted: true };
+        },
+        async writeUserFilters(msg) {
+            await writeUF({ text: String(msg.content ?? ''), enabled: msg.enabled !== false });
+            return { content: String(msg.content ?? ''), enabled: msg.enabled !== false, trusted: true };
+        },
+        async reloadAllFilters() {},
+        async getTrustedTokens() { return []; },
+        async getAutoCompleteDetails(msg) {
+            const out = {};
+            if ( (msg.hintUpdateToken || 0) === 0 ) {
+                out.redirectResources = [];
+                out.preparseDirectiveEnv = [ 'ext_ublock', 'env_chromium', 'env_mv3', 'cap_user_stylesheet', 'native_css_has' ];
+                out.preparseDirectiveHints = [];
+            }
+            if ( msg.hintUpdateToken !== 1 ) {
+                const tabs = await chrome.tabs.query({});
+                out.originHints = [ ...new Set(tabs.map(t => { try { const u = new URL(t.url); return /^https?:$/.test(u.protocol) ? u.hostname : ''; } catch { return ''; } }).filter(Boolean)) ];
+                out.hintUpdateToken = 1;
+            }
+            return out;
+        },
+    });
+
+    // ---- Filter lists ---------------------------------------------------------
+    // Stock lists are the rulesets built into this package; they change when
+    // the extension is updated. Imported lists are fetched and compiled by
+    // uBO Lite itself and update on their own schedule.
+    const GROUPS = { default: 'default', ads: 'ads', privacy: 'privacy', malware: 'malware', annoyances: 'annoyances', regions: 'regions' };
+    let buildTime;
+    const builtAt = async ( ) => {
+        if ( buildTime !== undefined ) { return buildTime; }
+        try {
+            const info = await (await fetch(chrome.runtime.getURL('hybrid-build.json'))).json();
+            const m = /lists-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(info.listsTag ?? '');
+            buildTime = m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : 0;
+        } catch { buildTime = 0; }
+        return buildTime;
+    };
+    const announce = what => { try { const c = new BroadcastChannel('uBO'); c.postMessage({ what }); c.close(); } catch { /* not essential */ } };
+    Object.assign(handlers, {
+        async getLists() {
+            const [ data, imported, uf, written, comp ] = await Promise.all([
+                lite({ what: 'getOptionsPageData' }), lite({ what: 'getImportedLists' }), readUF(), builtAt(),
+                chrome.runtime.sendMessage({ what: 'hybrid:companion:getState' }).catch(( ) => undefined),
+            ]);
+            const enabled = new Set(data.enabledRulesets);
+            const available = {}, cache = {};
+            const ufLines = uf.text.split('\n').filter(l => l.trim() !== '' && l.trim().startsWith('!') === false).length;
+            available['user-filters'] = { title: chrome.i18n.getMessage('1pPageName') || 'My filters', group: 'user', off: uf.enabled === false, content: 'filters', entryCount: ufLines, entryUsedCount: ufLines };
+            let net = 0, cosmetic = 0;
+            for ( const d of data.rulesetDetails ) {
+                if ( d.group === 'imported' ) { continue; }
+                const on = enabled.has(d.id);
+                available[d.id] = {
+                    title: d.name, group: GROUPS[d.group] ?? 'multipurpose', content: 'filters', off: on === false,
+                    ...(d.parent ? { parent: d.parent } : {}), ...(d.lang ? { lang: d.lang } : {}), ...(d.tags ? { tags: d.tags } : {}),
+                    supportURL: d.homeURL ?? '', isDefault: d.enabled === true,
+                    entryCount: d.filters?.total ?? 0, entryUsedCount: d.filters?.accepted ?? 0,
+                };
+                cache[d.id] = { writeTime: written, cached: true, obsolete: false };
+                if ( on ) { net += d.rules?.total ?? 0; cosmetic += (d.css?.generic ?? 0) + (d.css?.specific ?? 0); }
+            }
+            for ( const l of imported ?? [] ) {
+                available[l.id] = {
+                    title: l.name && l.name !== l.id ? l.name : l.id, group: 'custom', external: true, content: 'filters', off: l.enabled !== true,
+                    supportURL: l.homeURL ?? '', entryCount: l.filters?.total ?? 0, entryUsedCount: l.filters?.accepted ?? 0,
+                };
+                cache[l.id] = { writeTime: l.time?.updated || 0, cached: (l.time?.updated ?? 0) !== 0, obsolete: false, remoteURL: l.id };
+                if ( l.enabled ) { net += l.rules?.total ?? 0; }
+            }
+            return {
+                autoUpdate: comp?.settings?.autoCheck !== false,
+                available, cache, current: structuredClone(available),
+                cosmeticFilterCount: cosmetic, netFilterCount: net,
+                ignoreGenericCosmeticFilters: data.defaultFilteringMode < 3,
+                parseCosmeticFilters: true, suspendUntilListsAreLoaded: false,
+                isUpdating: false, userFiltersPath: 'user-filters',
+            };
+        },
+        async applyFilterListSelection(msg) {
+            const data = await lite({ what: 'getOptionsPageData' });
+            const stock = new Set(data.rulesetDetails.filter(d => d.group !== 'imported').map(d => d.id));
+            const toSelect = new Set(msg.toSelect ?? []);
+            const uf = await readUF();
+            const wantUF = toSelect.has('user-filters');
+            if ( wantUF !== uf.enabled ) { await writeUF({ ...uf, enabled: wantUF }); }
+            for ( const line of String(msg.toImport ?? '').split('\n') ) {
+                const url = line.trim();
+                if ( /^https:\/\/\S+$/.test(url) === false ) { continue; }
+                await lite({ what: 'importFilterList', url });
+                toSelect.add(url);
+            }
+            const imported = new Set(((await lite({ what: 'getImportedLists' })) ?? []).map(l => l.id));
+            const toRemove = (msg.toRemove ?? []).filter(k => imported.has(k));
+            const enabledRulesets = [ ...toSelect ].filter(k => (stock.has(k) || imported.has(k)) && toRemove.includes(k) === false);
+            await lite({ what: 'applyRulesets', enabledRulesets, ...(toRemove.length ? { toRemove } : {}) });
+            announce('staticFilteringDataChanged');
+        },
+        async listsUpdateNow() { return handlers.updateNow(); },
+        // Imported lists are refreshed now; stock lists come with a new version
+        // of the extension, so the companion is asked whether there is one.
+        async updateNow() {
+            await lite({ what: 'updateImportedLists' }).catch(( ) => {});
+            const update = await chrome.runtime.sendMessage({ what: 'hybrid:companion:checkUpdate' }).catch(( ) => undefined);
+            announce('assetsUpdated');
+            announce('staticFilteringDataChanged');
+            if ( update?.available ) {
+                window.alert(zh ? `內建清單隨擴充功能更新。有新版 ${update.latest} 可安裝（Hybrid 分頁 →「安裝更新」）。` : `Built-in lists are updated with the extension. Version ${update.latest} is available (Hybrid tab → “Install the update”).`);
+            }
+        },
+    });
+    const settingsBefore = handlers.userSettings;
+    handlers.userSettings = async msg => {
+        if ( msg.name === 'autoUpdate' && msg.value !== undefined ) {
+            await chrome.runtime.sendMessage({ what: 'hybrid:companion:setSettings', arg: { autoCheck: msg.value === true } });
+            return;
+        }
+        if ( msg.name === 'ignoreGenericCosmeticFilters' && msg.value !== undefined ) {
+            await lite({ what: 'setDefaultFilteringMode', level: msg.value ? 2 : 3 });
+            return;
+        }
+        if ( msg.name === 'parseCosmeticFilters' || msg.name === 'suspendUntilListsAreLoaded' ) { return; }
+        return settingsBefore(msg);
+    };
+
     // uBlock Origin's list names -> ruleset ids of this build.
     const LIST_ALIASES = {
         'plowe-0': 'pgl', 'urlhaus-1': 'urlhaus-full', 'ublock-privacy': 'ublock-filters', 'ublock-unbreak': 'ublock-filters',

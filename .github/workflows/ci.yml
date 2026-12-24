@@ -205,6 +205,7 @@ jobs:
       - run: npm run test:dynrules-ext
       - run: npm run test:popup
       - run: npm run test:switches
+      - run: npm run test:dashboard
       - name: Extension with a stand-in companion (connect, compare, update, rollback)
         if: runner.os == 'Linux'
         run: npm run test:product
@@ -279,6 +280,7 @@ jobs:
       - run: npm run test:dynrules-ext
       - run: npm run test:popup
       - run: npm run test:switches
+      - run: npm run test:dashboard
         if: always()
       - name: Native messaging round trip (prototype host)
         if: always()

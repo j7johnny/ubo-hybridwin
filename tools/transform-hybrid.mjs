@@ -197,7 +197,22 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         }
         writeFileSync(`${dest}/${name}`, fn ? fn(html) : html);
     };
-    for ( const name of ENTRY ) { if ( name !== 'popup-fenix.html' && name !== 'dashboard.html' ) { editPage(name); } }
+    for ( const name of ENTRY ) { if ( [ 'popup-fenix.html', 'dashboard.html', 'about.html', 'whitelist.html', '1p-filters.html', '3p-filters.html' ].includes(name) === false ) { editPage(name); } }
+    // About: the notice of modification, and this build's own links ahead of upstream's.
+    editPage('about.html', html0 => {
+        let html = html0;
+        const uboNotice = notice.replace('modified build of uBlock Origin Lite.', 'modified build of uBlock Origin Lite that uses uBlock Origin’s user interface pages.');
+        html = replaceOnce(html, '<div id="aboutNameVer" class="li"></div>', `<div id="aboutNameVer" class="li"></div>\n    ${uboNotice}`, 'about.html');
+        html = replaceOnce(html, '<a href="https://github.com/gorhill/uBlock/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>', '<a href="../privacy.html" target="_blank" data-i18n="aboutPrivacyPolicy"></a>', 'about.html');
+        html = replaceOnce(html, '<a href="https://github.com/gorhill/uBlock/releases" data-i18n="aboutChangelog"></a>', `<a href="${esc(brand.homepage)}/releases" data-i18n="aboutChangelog"></a>`, 'about.html');
+        html = replaceOnce(html, '<a href="https://github.com/gorhill/uBlock" data-i18n="aboutCode"></a>', `<a href="${esc(brand.homepage)}" data-i18n="aboutCode"></a> &middot; <a href="https://github.com/gorhill/uBlock">uBlock Origin</a>`, 'about.html');
+        return html;
+    });
+    // A line at the top of a pane saying how it differs here (text filled by hybrid-note.js).
+    const withNote = key => html => replaceOnce(html, '<body>', `<body>\n<p class="hybridNote" data-hybrid-note="${key}"></p>`, key).replace('<script src="hybrid-shim.js"></script>', '<script src="hybrid-shim.js"></script>\n<script src="hybrid-note.js" type="module"></script>');
+    editPage('whitelist.html', withNote('whitelist'));
+    editPage('1p-filters.html', withNote('userFilters'));
+    editPage('3p-filters.html', withNote('lists'));
     editPage('popup-fenix.html', html0 => {
         let html = html0;
         html = replaceOnce(html, '<link rel="stylesheet" href="css/popup-fenix.css">', '<link rel="stylesheet" href="css/popup-fenix.css">\n<link rel="stylesheet" href="hybrid-panel.css">', 'popup-fenix.html');
@@ -227,6 +242,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     for ( const text of texts ) {
         for ( const m of text.matchAll(/data-i18n(?:-title|-placeholder)?="([A-Za-z0-9_]+)"|i18n\$\(\s*['"]([A-Za-z0-9_]+)['"]|i18n\(\s*['"]([A-Za-z0-9_]+)['"]/g) ) { used.add(m[1] ?? m[2] ?? m[3]); }
     }
+    for ( const name of [ 'KB', 'MB', 'GB', 'genericBytes', 'storageUsed' ] ) { used.add(name); }
     const en = JSON.parse(readFileSync(`${ubo}/src/_locales/en/messages.json`, 'utf8'));
     for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|logger|subscribe|elapsed|docblocked|unprocessed)/.test(k) ) { used.add(k); } }
     // Messages that exist in both projects under the same name but say something else.
@@ -251,6 +267,8 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         const m = JSON.parse(t);
         if ( m.action?.default_popup !== 'popup.html' ) { throw new Error('transform: unexpected action.default_popup'); }
         m.action.default_popup = 'hybrid/ubo/popup-fenix.html';
+        if ( m.options_page !== 'dashboard.html' ) { throw new Error('transform: unexpected options_page'); }
+        m.options_page = 'hybrid/ubo/dashboard.html';
         return JSON.stringify(m, null, 2) + '\n';
     });
     for ( const f of [ 'hybrid/ubo/js/popup-fenix.js', 'hybrid/ubo/hybrid-shim.js', 'hybrid/popup-sw.js' ] ) {

@@ -25,6 +25,21 @@
     </label>
     <span class="status" data-p="uiPopupHelp"></span>
 </section>
+<section id="lite">
+    <h2 data-p="liteTitle"></h2>
+    <div class="controls">
+        <label><span data-p="liteDefaultMode"></span>
+            <select id="liteDefaultMode">
+                <option value="0" data-p="mode0"></option>
+                <option value="1" data-p="mode1"></option>
+                <option value="2" data-p="mode2"></option>
+                <option value="3" data-p="mode3"></option>
+            </select>
+        </label>
+        <a href="../dashboard.html" target="_blank" data-p="liteDashboard"></a>
+    </div>
+    <p class="status" data-p="liteHelp"></p>
+</section>
 <section id="companion">
     <h2 data-p="compTitle"></h2>
     <p class="status" id="compState"></p>
@@ -61,15 +76,6 @@
         <button id="noteClear" type="button" data-p="noteClear"></button>
     </div>
     <ul id="noteList" class="notes"></ul>
-</section>
-<section>
-    <h2 data-t="dynTitle"></h2>
-    <p class="status" data-t="dynHelp"></p>
-    <textarea id="dynText" spellcheck="false" rows="7"></textarea>
-    <div class="controls">
-        <button id="dynSave" type="button" data-t="dynSave"></button>
-        <span id="dynState" class="status"></span>
-    </div>
 </section>
 <h2 data-t="diagTitle"></h2>
 <p class="status" data-t="intro"></p>

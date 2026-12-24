@@ -69,7 +69,7 @@ try {
     check('destination-noop-inside-3p-block', seen.has(THIRD_PARTY_IMAGE) && seen.has(THIRD_PARTY_SCRIPT) === false && seen.has(FIRST_PARTY_SCRIPT), JSON.stringify(r));
 
     // Switches are part of the same rule text; a switch this build lacks is reported, a non-rule is rejected.
-    r = await call('hybridDyn', 'setRules', '* * 3p-script block\nno-scripting: example.com true\nno-csp-reports: * true\n* * inline-script block\nnot a rule');
+    r = await call('hybridDyn', 'setRules', '* * 3p-script block\nno-scripting: example.com true\nno-strict-blocking: * true\n* * inline-script block\nnot a rule');
     check('feedback-on-unsupported-lines', r.accepted === 3 && r.unsupported.length === 1 && r.rejected.length === 1, JSON.stringify(r));
 
     // inline-script: the page's inline script must not run, on that site only.
@@ -146,7 +146,8 @@ try {
         if ( seen.has(THIRD_PARTY_SCRIPT) && seen.has(STATICALLY_BLOCKED) ) { exempt += 1; }
     }
     report.trustedSiteExemptVisits = `${exempt}/5`;
-    check('no-filtering-site-wins-over-dynamic-rules', modeSet === 0 && exempt >= 4, `mode=${modeSet} exempt=${exempt}/5`);
+    // Trusted hostnames are excluded inside the compiled rules, so this holds on every visit.
+    check('no-filtering-site-wins-over-dynamic-rules', modeSet === 0 && exempt === 5, `mode=${modeSet} exempt=${exempt}/5`);
     const entityCase = spec.cases.find(c => c.id === 'NET-013');
     const visitEntity = async () => {
         fixture.take();

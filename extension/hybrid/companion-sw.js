@@ -56,9 +56,9 @@ function onMessage(msg) {
         return;
     }
     if ( msg?.event === 'openSettings' ) {
-        chrome.tabs.create({ url: chrome.runtime.getURL('hybrid/diag.html') });
+        chrome.tabs.create({ url: chrome.runtime.getURL('hybrid/ubo/dashboard.html#../diag.html') });
     } else if ( msg?.event === 'checkUpdate' ) {
-        api.checkUpdate().then(( ) => chrome.tabs.create({ url: chrome.runtime.getURL('hybrid/diag.html#companion') }), ( ) => {});
+        api.checkUpdate().then(( ) => chrome.tabs.create({ url: chrome.runtime.getURL('hybrid/ubo/dashboard.html#../diag.html') }), ( ) => {});
     }
 }
 

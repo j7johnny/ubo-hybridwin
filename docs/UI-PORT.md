@@ -7,15 +7,19 @@
 | 部分 | 上游檔案 | 背景端 | 狀態 |
 |---|---|---|---|
 | 彈出面板 | `popup-fenix.html/js/css` | `hybrid/popup-sw.js` | 完成（0.5.1） |
-| 每個網站的開關 | 同上（`#extraTools`） | `hybrid/switches.js`、`switches-sw.js`、規則儲存 | 進行中（0.5.2） |
-| Dashboard 外框 | `dashboard.html/js` | `hybrid/dashboard-sw.js` | 計畫中 |
-| 我的規則 | `dyna-rules.html/js` | 規則儲存（暫時／永久，防火牆＋開關） | 計畫中 |
-| 信任的網站 | `whitelist.html/js` | uBO Lite 的「不過濾」清單 | 計畫中 |
-| 設定 | `settings.html/js` | 見下 | 計畫中 |
-| 過濾清單 | `3p-filters.html/js` | uBO Lite 的 ruleset 啟用狀態；更新交給常駐程式 | 計畫中 |
-| 我的過濾規則 | `1p-filters.html/js` | 待評估（需要在擴充功能內把規則轉成 DNR） | 計畫中 |
-| 關於 | `about.html/js` | 版本資訊＋非官方聲明 | 計畫中 |
+| 每個網站的開關 | 同上（`#extraTools`） | `hybrid/switches.js`、`switches-sw.js`、規則儲存（`dynrules-sw.js`） | 完成（0.5.2） |
+| Dashboard 外框 | `dashboard.html/js` | `hybrid/dashboard-sw.js` | 完成（0.5.2） |
+| 我的規則 | `dyna-rules.html/js` | 規則儲存（暫時／永久，防火牆＋開關） | 完成（0.5.2） |
+| 信任的網站 | `whitelist.html/js` | uBO Lite 的「不過濾」清單 | 完成（0.5.2），只接受主機名稱 |
+| 設定 | `settings.html/js` | `hybrid/settings-sw.js`、開關的 `*` 預設、uBO Lite 的徽章設定 | 完成（0.5.2），無對應者隱藏 |
+| 過濾清單 | `3p-filters.html/js` | 頁面端轉接層 `hybrid/ubo/hybrid-adapter.js` → uBO Lite 自己的訊息（ruleset 啟用、匯入清單） | 完成（0.5.2） |
+| 我的過濾規則 | `1p-filters.html/js` | 同上 → uBO Lite 的使用者規則（sandbox），由它在擴充功能內編譯 | 完成（0.5.2）；外觀規則與 scriptlet 需「允許使用者指令碼」 |
+| 關於 | `about.html/js` | 版本資訊＋非官方聲明 | 完成（0.5.2） |
+| 備份／還原／重設 | `settings.js` | `dashboard-sw.js` ＋轉接層 | 完成（0.5.2）；可還原原版 uBO 的備份 |
 | 記錄器 | `logger-ui.html` | — | 不做；沿用診斷頁 |
+| 支援 | `support.html` | — | 隱藏 |
+
+實作方式補充：屬於 uBO Lite 自身程式管理的狀態（啟用的 ruleset、匯入清單、使用者規則、徽章），由頁面端的轉接層把原版頁面的訊息翻成 uBO Lite 自己的訊息，讓它完整的處理流程照跑；其餘送到 `dashboard-sw.js`。建置時由進入點 HTML 出發，沿著 script／link／import／url() 把上游 `src/` 需要的檔案全部複製（目前 79 個），頁面用到的訊息文字由 uBlock Origin 的語系檔補進本套件的語系。
 
 ## 每個網站的開關：對應方式
 
@@ -25,7 +29,8 @@
 |---|---|---|---|
 | no-remote-fonts | 擋掉該分頁的字型請求 | DNR `block`，`resourceTypes: font`，`topDomains` | 無已知差異 |
 | no-scripting | 擋掉 script 請求；文件加上 CSP `script-src http: https:`；把 `<noscript>` 內容顯示出來 | DNR `block` script ＋ `modifyHeaders` 附加同一個 CSP；上游的 `noscript-spoof.js` 以 content script 注入 | 無已知差異 |
-| no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length | 沒有「點擊後載入」；門檻固定 |
+| no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length（門檻以樣式字串表示，可在設定頁調整） | 沒有「點擊後載入」 |
+| no-csp-reports | 擋掉 CSP 報告請求 | DNR `block`，`resourceTypes: csp_report` | 無已知差異（只在設定頁與規則文字中出現） |
 | no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 時，把 css-* 那幾個腳本排除該網站 | 重新整理頁面後生效（原版亦同） |
 | no-popups | 分頁開出的新分頁，若不是使用者剛點的連結，關掉 | `webNavigation.onCreatedNavigationTarget` ＋ 記錄使用者點擊的連結 | 無已知差異；popunder 不處理 |
 
@@ -41,3 +46,7 @@
 - `3p-filters`：`getLists` ↔ ruleset 清單；`applyFilterListSelection` ↔ 啟用／停用 ruleset；「立即更新」↔ 常駐程式的檢查更新。自訂清單匯入隱藏。
 - `about`：`getAppData`。
 - 另加「Hybrid」分頁：現有的 `hybrid/diag.html`（常駐程式、對照、問題記錄、診斷）。
+
+## 信任的網站與本專案自己的規則
+
+uBO Lite 以一條高優先權的 allow-all 規則處理「不過濾」的網站。實測 Chrome 對頁面最早的請求套用這條規則時有競速：簡單頁面上，我們的封鎖規則約每 8 次造訪就有 1 次仍擋下一個 script。因此動態過濾與開關的每一條規則在編譯時都直接排除信任的主機名稱（`excludedTopDomains`／`excludedRequestDomains`），信任清單一變就重新編譯。修正後 24/24 次造訪皆不受影響。

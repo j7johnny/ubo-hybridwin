@@ -71,7 +71,8 @@ const handlers = {
         const wanted = new Set();
         for ( const raw of String(request.whitelist ?? '').split('\n') ) {
             const line = raw.replace(/#.*$/, '').trim().toLowerCase();
-            if ( line === '' ) { continue; }
+            // Only bare hostnames: no scheme, path, wildcard or regular expression.
+            if ( line === '' || /^[\p{L}\p{N}_.-]+$/u.test(line) === false ) { continue; }
             const hn = toASCII(line);
             if ( hn !== '' && isHostname(hn) ) { wanted.add(hn); }
         }

@@ -5,7 +5,8 @@ import http from 'node:http';
 import https from 'node:https';
 
 // `extra.pages` (url -> html) adds documents that are not part of the case list;
-// `extra.hosts` names further hostnames the proxy answers for.
+// `extra.hosts` names further hostnames the proxy answers for; `extra.texts`
+// (url -> text) serves plain-text files such as filter lists.
 export async function startFixture(spec, tlsMaterial, extra = {}) {
     const hits = [];
     let pageDelayMs = 0;
@@ -34,6 +35,7 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
             if ( pageDelayMs > 0 ) { return setTimeout(( ) => res.end(pages.get(url)), pageDelayMs); }
             return res.end(pages.get(url));
         }
+        if ( extra.texts?.[url] !== undefined ) { res.setHeader('content-type', 'text/plain; charset=utf-8'); return res.end(extra.texts[url]); }
         const path = new URL(url).pathname;
         // /sized/<bytes>.png: a valid image whose response declares exactly that Content-Length.
         const sized = /^\/sized\/(\d+)\.(png|gif|mp4)$/.exec(path);
@@ -53,6 +55,8 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
         ? https.createServer({ key: tlsMaterial.key, cert: tlsMaterial.cert }, handler('https'))
         : null;
     const refused = [];
+    const sockets = new Set();
+    server.on('connection', socket => { sockets.add(socket); socket.on('close', ( ) => sockets.delete(socket)); });
     server.on('clientError', (err, socket) => { socket.destroy(); });
     tlsServer?.on('clientError', (err, socket) => { socket.destroy(); });
     server.on('connect', (req, socket) => {
@@ -76,6 +80,12 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
         setPageDelay(ms) { pageDelayMs = ms; },
         take() { return hits.splice(0); },
         refused() { return [ ...new Set(refused) ]; },
-        close() { server.closeAllConnections?.(); return new Promise(r => server.close(r)); },
+        // Tunnels handed to the TLS server are not known to closeAllConnections();
+        // destroy every socket that is still open so that close() always settles.
+        close() {
+            server.closeAllConnections?.();
+            for ( const socket of sockets ) { socket.destroy(); }
+            return new Promise(r => { const t = setTimeout(r, 3000); server.close(( ) => { clearTimeout(t); r(); }); });
+        },
     };
 }

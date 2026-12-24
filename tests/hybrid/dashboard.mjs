@@ -1,0 +1,227 @@
+// HYB-DASH-01: uBlock Origin's dashboard pages running on Hybrid's backend.
+// Opens every pane, then checks that what each pane changes really takes
+// effect in the browser: default switches, rules, trusted sites, list
+// selection, an imported list, user filters, backup and restore.
+// Usage: node tests/hybrid/dashboard.mjs [--ext <dir>] --out <json>
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ensureCerts } from '../diff/make-certs.mjs';
+import { startFixture } from '../diff/fixture-proxy.mjs';
+import { launch } from '../lib/launch.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '../..');
+const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
+const out = resolve(arg('out'));
+const ext = resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`);
+const spec = JSON.parse(readFileSync(`${root}/tests/diff/cases.json`, 'utf8'));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const checks = [];
+const check = (id, pass, detail) => {
+    checks.push({ id, pass: pass === true, detail: detail === undefined ? undefined : String(detail).slice(0, 500) });
+    console.log(`${pass === true ? 'PASS' : 'FAIL'} ${id}${pass === true ? '' : ` — ${String(detail ?? '').slice(0, 500)}`}`);
+};
+const report = { test: 'HYB-DASH-01', checks };
+setTimeout(( ) => { console.log('ERROR watchdog: test did not finish'); process.exit(3); }, 290000).unref();
+
+const SITE = 'https://dash-site.test/';
+const UF_HOST = 'https://userfilter.other-site.test/x.js';
+const IMPORTED_HOST = 'https://importedlist.other-site.test/y.js';
+const LIST_URL = 'https://lists.other-site.test/custom-list.txt';
+const html = `<!doctype html><title>dash</title>
+<script>document.documentElement.dataset.inline = '1';</script>
+<script src="${UF_HOST}"></script>
+<script src="${IMPORTED_HOST}"></script>
+<img id="big" src="https://img.other-site.test/sized/70000.png">
+<div class="uf-cosmetic" id="cos">target of a user cosmetic filter</div>`;
+const tls = ensureCerts(`${root}/.work/certs`, spec);
+const fixture = await startFixture(spec, tls, {
+    pages: { [SITE]: html },
+    hosts: [ 'dash-site.test', 'userfilter.other-site.test', 'importedlist.other-site.test', 'lists.other-site.test', 'img.other-site.test' ],
+    texts: { [LIST_URL]: '! Title: Fixture custom list\n! Expires: 1 day\n||importedlist.other-site.test^\n' },
+});
+const profile = `${root}/.profiles/dashboard`;
+rmSync(profile, { recursive: true, force: true });
+let context;
+try {
+    const l = await launch({ profile, ext, proxy: { server: `http://127.0.0.1:${fixture.port}` }, args: [ `--ignore-certificate-errors-spki-list=${tls.spkiSha256}` ], developerMode: true });
+    context = l.context;
+    report.browserInfo = l.info;
+    const sw = ( ) => l.serviceWorker();
+    await sleep(5000);
+    const site = await context.newPage();
+    const visit = async ( ) => {
+        fixture.take();
+        await site.goto(SITE, { waitUntil: 'load' }).catch(() => {});
+        await sleep(1500);
+        const seen = new Set(fixture.take());
+        const dom = await site.evaluate(() => ({ inline: document.documentElement.dataset.inline === '1', big: document.getElementById('big').naturalWidth > 0, cosHidden: getComputedStyle(document.getElementById('cos')).display === 'none' }));
+        return { seen, ...dom };
+    };
+    const state = ( ) => sw().then(w => w.evaluate(() => hybridDyn.getState()));
+    const dashHandle = msg => sw().then(w => w.evaluate(m => hybridDashboard.handle(m), msg));
+    const manifest = JSON.parse(readFileSync(`${ext}/manifest.json`, 'utf8'));
+    check('options-page-is-ubo-dashboard', manifest.options_page === 'hybrid/ubo/dashboard.html');
+
+    // Every pane opens without errors.
+    const dash = await context.newPage();
+    const errors = [];
+    dash.on('pageerror', e => errors.push(String(e).slice(0, 200)));
+    dash.on('console', m => { if ( m.type() === 'error' ) { errors.push(m.text().slice(0, 200)); } });
+    dash.on('dialog', d => d.accept().catch(() => {}));
+    const open = async pane => {
+        await dash.goto(`chrome-extension://${l.extensionId}/hybrid/ubo/dashboard.html#${pane}`);
+        await dash.reload();
+        await sleep(2200);
+        return dash.frames().find(f => f !== dash.mainFrame());
+    };
+    const paneText = {};
+    for ( const pane of [ 'settings.html', '3p-filters.html', '1p-filters.html', 'dyna-rules.html', 'whitelist.html', 'about.html', '../diag.html' ] ) {
+        const frame = await open(pane);
+        paneText[pane] = frame ? await frame.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 600)).catch(() => '') : '';
+    }
+    check('all-panes-open-without-errors', errors.length === 0 && Object.values(paneText).every(t => t.length > 20), `${errors.join(' | ')} ${JSON.stringify(Object.fromEntries(Object.entries(paneText).map(([ k, v ]) => [ k, v.length ])))}`);
+    check('tabs-shown', await dash.evaluate(() => [ ...document.querySelectorAll('.tabButton') ].filter(b => b.offsetParent !== null && b.textContent.trim() !== '').length) === 7);
+    check('about-says-unofficial', /unofficial/i.test(paneText['about.html']) && paneText['about.html'].includes(manifest.version), paneText['about.html'].slice(0, 200));
+
+    let v = await visit();
+    check('baseline', v.inline && v.big && v.seen.has(UF_HOST) && v.seen.has(IMPORTED_HOST) && v.cosHidden === false, JSON.stringify({ i: v.inline, b: v.big, uf: v.seen.has(UF_HOST), im: v.seen.has(IMPORTED_HOST) }));
+
+    // Settings: the default-behaviour checkboxes are the switches for "*".
+    let frame = await open('settings.html');
+    await frame.click('[data-setting-name="noScripting"]', { force: true });
+    await sleep(1500);
+    check('settings-default-switch-becomes-rule', /no-scripting: \* true/.test((await state()).text), (await state()).text);
+    v = await visit();
+    check('default-no-scripting-enforced', v.inline === false);
+    frame = await open('settings.html');
+    check('settings-pane-shows-stored-state', await frame.evaluate(() => document.querySelector('[data-setting-name="noScripting"]').checked) === true);
+    await frame.click('[data-setting-name="noScripting"]', { force: true });
+    await frame.click('[data-setting-name="noLargeMedia"]', { force: true });
+    await sleep(1500);
+    v = await visit();
+    check('default-no-large-media-at-50kb', v.inline && v.big === false);
+    await frame.fill('[data-setting-name="largeMediaSize"]', '100');
+    await frame.dispatchEvent('[data-setting-name="largeMediaSize"]', 'change');
+    await sleep(1500);
+    v = await visit();
+    check('large-media-size-setting-recompiles-rule', v.big === true, `big=${v.big}`);
+    await frame.click('[data-setting-name="noLargeMedia"]', { force: true });
+    const badgeBefore = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getOptionsPageData' }).then(d => d.showBlockedCount));
+    await frame.click('[data-setting-name="showIconBadge"]', { force: true });
+    await sleep(800);
+    const badgeAfter = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getOptionsPageData' }).then(d => d.showBlockedCount));
+    check('icon-badge-setting-reaches-ubo-lite', badgeAfter === !badgeBefore, `${badgeBefore} -> ${badgeAfter}`);
+    const local = await dashHandle({ what: 'getLocalData' });
+    check('storage-used-reported', local.storageUsed > 0 && local.cloudStorageSupported === false);
+
+    // My rules: temporary and permanent sets, as the pane sends them.
+    await dashHandle({ what: 'modifyRuleset', permanent: false, toAdd: '* * 3p-frame block\nno-remote-fonts: dash-site.test true\nhttps://x.test/ * * block', toRemove: '' });
+    let rules = await dashHandle({ what: 'getRules' });
+    check('my-rules-temporary-edit', rules.sessionRules.includes('* * 3p-frame block') && rules.sessionRules.includes('no-remote-fonts: dash-site.test true') && rules.permanentRules.includes('* * 3p-frame block') === false && typeof rules.pslSelfie !== 'undefined', JSON.stringify(rules.sessionRules));
+    await dashHandle({ what: 'modifyRuleset', permanent: true, toAdd: '* * 3p-frame block', toRemove: '' });
+    rules = await dashHandle({ what: 'getRules' });
+    check('my-rules-commit', rules.permanentRules.includes('* * 3p-frame block') && rules.permanentRules.includes('no-remote-fonts: dash-site.test true') === false);
+    frame = await open('dyna-rules.html');
+    check('my-rules-pane-shows-rules', await frame.evaluate(() => document.body.innerText.includes('3p-frame')));
+    await sw().then(w => w.evaluate(() => hybridDyn.setRules('')));
+
+    // Trusted sites.
+    await dashHandle({ what: 'setWhitelist', whitelist: 'dash-site.test\nhttps://example.com/path*\n/regex.*/\n# comment\nSub.Example.ORG' });
+    const wl = await dashHandle({ what: 'getWhitelist' });
+    check('trusted-sites-keeps-hostnames-only', JSON.stringify(wl.whitelist) === JSON.stringify([ 'dash-site.test', 'sub.example.org' ]), JSON.stringify(wl.whitelist));
+    await sleep(2000);
+    const mode = await sw().then(w => w.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).some(r => r.action.type === 'allowAllRequests' && (r.condition.requestDomains ?? []).includes('dash-site.test'))));
+    check('trusted-site-gets-ubo-lite-allow-rule', mode === true);
+    frame = await open('whitelist.html');
+    check('trusted-sites-pane-shows-list', await frame.evaluate(() => document.body.innerText.includes('dash-site.test')));
+    await dashHandle({ what: 'setWhitelist', whitelist: '' });
+    await sleep(1500);
+
+    // Filter lists: real numbers, and a selection applied through the pane.
+    frame = await open('3p-filters.html');
+    const lists = await frame.evaluate(() => hybridAdapter.handlers.getLists());
+    report.lists = { count: Object.keys(lists.available).length, net: lists.netFilterCount, cosmetic: lists.cosmeticFilterCount };
+    check('lists-pane-data', lists.available['ublock-filters']?.off === false && lists.available['ublock-filters'].entryCount > 1000 && lists.available['user-filters'].group === 'user' && lists.netFilterCount > 10000 && lists.cache['easylist'].writeTime > 0, JSON.stringify(report.lists));
+    const enabledBefore = await sw().then(w => w.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()));
+    await frame.evaluate(() => { const e = document.querySelector('.listEntry[data-key="easyprivacy"] input[type="checkbox"]'); e.click(); });
+    await frame.click('#buttonApply');
+    await sleep(4000);
+    const enabledAfter = await sw().then(w => w.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()));
+    check('unticking-a-list-and-apply-disables-its-ruleset', enabledBefore.includes('easyprivacy') && enabledAfter.includes('easyprivacy') === false && enabledAfter.includes('easylist'), `${enabledBefore.length} -> ${enabledAfter.length}`);
+    await frame.evaluate(lists0 => hybridAdapter.handlers.applyFilterListSelection({ toSelect: lists0, toImport: '', toRemove: [] }), [ ...enabledBefore, 'user-filters' ]);
+    await sleep(3000);
+    check('list-selection-restored', (await sw().then(w => w.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()))).includes('easyprivacy'));
+
+    // An imported list: fetched and compiled by uBO Lite itself.
+    await frame.evaluate(([ lists0, url ]) => hybridAdapter.handlers.applyFilterListSelection({ toSelect: lists0, toImport: url, toRemove: [] }), [ [ ...enabledBefore, 'user-filters' ], LIST_URL ]);
+    await sleep(8000);
+    const afterImport = await frame.evaluate(() => hybridAdapter.handlers.getLists());
+    report.imported = afterImport.available[LIST_URL] ?? null;
+    check('imported-list-listed', afterImport.available[LIST_URL]?.group === 'custom' && afterImport.available[LIST_URL].off === false, JSON.stringify(report.imported));
+    v = await visit();
+    check('imported-list-filter-enforced', v.seen.has(IMPORTED_HOST) === false && v.seen.has(UF_HOST), JSON.stringify({ im: v.seen.has(IMPORTED_HOST), fetched: fixture.take().length }));
+    await frame.evaluate(([ lists0, url ]) => hybridAdapter.handlers.applyFilterListSelection({ toSelect: lists0, toImport: '', toRemove: [ url ] }), [ [ ...enabledBefore, 'user-filters' ], LIST_URL ]);
+    await sleep(5000);
+    v = await visit();
+    check('removed-imported-list-no-longer-enforced', v.seen.has(IMPORTED_HOST));
+
+    // My filters.
+    frame = await open('1p-filters.html');
+    await frame.evaluate(() => hybridAdapter.handlers.writeUserFilters({ content: '! mine\n||userfilter.other-site.test^\ndash-site.test##.uf-cosmetic', enabled: true }));
+    await sleep(6000);
+    v = await visit();
+    check('user-network-filter-enforced', v.seen.has(UF_HOST) === false && v.seen.has(IMPORTED_HOST));
+    report.userScripts = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getOptionsPageData' }).then(d => d.supportsUserScripts));
+    report.userCosmeticFilterHidden = v.cosHidden;
+    frame = await open('1p-filters.html');
+    check('my-filters-pane-shows-text', await frame.evaluate(() => document.body.innerText.includes('userfilter.other-site.test')));
+    await frame.evaluate(() => hybridAdapter.handlers.writeUserFilters({ content: '! mine\n||userfilter.other-site.test^\ndash-site.test##.uf-cosmetic', enabled: false }));
+    await sleep(5000);
+    v = await visit();
+    const kept = await frame.evaluate(() => hybridAdapter.handlers.readUserFilters());
+    check('disabling-my-filters-keeps-text-but-stops-enforcing', v.seen.has(UF_HOST) && kept.enabled === false && kept.content.includes('userfilter.other-site.test'));
+
+    // Backup, and restoring a file written by uBlock Origin itself.
+    const backup = await dashHandle({ what: 'backupData' });
+    check('backup-uses-ubo-field-names', [ 'timeStamp', 'version', 'userSettings', 'whitelist', 'dynamicFilteringString', 'hostnameSwitchesString' ].every(k => k in backup));
+    const uboBackup = {
+        timeStamp: 1, version: '1.78.2',
+        userSettings: { advancedUserEnabled: true, colorBlindFriendly: true, uiTheme: 'dark', largeMediaSize: 75, externalLists: '' },
+        selectedFilterLists: [ 'user-filters', 'ublock-filters', 'ublock-badware', 'ublock-privacy', 'ublock-quick-fixes', 'ublock-unbreak', 'easylist', 'easyprivacy', 'urlhaus-1', 'plowe-0', 'CHN-0', 'no-such-list' ],
+        whitelist: [ 'about-scheme', 'chrome-extension-scheme', 'example.net', 'intranet.example.com/app*' ],
+        dynamicFilteringString: 'behind-the-scene * * noop\n* * 3p-frame block\nexample.com * 3p-script block',
+        urlFilteringString: '* https://example.org/a.js script block',
+        hostnameSwitchesString: 'no-large-media: behind-the-scene false\nno-scripting: example.net true\nno-csp-reports: * true',
+        userFilters: '! from uBO\n||restored.other-site.test^\nexample.com##.ad',
+    };
+    const restored = await dashHandle({ what: 'restoreData', userData: uboBackup, file: 'my-ublock-backup.txt' });
+    report.restore = restored;
+    const st = await state();
+    check('restore-ubo-backup-rules-and-switches', /\* \* 3p-frame block/.test(st.text) && /no-scripting: example\.net true/.test(st.text) && restored.rules === 3 && restored.switches >= 2 && restored.unsupportedRules === 1, JSON.stringify(restored));
+    check('restore-ubo-backup-trusted-sites', JSON.stringify((await dashHandle({ what: 'getWhitelist' })).whitelist) === JSON.stringify([ 'example.net' ]) && restored.trustedSkipped === 3);
+    const us = await dashHandle({ what: 'userSettings' });
+    check('restore-ubo-backup-settings', us.uiTheme === 'dark' && us.colorBlindFriendly === true && us.largeMediaSize === 75 && us.noCSPReports === true, JSON.stringify(us));
+    frame = await open('settings.html');
+    const matched = await frame.evaluate(names => hybridAdapter.matchLists(names), uboBackup.selectedFilterLists);
+    check('ubo-list-names-mapped-to-rulesets', [ 'ublock-filters', 'easylist', 'easyprivacy', 'pgl', 'urlhaus-full', 'ublock-badware', 'chn-0' ].filter(id => existsRuleset(id)).every(id => matched.matched.includes(id)) && matched.unmatched.includes('no-such-list'), JSON.stringify(matched));
+    check('theme-setting-applied-to-pages', await frame.evaluate(() => document.documentElement.classList.contains('dark')));
+    await dashHandle({ what: 'resetData' });
+    const afterReset = await state();
+    check('reset-clears-rules-trusted-sites-and-settings', afterReset.text === '' && (await dashHandle({ what: 'getWhitelist' })).whitelist.length === 0 && (await dashHandle({ what: 'userSettings' })).uiTheme === 'auto');
+    check('no-errors-during-the-whole-run', errors.length === 0, errors.join(' | '));
+
+    function existsRuleset(id) { return lists.available[id] !== undefined; }
+} catch (e) {
+    report.error = String(e?.stack ?? e).slice(0, 1400);
+} finally {
+    if ( context ) { await context.close().catch(() => {}); }
+    await fixture.close();
+}
+report.failed = checks.filter(c => c.pass === false).length + (report.error ? 1 : 0);
+mkdirSync(dirname(out), { recursive: true });
+writeFileSync(out, JSON.stringify(report, null, 1));
+if ( report.error ) { console.log(`ERROR ${report.error}`); }
+console.log(`SUMMARY hybrid.dashboard: ${JSON.stringify({ browser: report.browserInfo?.version, brands: report.browserInfo?.brands, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), lists: report.lists ?? null, userScripts: report.userScripts ?? null, userCosmeticFilterHidden: report.userCosmeticFilterHidden ?? null, error: report.error ?? null })}`);
+process.exit(report.failed ? 1 : 0);
