@@ -539,7 +539,8 @@ jobs:
             Write-Host "SUMMARY product.parentKeyContents: $names"
             reg export 'HKCU\Software\Google\Chrome\NativeMessagingHosts' $saved /y | Out-Null
             if ($LASTEXITCODE -ne 0) { throw 'could not save the existing key' }
-            Remove-Item -LiteralPath $parentPath -Recurse -Force
+            reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts' /f | Out-Null
+            if ($LASTEXITCODE -ne 0 -or (Test-Path $parentPath)) { throw 'could not set the existing key aside' }
             $tookAway = $true
           }
           $parentBefore = Test-Path $parentPath
