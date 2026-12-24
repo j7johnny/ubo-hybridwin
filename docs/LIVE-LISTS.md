@@ -38,7 +38,7 @@
 - 關閉後清單與其效果全部消失。
 - 未開啟「允許使用者指令碼」的設定檔：只有網路規則生效，分頁顯示該狀態。
 
-真實位址與 YouTube 上的結果見 `docs/YOUTUBE-REPORT.md` 的「即時清單」一節。
+真實位址（CI，2026-12-24）：在 Windows 的 Google Chrome 159 與 Linux 的 Chrome for Testing 159 上，擴充功能從 `ublockorigin.github.io` 下載 quick fixes，94 條網路規則中接受 70 條、產生 61 條瀏覽器規則，並註冊了三組使用者指令碼；YouTube 可播放影片正常播放、無廣告。細節與限制見 `docs/YOUTUBE-REPORT.md` 第 6 節。
 
 ## 對更新策略的影響
 

@@ -92,3 +92,22 @@ Hybrid 的診斷（Shadow Engine）在 YouTube 上：agree-block 約 400、agree
 2. **建議定期建置**（例如每天一次，測試全過才發布）。這需要讓 CI 自動發布 Release，屬於需要使用者同意的事項，目前**沒有啟用**，只能手動觸發。
 3. **對照功能直接服務於這個問題**：YouTube 出狀況時，用彈出視窗的按鈕把同一頁開到「Chrome + 官方 uBO Lite」或「Firefox + 官方 uBlock Origin」，可以立刻分辨是 Hybrid 的問題、清單過期，還是連官方版本也還沒跟上。
 4. 上游的版本基準（uBO 程式碼）也需要跟著推進，否則新規則用到的新 scriptlet 會被丟掉。`tools/refresh-pins.mjs` 可推進基準；這次由 12-20 的 commit 推進到 12-23 的 commit，全部測試通過。
+
+## 6. 即時清單（2026-12-24 補充，Hybrid 0.5.3）
+
+run [51651185208](https://github.com/j7johnny/ubo-hybridwin/actions/runs/51651185208)，增加一組「Hybrid ＋即時清單」：在測試設定檔開啟「允許使用者指令碼」，並讓擴充功能從**真實位址** `https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt` 下載官方 quick fixes（做法見 `docs/LIVE-LISTS.md`）。
+
+| 項目 | Google Chrome 159（Windows） | Chrome for Testing 159（Linux） |
+|---|---|---|
+| 清單下載時間（UTC） | 2026-12-24 19:43 | 2026-12-24 19:42 |
+| 清單自報的更新週期 | 0.5 天 | 0.5 天 |
+| 網路規則：總數／接受／拒絕 | 94／70／24 | 94／70／24 |
+| 產生的瀏覽器規則 | 61（其中 regex 6） | 61 |
+| 註冊的使用者指令碼 | isolated scriptlets、specific CSS、main scriptlets | 同左 |
+| 可播放影片：出現廣告／內容播放超過 20 秒（2 次造訪） | 0／2 | 0／2 |
+| 搜尋與首頁的廣告版位（6 次造訪） | 0 | 0 |
+
+- 被拒絕的 24 條網路規則是 Chrome 無法實作的類型（例如 `replace=`）；清單裡另有對應的 scriptlet 版本。
+- 開啟即時清單後，同一批 scriptlet 會同時由內建 ruleset 與即時清單各注入一次。在這個樣本裡播放正常，時間軸與未開啟即時清單的 Hybrid 組沒有差別。
+- 樣本與第 4 節的限制相同（1 部可播放影片、未登入、資料中心 IP）。這只能說明「開啟即時清單沒有把 YouTube 弄壞，且清單確實被下載、編譯、註冊」，不能說明「它讓 YouTube 的擋廣告效果更好」——在測試當下，內建清單與即時清單的內容只差不到一天。它的價值在於幾天之後內建清單過期時，這一點只能靠長期使用觀察。
+- 本輪其餘各組的結果與第 3 節一致：未裝擴充功能有廣告，四個擋廣告的組合（官方 uBO Lite、Hybrid、Hybrid＋即時清單、Firefox uBO）皆無。
