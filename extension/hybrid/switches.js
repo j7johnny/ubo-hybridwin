@@ -12,13 +12,13 @@
 export const SWITCH_ID_BASE = 5100000;
 export const SWITCH_ID_END = 5199999;
 export const SWITCH_PRIORITY = 1950000;    // above dynamic filtering, below the trusted-site rule
-export const SWITCH_NAMES = [ 'no-popups', 'no-large-media', 'no-cosmetic-filtering', 'no-remote-fonts', 'no-scripting' ];
+export const SWITCH_NAMES = [ 'no-popups', 'no-large-media', 'no-cosmetic-filtering', 'no-remote-fonts', 'no-scripting', 'no-csp-reports' ];
 // Same policy uBlock Origin adds for this switch (hidden setting noScriptingCSP).
 export const CSP_NO_SCRIPTING = 'script-src http: https:';
 // uBlock Origin's default for "block media elements larger than": 50 KB.
 export const LARGE_MEDIA_KB = 50;
 // ID sub-ranges, so that a matched rule tells which switch it belongs to.
-const KIND_OFFSET = { 'no-remote-fonts': 0, 'no-scripting': 20000, 'no-large-media': 40000 };
+const KIND_OFFSET = { 'no-remote-fonts': 0, 'no-scripting': 20000, 'no-large-media': 40000, 'no-csp-reports': 60000 };
 
 const toASCII = hn => { try { return new URL(`http://${hn}/`).hostname; } catch { return hn; } };
 const isSubdomainOf = (a, b) => a.length > b.length && a.endsWith(`.${b}`);
@@ -26,7 +26,7 @@ const isSubdomainOf = (a, b) => a.length > b.length && a.endsWith(`.${b}`);
 export function switchFromRuleId(id) {
     if ( id < SWITCH_ID_BASE || id > SWITCH_ID_END ) { return null; }
     const off = id - SWITCH_ID_BASE;
-    return off >= 40000 ? 'no-large-media' : off >= 20000 ? 'no-scripting' : 'no-remote-fonts';
+    return off >= 60000 ? 'no-csp-reports' : off >= 40000 ? 'no-large-media' : off >= 20000 ? 'no-scripting' : 'no-remote-fonts';
 }
 
 // Content-Length values (decimal text) below `kb` KB, as DNR header patterns,
@@ -70,7 +70,7 @@ export function switchRegions(switches) {
 export function compileSwitches(switches, { largeMediaKB = LARGE_MEDIA_KB } = {}) {
     const { regions, unsupported } = switchRegions(switches);
     const rules = [];
-    const next = { 'no-remote-fonts': 0, 'no-scripting': 0, 'no-large-media': 0 };
+    const next = { 'no-remote-fonts': 0, 'no-scripting': 0, 'no-large-media': 0, 'no-csp-reports': 0 };
     const emit = (name, action, condition) => {
         rules.push({ id: SWITCH_ID_BASE + KIND_OFFSET[name] + next[name]++, priority: SWITCH_PRIORITY, action, condition });
     };
@@ -88,6 +88,9 @@ export function compileSwitches(switches, { largeMediaKB = LARGE_MEDIA_KB } = {}
     const csp = { type: 'modifyHeaders', responseHeaders: [ { header: 'content-security-policy', operation: 'append', value: CSP_NO_SCRIPTING } ] };
     for ( const r of regions.get('no-remote-fonts') ?? [] ) {
         emit('no-remote-fonts', { type: 'block' }, { resourceTypes: [ 'font' ], ...inPages(r) });
+    }
+    for ( const r of regions.get('no-csp-reports') ?? [] ) {
+        emit('no-csp-reports', { type: 'block' }, { resourceTypes: [ 'csp_report' ], ...inPages(r) });
     }
     for ( const r of regions.get('no-scripting') ?? [] ) {
         emit('no-scripting', { type: 'block' }, { resourceTypes: [ 'script' ], ...inPages(r) });

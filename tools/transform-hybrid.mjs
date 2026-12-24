@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -134,11 +134,84 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
 {
     const ubo = resolve(process.env.UBH_UPSTREAM ?? `${root}/.work/upstream/uBlock`);
     const dest = `${out}/hybrid/ubo`;
-    const copy = (from, to) => { mkdirSync(dirname(`${dest}/${to}`), { recursive: true }); cpSync(`${ubo}/${from}`, `${dest}/${to}`, { recursive: true }); };
-    for ( const f of [ 'css/themes/default.css', 'css/common.css', 'css/fa-icons.css', 'css/popup-fenix.css', 'css/fonts',
-        'js/fa-icons.js', 'js/theme.js', 'js/i18n.js', 'js/dom.js', 'js/popup-fenix.js', 'lib/punycode.js', 'lib/hsluv/hsluv-0.1.0.min.js' ] ) {
-        copy(`src/${f}`, f);
+    // Copy the pages and everything they load (scripts, modules, styles, fonts,
+    // images), following the references from the entry documents.
+    const ENTRY = [ 'popup-fenix.html', 'dashboard.html', 'settings.html', '3p-filters.html', '1p-filters.html', 'dyna-rules.html', 'whitelist.html', 'about.html', 'blank.html' ];
+    // As in upstream's own build: platform files are laid over src/js.
+    const sourceOf = rel => {
+        const candidates = [ `${ubo}/src/${rel}` ];
+        if ( rel.startsWith('js/') ) { candidates.push(`${ubo}/platform/chromium/${rel.slice(3)}`, `${ubo}/platform/common/${rel.slice(3)}`); }
+        return candidates.find(f => existsSync(f)) ?? candidates[0];
+    };
+    const copied = [];
+    const texts = [];
+    const queue = [ ...ENTRY ];
+    const seen = new Set([ 'js/vapi-client.js' ]);      // replaced by hybrid-shim.js
+    const join = (base, ref) => {
+        if ( /^(?:[a-z]+:|\/\/|#|data:)/i.test(ref) ) { return null; }
+        const parts = (ref.startsWith('/') ? ref.slice(1) : `${dirname(base) === '.' ? '' : `${dirname(base)}/`}${ref}`).split(/[?#]/)[0].split('/');
+        const outp = [];
+        for ( const part of parts ) { if ( part === '..' ) { outp.pop(); } else if ( part !== '.' && part !== '' ) { outp.push(part); } }
+        return outp.join('/');
+    };
+    while ( queue.length !== 0 ) {
+        const rel = queue.pop();
+        if ( rel === null || seen.has(rel) ) { continue; }
+        seen.add(rel);
+        const from = sourceOf(rel);
+        if ( existsSync(from) === false ) {
+            // Branding assets come from this package, not from upstream.
+            if ( rel === 'img/icon_64.png' || rel === 'img/ublock.svg' ) { continue; }
+            throw new Error(`transform: ${rel} is referenced by a uBlock Origin page but does not exist upstream`);
+        }
+        mkdirSync(dirname(`${dest}/${rel}`), { recursive: true });
+        cpSync(from, `${dest}/${rel}`);
+        copied.push(rel);
+        if ( /\.(html|js|css)$/.test(rel) === false ) { continue; }
+        const text = readFileSync(from, 'utf8');
+        const refs = [];
+        if ( rel.endsWith('.html') ) {
+            texts.push(text);
+            for ( const m of text.matchAll(/<(?:script|img|iframe)[^>]*\ssrc="([^"]+)"|<link[^>]*\shref="([^"]+)"/g) ) { refs.push(m[1] ?? m[2]); }
+        } else if ( rel.endsWith('.js') ) {
+            texts.push(text);
+            for ( const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n]*?from\s+['"]([^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|new Worker\(\s*['"]([^'"]+)['"]/g) ) { refs.push(m[1] ?? m[2] ?? m[3] ?? `/${m[4]}`); }   // a worker's address is relative to the document
+        } else {
+            for ( const m of text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)|@import\s+['"]([^'"]+)['"]/g) ) { refs.push(m[1] ?? m[2]); }
+        }
+        for ( const ref of refs ) { queue.push(join(rel, ref)); }
     }
+    for ( const img of [ 'img/icon_64.png', 'img/ublock.svg' ] ) {
+        mkdirSync(dirname(`${dest}/${img}`), { recursive: true });
+        cpSync(`${out}/${img}`, `${dest}/${img}`);
+    }
+    // Every page: our messaging shim in place of vapi-client.js.
+    const editPage = (name, fn) => {
+        let html = readFileSync(`${dest}/${name}`, 'utf8');
+        if ( html.includes('js/vapi-client.js') ) {
+            const adapter = name === 'popup-fenix.html' ? '' : '<script src="hybrid-adapter.js"></script>\n';
+            html = replaceOnce(html, '<script src="js/vapi-client.js"></script>', `${adapter}<script src="hybrid-shim.js"></script>`, name);
+            if ( name !== 'popup-fenix.html' && name !== 'dashboard.html' && html.includes('</head>') ) {
+                html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="hybrid-dashboard.css">\n</head>', name);
+            }
+        }
+        writeFileSync(`${dest}/${name}`, fn ? fn(html) : html);
+    };
+    for ( const name of ENTRY ) { if ( name !== 'popup-fenix.html' && name !== 'dashboard.html' ) { editPage(name); } }
+    editPage('popup-fenix.html', html0 => {
+        let html = html0;
+        html = replaceOnce(html, '<link rel="stylesheet" href="css/popup-fenix.css">', '<link rel="stylesheet" href="css/popup-fenix.css">\n<link rel="stylesheet" href="hybrid-panel.css">', 'popup-fenix.html');
+        html = replaceOnce(html, '        <div id="moreOrLess" class="">', '        <div id="hybridMode"></div>\n        <div id="hybridTools"></div>\n        <div id="moreOrLess" class="">', 'popup-fenix.html');
+        html = replaceOnce(html, '<script src="js/popup-fenix.js" type="module"></script>', '<script src="js/popup-fenix.js" type="module"></script>\n<script src="hybrid-panel.js" type="module"></script>\n<script src="../popup-extra.js" type="module"></script>', 'popup-fenix.html');
+        return html;
+    });
+    editPage('dashboard.html', html0 => {
+        let html = html0;
+        html = replaceOnce(html, '<link rel="stylesheet" href="css/dashboard.css">', '<link rel="stylesheet" href="css/dashboard.css">\n<link rel="stylesheet" href="hybrid-dashboard.css">', 'dashboard.html');
+        html = replaceOnce(html, '<button class="tabButton" type="button" data-pane="about.html" data-i18n="aboutPageName" tabindex="0"></button><!--',
+            '<button class="tabButton" type="button" data-pane="../diag.html" tabindex="0">Hybrid</button><!--\n     --><button class="tabButton" type="button" data-pane="about.html" data-i18n="aboutPageName" tabindex="0"></button><!--', 'dashboard.html');
+        return html;
+    });
     // Per-site switches: upstream's <noscript> helper, and the hook that lets
     // the switches adjust the content scripts uBO Lite registers.
     mkdirSync(`${out}/hybrid/cs`, { recursive: true });
@@ -147,26 +220,18 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         '    ubolLog(`Unregistered all content (css/js)`);',
         '    await globalThis.hybridContentScripts?.(toAdd);   // uBO Hybrid: per-site switches\n    ubolLog(`Unregistered all content (css/js)`);',
         'js/scripting-manager.js'));
-    copy('platform/common/vapi.js', 'js/vapi.js');
-    copy('platform/common/vapi-common.js', 'js/vapi-common.js');
-    let html = readFileSync(`${ubo}/src/popup-fenix.html`, 'utf8');
-    html = replaceOnce(html, '<script src="js/vapi-client.js"></script>', '<script src="hybrid-shim.js"></script>', 'popup-fenix.html');
-    html = replaceOnce(html, '<link rel="stylesheet" href="css/popup-fenix.css">', '<link rel="stylesheet" href="css/popup-fenix.css">\n<link rel="stylesheet" href="hybrid-panel.css">', 'popup-fenix.html');
-    html = replaceOnce(html, '<link rel="icon" type="image/png" href="img/icon_64.png">', '<link rel="icon" type="image/png" href="../../img/icon_64.png">', 'popup-fenix.html');
-    html = replaceOnce(html, '        <div id="moreOrLess" class="">', '        <div id="hybridMode"></div>\n        <div id="hybridTools"></div>\n        <div id="moreOrLess" class="">', 'popup-fenix.html');
-    html = replaceOnce(html, '<script src="js/popup-fenix.js" type="module"></script>', '<script src="js/popup-fenix.js" type="module"></script>\n<script src="hybrid-panel.js" type="module"></script>\n<script src="../popup-extra.js" type="module"></script>', 'popup-fenix.html');
-    writeFileSync(`${dest}/popup-fenix.html`, html);
 
     // The panel's texts: take from uBlock Origin's locales the messages the
     // panel uses and this package does not already have.
     const used = new Set();
-    for ( const f of [ `${ubo}/src/popup-fenix.html`, `${ubo}/src/js/popup-fenix.js` ] ) {
-        const text = readFileSync(f, 'utf8');
-        for ( const m of text.matchAll(/data-i18n(?:-title)?="([A-Za-z0-9_]+)"|i18n\$\(\s*'([A-Za-z0-9_]+)'/g) ) { used.add(m[1] ?? m[2]); }
+    for ( const text of texts ) {
+        for ( const m of text.matchAll(/data-i18n(?:-title|-placeholder)?="([A-Za-z0-9_]+)"|i18n\$\(\s*['"]([A-Za-z0-9_]+)['"]|i18n\(\s*['"]([A-Za-z0-9_]+)['"]/g) ) { used.add(m[1] ?? m[2] ?? m[3]); }
     }
-    for ( const name of [ 'popupBlockedRequestPrompt', 'popupBlockedOnThisPagePrompt', 'popupBlockedStats', 'popupBlockedSinceInstallPrompt', 'popupOr', 'popupPowerSwitchInfo1', 'popupPowerSwitchInfo2', 'loggerRowFiltererBuiltinNot' ] ) { used.add(name); }
     const en = JSON.parse(readFileSync(`${ubo}/src/_locales/en/messages.json`, 'utf8'));
-    for ( const k of Object.keys(en) ) { if ( /^popup/.test(k) ) { used.add(k); } }
+    for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|logger|subscribe|elapsed|docblocked|unprocessed)/.test(k) ) { used.add(k); } }
+    // Messages that exist in both projects under the same name but say something else.
+    const liteEn = JSON.parse(readFileSync(`${out}/_locales/en/messages.json`, 'utf8'));
+    const clash = [ ...used ].filter(k => liteEn[k] !== undefined && en[k] !== undefined && liteEn[k].message !== en[k].message.replace(/uBlock₀|uBlock Origin|uBO/g, brand.shortName));
     let added = 0, kept = 0;
     for ( const loc of readdirSync(`${out}/_locales`) ) {
         const target = `${out}/_locales/${loc}/messages.json`;
@@ -191,7 +256,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     for ( const f of [ 'hybrid/ubo/js/popup-fenix.js', 'hybrid/ubo/hybrid-shim.js', 'hybrid/popup-sw.js' ] ) {
         if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
     }
-    log.push(`popup: uBlock Origin's panel (src/popup-fenix.*) on Hybrid's backend; ${used.size} message names, ${added} strings added, ${kept} already present`);
+    log.push(`ubo pages: ${copied.length} files copied from upstream src (${ENTRY.join(', ')}); ${used.size} message names, ${added} strings added, ${kept} already present; same name but different text in uBO Lite: ${clash.join(' ') || 'none'}`);
 }
 log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 

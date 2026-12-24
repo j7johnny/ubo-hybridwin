@@ -1,0 +1,44 @@
+/*
+    uBO Hybrid — the settings of the uBlock Origin pages (popup panel and
+    dashboard) that have a meaning here. One object in local storage.
+    Unofficial; not affiliated with uBlock Origin. License: GPL-3.0-or-later.
+*/
+
+export const KEY_UBO_SETTINGS = 'hybrid.ubo.settings';
+
+export const DEFAULT_UBO_SETTINGS = {
+    // Popup panel
+    popupPanelSections: 0b1111,
+    firewallPaneMinimized: true,
+    // uBlock Origin's default is false; here the firewall pane is part of what the build offers.
+    advancedUserEnabled: true,
+    tooltipsDisabled: false,
+    colorBlindFriendly: false,
+    // Appearance
+    uiTheme: 'auto',
+    uiAccentCustom: false,
+    uiAccentCustom0: '#3498d6',
+    // "Block media elements larger than" (KB)
+    largeMediaSize: 50,
+    // Bookkeeping shown on the settings pane
+    lastBackupFile: '', lastBackupTime: 0, lastRestoreFile: '', lastRestoreTime: 0,
+};
+
+const listeners = new Set();
+
+export async function getUboSettings() {
+    return { ...DEFAULT_UBO_SETTINGS, ...((await chrome.storage.local.get(KEY_UBO_SETTINGS))[KEY_UBO_SETTINGS] ?? {}) };
+}
+
+export async function setUboSetting(name, value) {
+    if ( (name in DEFAULT_UBO_SETTINGS) === false ) { return false; }
+    if ( typeof value !== typeof DEFAULT_UBO_SETTINGS[name] ) { return false; }
+    const s = await getUboSettings();
+    if ( s[name] === value ) { return true; }
+    s[name] = value;
+    await chrome.storage.local.set({ [KEY_UBO_SETTINGS]: s });
+    for ( const fn of listeners ) { try { await fn(name, value); } catch (e) { console.error('[hybrid settings]', e); } }
+    return true;
+}
+
+export function onUboSettingChanged(fn) { listeners.add(fn); }

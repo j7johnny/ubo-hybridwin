@@ -18,6 +18,7 @@ import DynamicHostRuleFiltering from './engine/js/dynamic-net-filtering.js';
 import HnSwitches from './engine/js/hnswitches.js';
 import { DYNAMIC_ID_BASE, DYNAMIC_ID_END, compileDynamicRules } from './dynrules.js';
 import { SWITCH_ID_BASE, SWITCH_ID_END, compileSwitches } from './switches.js';
+import { getUboSettings, onUboSettingChanged } from './settings-sw.js';
 
 const dnr = chrome.declarativeNetRequest;
 const KEY_TEXT = 'hybrid.dynrules.text';
@@ -50,7 +51,7 @@ async function enforce(text) {
     const lines = text.split('\n');
     const compiled = compileDynamicRules(lines.filter(l => isSwitchLine(l) === false).join('\n'), DynamicHostRuleFiltering);
     const set = setFrom(text);
-    const sw = compileSwitches(set.switches);
+    const sw = compileSwitches(set.switches, { largeMediaKB: (await getUboSettings()).largeMediaSize });
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
     await dnr.updateDynamicRules({ removeRuleIds, addRules: [ ...compiled.rules, ...sw.rules ] });
     const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
@@ -145,6 +146,12 @@ chrome.runtime.onStartup.addListener(( ) => {
         await chrome.storage.session.remove(KEY_SESSION);
         await enforce(permanent);
     });
+});
+
+// The size limit of the large-media switch is part of the compiled rules.
+onUboSettingChanged(name => {
+    if ( name !== 'largeMediaSize' ) { return; }
+    return serial(async ( ) => { await enforce((await readTexts()).session); });
 });
 
 export { api as dynStore };

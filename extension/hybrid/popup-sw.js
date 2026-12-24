@@ -16,15 +16,12 @@ import { MODE_NONE, getDefaultFilteringMode, getFilteringMode } from '../js/mode
 import { dynStore } from './dynrules-sw.js';
 import { domainOf, hostnameOf, loadPSL, newCounts, pageTotals as totals, pages, pagesReady as ready, setObserving } from './pagestore-sw.js';
 import { SWITCH_NAMES } from './switches.js';
+import { getUboSettings, setUboSetting } from './settings-sw.js';
 
-const KEY_SETTINGS = 'hybrid.popup.settings';
 const KEY_PREVMODE = 'hybrid.popup.prevMode';
 const FIREWALL_TYPES = [ '*', 'image', '3p', 'inline-script', '1p-script', '3p-script', '3p-frame' ];
-const DEFAULT_SETTINGS = { popupPanelSections: 0b1111, firewallPaneMinimized: true, advancedUserEnabled: true, tooltipsDisabled: false };
 
-async function settings() {
-    return { ...DEFAULT_SETTINGS, ...((await chrome.storage.local.get(KEY_SETTINGS))[KEY_SETTINGS] ?? {}) };
-}
+const settings = getUboSettings;
 
 function hostnameDict(p) {
     const dict = Object.create(null);
@@ -77,7 +74,7 @@ async function popupData(tabId) {
         advancedUserEnabled: s.advancedUserEnabled,
         appName: manifest.name,
         appVersion: manifest.version,
-        colorBlindFriendly: false,
+        colorBlindFriendly: s.colorBlindFriendly,
         cosmeticFilteringSwitch: false,
         firewallPaneMinimized: s.firewallPaneMinimized,
         globalAllowedRequestCount: totals.allowed,
@@ -169,13 +166,8 @@ const handlers = {
         return popupData(request.tabId);
     },
     async userSettings(request) {
-        if ( typeof request.name !== 'string' || (request.name in DEFAULT_SETTINGS) === false ) { return; }
-        const s = await settings();
-        if ( request.value !== undefined ) {
-            s[request.name] = request.value;
-            await chrome.storage.local.set({ [KEY_SETTINGS]: s });
-        }
-        return s[request.name];
+        if ( request.value !== undefined ) { await setUboSetting(request.name, request.value); }
+        return (await settings())[request.name];
     },
     async reloadTab(request) {
         await chrome.tabs.reload(request.tabId, { bypassCache: request.bypassCache === true });
