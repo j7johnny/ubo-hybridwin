@@ -36,9 +36,12 @@ ${SIZES.map(n => `<img id="img${n}" src="https://img.other-site.test/sized/${n}.
 <div class="sponsored-ad" id="cos">generic cosmetic target</div>`;
 
 const tls = ensureCerts(`${root}/.work/certs`, spec);
+const LIST_URL = 'https://lists.other-site.test/offered.txt';
+const SUBSCRIBED_JS = 'https://subscribed.other-site.test/s.js';
 const fixture = await startFixture(spec, tls, {
     pages: { [SITE]: html },
-    hosts: [ 'cmd-site.test', 'cdn.other-site.test', 'img.other-site.test' ],
+    texts: { [LIST_URL]: '! Title: Offered list\n||subscribed.other-site.test^\n' },
+    hosts: [ 'cmd-site.test', 'cdn.other-site.test', 'img.other-site.test', 'lists.other-site.test', 'subscribed.other-site.test' ],
 });
 const profile = `${root}/.profiles/commands`;
 rmSync(profile, { recursive: true, force: true });
@@ -229,13 +232,44 @@ try {
         await hybridCommands.buildMenu();
         // An entry that exists can be updated; one that does not rejects.
         const has = id => chrome.contextMenus.update(id, {}).then(() => true, () => false);
-        return { picker: await has('hybrid-blockElement'), media: await has('hybrid-temporarilyAllowLargeMediaElements') };
+        return { picker: await has('hybrid-blockElement'), media: await has('hybrid-temporarilyAllowLargeMediaElements'), subscribe: await has('hybrid-subscribeToList') };
     });
     const on = await menuState();
     await (await sw()).evaluate(() => hybridPopup.handle({ what: 'userSettings', name: 'contextMenuEnabled', value: false }));
     await sleep(800);
     const off = await menuState();
-    check('context-menu-follows-its-setting', on.picker && on.media && off.picker === false && off.media === false, JSON.stringify({ on, off }));
+    check('context-menu-follows-its-setting', on.picker && on.media && on.subscribe && off.picker === false && off.media === false && off.subscribe === false, JSON.stringify({ on, off }));
+
+    // "Subscribe to filter list…": the link names the list; a page of the extension asks first.
+    {
+        const pages = await (await sw()).evaluate(list => ({
+            good: hybridCommands.subscribePageFor(`abp:subscribe?location=${encodeURIComponent(list)}&title=${encodeURIComponent('Offered list')}`),
+            web: hybridCommands.subscribePageFor(`https://subscribe.adblockplus.org/?location=${encodeURIComponent(list)}`),
+            script: hybridCommands.subscribePageFor('abp:subscribe?location=javascript%3Aalert(1)&title=x'),
+            none: hybridCommands.subscribePageFor('abp:subscribe?title=x'),
+        }), LIST_URL);
+        check('subscribe-link-is-read-as-upstream-reads-it', typeof pages.good === 'string' && pages.good.includes('/hybrid/ubo/asset-viewer.html?url=') && pages.good.includes('subscribe=1') && typeof pages.web === 'string' && pages.script === undefined && pages.none === undefined, JSON.stringify(pages));
+        const loadsBlocked = async ( ) => page.evaluate(u => new Promise(res => { const s = document.createElement('script'); s.onload = () => res(false); s.onerror = () => res(true); s.src = `${u}?${Math.random()}`; document.head.append(s); }), SUBSCRIBED_JS);
+        const blockedBefore = await loadsBlocked();
+        fixture.take();
+        const ask = await context.newPage();
+        await ask.goto(pages.good);
+        await ask.waitForSelector('#subscribeButton:not([hidden])', { timeout: 8000 }).catch(() => {});
+        const shown = await ask.evaluate(() => ({ name: document.querySelector('#name').textContent, address: document.querySelector('#facts dd a')?.href, button: document.querySelector('#subscribeButton').textContent }));
+        await sleep(800);
+        const fetchedBeforeAsking = fixture.take().some(u => u === LIST_URL);
+        check('subscribe-page-asks-before-fetching', shown.name === 'Offered list' && shown.address === LIST_URL && shown.button !== '' && fetchedBeforeAsking === false, JSON.stringify({ shown, fetchedBeforeAsking }));
+        await ask.click('#subscribeButton');
+        await ask.waitForFunction(() => document.querySelector('#subscribeButton').hidden === true, null, { timeout: 20000 }).catch(() => {});
+        const status = await ask.evaluate(() => document.querySelector('#subscribeStatus').textContent);
+        const imported = await ask.evaluate(() => chrome.runtime.sendMessage({ what: 'getImportedLists' }));
+        await ask.close();
+        await page.bringToFront();
+        let blockedAfter = false;
+        for ( let i = 0; i < 10 && blockedAfter === false; i++ ) { await sleep(1000); blockedAfter = await loadsBlocked(); }
+        report.subscribe = { status, imported: (imported ?? []).map(l => l.id), blockedBefore, blockedAfter };
+        check('subscribing-imports-the-list-and-its-rules-apply', (imported ?? []).some(l => l.id === LIST_URL) && blockedBefore === false && blockedAfter === true, JSON.stringify(report.subscribe));
+    }
 } catch (e) {
     report.error = String(e?.stack ?? e).slice(0, 1200);
 } finally {

@@ -236,6 +236,7 @@ chrome.tabs.onRemoved.addListener(tabId => { suspended.delete(tabId); endAllowan
 
 const MENU_PICKER = 'hybrid-blockElement';
 const MENU_MEDIA = 'hybrid-temporarilyAllowLargeMediaElements';
+const MENU_SUBSCRIBE = 'hybrid-subscribeToList';
 const PAGES = [ 'http://*/*', 'https://*/*' ];
 let building = Promise.resolve();
 
@@ -248,6 +249,8 @@ function buildMenu() {
         const create = props => new Promise(resolve => chrome.contextMenus.create(props, ( ) => { void chrome.runtime.lastError; resolve(); }));
         await create({ id: MENU_PICKER, title: chrome.i18n.getMessage('pickerContextMenuEntry') || 'Block element…', contexts: [ 'all' ], documentUrlPatterns: PAGES });
         await create({ id: MENU_MEDIA, title: chrome.i18n.getMessage('contextMenuTemporarilyAllowLargeMediaElements') || 'Temporarily allow large media elements', contexts: [ 'all' ], documentUrlPatterns: PAGES, visible: false });
+        // As upstream: on links that offer a filter list ("abp:subscribe?location=…").
+        await create({ id: MENU_SUBSCRIBE, title: chrome.i18n.getMessage('contextMenuSubscribeToList') || 'Subscribe to filter list…', contexts: [ 'link' ], targetUrlPatterns: [ 'abp:*', 'https://subscribe.adblockplus.org/*' ] });
         const [ tab ] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         if ( tab !== undefined ) { await updateMenu(tab.id); }
     }).catch(e => console.error('[hybrid menu]', e));
@@ -263,7 +266,23 @@ async function updateMenu(tabId) {
     await chrome.contextMenus.update(MENU_MEDIA, { visible }).catch(( ) => {});
 }
 
+// Upstream's onSubscribeToList (contextmenu.js): the link names the list's
+// address and title; a page of this extension then asks before anything is fetched.
+export function subscribePageFor(linkUrl) {
+    let parsed;
+    try { parsed = new URL(linkUrl); } catch { return; }
+    const location = parsed.searchParams.get('location');
+    if ( location === null || /^https?:\/\/\S+$/.test(location) === false ) { return; }
+    const title = parsed.searchParams.get('title') || '?';
+    return own(`hybrid/ubo/asset-viewer.html?url=${encodeURIComponent(location)}&title=${encodeURIComponent(title)}&subscribe=1`);
+}
+
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
+    if ( info.menuItemId === MENU_SUBSCRIBE ) {
+        const url = subscribePageFor(info.linkUrl ?? '');
+        if ( url !== undefined ) { chrome.tabs.create({ url }).catch(e => console.error('[hybrid menu]', e)); }
+        return;
+    }
     if ( tab === undefined || isWeb(tab.url) === false ) { return; }
     if ( info.menuItemId === MENU_PICKER ) {
         chrome.scripting.executeScript({
@@ -294,6 +313,7 @@ globalThis.hybridCommands = {
     endAllowance,
     stoppedByTab: async ( ) => Object.fromEntries(await stoppedByTab()),
     buildMenu,
+    subscribePageFor,
     menuClick: (menuItemId, tabId) => chrome.tabs.get(tabId).then(tab => {
         if ( menuItemId === MENU_MEDIA ) { return temporarilyAllowLargeMedia(tab.id); }
     }),

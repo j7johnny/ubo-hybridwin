@@ -61,7 +61,7 @@
 <li><code>webNavigation</code>: used only by entity-domain rules, with a filter limited to the listed names.</li>
 <li><code>declarativeNetRequestFeedback</code>: lets diagnostics see which built-in rule matched a request.</li>
 <li><code>privacy</code>: used only for two settings on the Settings pane, “Disable pre-fetching” and “Disable hyperlink auditing”. Both are off until you switch them on; the browser then shows the setting as controlled by this extension, and gets it back when you switch it off here or remove the extension.</li>
-<li><code>contextMenus</code>: the entries “Block element…” and “Temporarily allow large media elements” in the page’s context menu. The second one runs a few lines in that tab to load again the images and media that did not load; it reads nothing from the page.</li>
+<li><code>contextMenus</code>: the entries “Block element…” and “Temporarily allow large media elements” in the page’s context menu. The second one runs a few lines in that tab to load again the images and media that did not load; it reads nothing from the page. A third entry, “Subscribe to filter list…”, appears on links that offer a list: it opens a page of this extension that names the list and asks; the list’s address is contacted only after you press Subscribe there (and later to keep the list current, as for any imported list).</li>
 <li>The number on the “no cosmetic filtering” switch of the panel: when the pointer comes over that switch, the extension counts in that tab the elements the cosmetic filters match, and takes back the number only.</li>
 <li><code>nativeMessaging</code>: lets the extension talk to the optional companion program. Without a registered companion it has no effect.</li>
 </ul>
