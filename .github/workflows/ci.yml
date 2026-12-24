@@ -205,6 +205,9 @@ jobs:
       - run: npm run test:dynrules
       - run: npm run test:dynrules-ext
       - run: npm run test:popup
+      - name: The panel as a real toolbar popup (headed browser on a virtual display)
+        if: runner.os == 'Linux'
+        run: HEADED=1 xvfb-run -a node tests/hybrid/popup.mjs --out reports/hybrid-popup-headed.json
       - run: npm run test:switches
       - run: npm run test:dashboard
       - run: npm run test:live
@@ -281,6 +284,9 @@ jobs:
         if: always()
       - run: npm run test:dynrules-ext
       - run: npm run test:popup
+      - name: The panel as a real toolbar popup (headed browser on a virtual display)
+        if: runner.os == 'Linux'
+        run: HEADED=1 xvfb-run -a node tests/hybrid/popup.mjs --out reports/hybrid-popup-headed.json
       - run: npm run test:switches
       - run: npm run test:dashboard
       - run: npm run test:live

@@ -124,6 +124,29 @@ try {
     const back = await (await sw()).evaluate(async () => { await hybridPopup.setPopupChoice('ubo'); return chrome.action.getPopup({}); });
     check('popup-choice-switches-between-panels', lite.endsWith('/popup.html') && lite.includes('/hybrid/') === false && back.endsWith('/hybrid/ubo/popup-fenix.html'), `${lite} ${back}`);
     check('no-errors-during-the-whole-run', errors.length === 0, errors.join(' | '));
+
+    // The panel as a real toolbar popup (the checks above drive it in a tab).
+    // Only in a headed browser: a headless one does not size popups to their content.
+    if ( process.env.HEADED === '1' ) {
+        await page.bringToFront();
+        const opened = await (await sw()).evaluate(() => chrome.action.openPopup().then(() => 'opened', e => `error: ${e.message}`));
+        await sleep(3500);
+        const cdp = await context.browser().newBrowserCDPSession();
+        const target = (await cdp.send('Target.getTargets')).targetInfos.find(t => t.url.includes('/hybrid/ubo/popup-fenix.html') && t.url.includes('tabId=') === false);
+        let m = null;
+        if ( target ) {
+            const { sessionId } = await cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: false });
+            m = await new Promise(resolvePopup => {
+                cdp.on('Target.receivedMessageFromTarget', ev => { const msg = JSON.parse(ev.message); if ( msg.id === 77 ) { resolvePopup(JSON.parse(msg.result?.result?.value ?? 'null')); } });
+                cdp.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({ id: 77, method: 'Runtime.evaluate', params: { returnByValue: true, expression: `JSON.stringify({ w: innerWidth, h: innerHeight, docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight, switches: [ ...document.querySelectorAll('#extraTools .hnSwitch') ].filter(e => e.offsetParent !== null).length, mode: document.querySelector('#hybridModeSelect')?.value ?? null, host: (document.querySelector('#hostname')?.textContent ?? '').replace(/\\u00ad/g, '') })` } }) }).catch(() => resolvePopup(null));
+                setTimeout(() => resolvePopup(null), 6000);
+            });
+        }
+        report.realPopup = { opened, ...m };
+        check('real-popup-fits-its-window', m !== null && m.docH <= m.h + 1 && m.docW <= m.w + 1 && m.switches === 5 && m.host === 'fixture-site.test' && m.mode === '3', JSON.stringify(report.realPopup));
+    } else {
+        report.realPopup = 'not checked (headless)';
+    }
 } catch (e) {
     report.error = String(e?.stack ?? e).slice(0, 1200);
 } finally {
@@ -134,5 +157,5 @@ report.failed = checks.filter(c => c.pass === false).length + (report.error ? 1 
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 1));
 if ( report.error ) { console.log(`ERROR ${report.error}`); }
-console.log(`SUMMARY hybrid.popup: ${JSON.stringify({ browser: report.browserInfo?.version, brands: report.browserInfo?.brands, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), error: report.error ?? null })}`);
+console.log(`SUMMARY hybrid.popup: ${JSON.stringify({ browser: report.browserInfo?.version, brands: report.browserInfo?.brands, realPopup: report.realPopup, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), error: report.error ?? null })}`);
 process.exit(report.failed ? 1 : 0);
