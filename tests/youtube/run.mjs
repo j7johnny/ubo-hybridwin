@@ -6,7 +6,7 @@
 // Signed out, fresh throwaway profile under .profiles/. Nothing is clicked
 // except starting muted playback.
 import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +41,8 @@ async function visit(drive, target, round) {
             await drive.scroll();
             await sleep(3000);
         } else {
-            for ( let t = 0; t < spec.watchSeconds; t += spec.sampleEverySeconds ) {
+            const refused = target.kind === 'watch' && v.first?.playerResponse?.status !== 'OK';
+            for ( let t = 0; t < (refused ? spec.sampleEverySeconds : spec.watchSeconds); t += spec.sampleEverySeconds ) {
                 await sleep(spec.sampleEverySeconds * 1000);
                 const s = await drive.probe(true);
                 v.samples.push({
@@ -96,7 +97,7 @@ async function chromiumGroup() {
         async goto(url) {
             if ( page ) { await page.close().catch(() => {}); }
             page = await context.newPage();
-            net = { requests: 0, blockedByClient: 0, adRequests: 0, adBlocked: 0, adFinished: 0, videoplayback: 0 };
+            net = { requests: 0, blockedByClient: 0, adRequests: 0, adBlocked: 0, adFinished: 0, videoplayback: 0, adFinishedBy: {} };
             const n = net;
             page.on('request', r => { n.requests += 1; if ( AD_URL.test(r.url()) ) { n.adRequests += 1; } if ( r.url().includes('.googlevideo.com/videoplayback') ) { n.videoplayback += 1; } });
             page.on('requestfailed', r => {
@@ -104,7 +105,13 @@ async function chromiumGroup() {
                 n.blockedByClient += 1;
                 if ( AD_URL.test(r.url()) ) { n.adBlocked += 1; }
             });
-            page.on('requestfinished', r => { if ( AD_URL.test(r.url()) ) { n.adFinished += 1; } });
+            page.on('requestfinished', r => {
+                if ( AD_URL.test(r.url()) === false ) { return; }
+                n.adFinished += 1;
+                const u = new URL(r.url());
+                const key = `${u.hostname}/${u.pathname.split('/').slice(1, 3).join('/')}`;
+                n.adFinishedBy[key] = (n.adFinishedBy[key] ?? 0) + 1;
+            });
             await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
         },
         probe: start => page.evaluate(`(${probe.toString()})(${start})`),
@@ -118,6 +125,8 @@ async function chromiumGroup() {
             const sw = await serviceWorker();
             const s = await sw.evaluate(() => hybridDiag.getSummary());
             report.diagnostics = { totals: s.totals, dnrMissed: s.dnrMissed, dnrExtra: s.dnrExtra, entityRules: s.entityRules, engine: s.engine };
+            const ids = s.dnrExtra.top.map(e => /^_dynamic#(\d+)$/.exec(e.rule ?? '')?.[1]).filter(Boolean).map(Number).slice(0, 5);
+            report.diagnostics.dynamicRules = ids.length ? await sw.evaluate(ruleIds => chrome.declarativeNetRequest.getDynamicRules({ ruleIds }), ids) : [];
         }
     } finally {
         await context.close().catch(() => {});
@@ -128,7 +137,11 @@ async function firefoxGroup() {
     const xpi = arg('xpi') ? resolve(arg('xpi')) : undefined;
     const freePort = () => new Promise(r => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
     const wdPort = await freePort();
-    const gecko = spawn(process.env.GECKODRIVER || 'geckodriver', [ '--port', String(wdPort), '--host', '127.0.0.1' ], { stdio: 'ignore' });
+    const geckoBin = process.env.GECKODRIVER || 'geckodriver';
+    // Needed to ask Firefox for the extension's internal address (to reach uBO's own dashboard).
+    let systemAccess = false;
+    try { systemAccess = execFileSync(geckoBin, [ '--help' ], { encoding: 'utf8' }).includes('--allow-system-access'); } catch { /* older geckodriver */ }
+    const gecko = spawn(geckoBin, [ '--port', String(wdPort), '--host', '127.0.0.1', ...(systemAccess ? [ '--allow-system-access' ] : []) ], { stdio: 'ignore' });
     const wd = async (method, path, body) => {
         const res = await fetch(`http://127.0.0.1:${wdPort}${path}`, {
             method, headers: { 'content-type': 'application/json' },
@@ -145,7 +158,7 @@ async function firefoxGroup() {
             await sleep(200);
         }
         const ffOptions = {
-            args: [ '-headless', '-profile', profile, '-remote-allow-system-access' ],
+            args: [ '-headless', '-profile', profile ],
             prefs: {
                 'app.update.auto': false, 'app.update.enabled': false, 'extensions.update.enabled': false,
                 'datareporting.policy.dataSubmissionEnabled': false,
@@ -186,12 +199,15 @@ async function refreshUboLists(wd, sid, exec) {
     try {
         await wd('POST', `/session/${sid}/moz/context`, { context: 'chrome' });
         host = await exec('return WebExtensionPolicy.getByID("uBlock0@raymondhill.net")?.mozExtensionHostname ?? null;');
+    } catch {
+        host = null;   // no system access: fall back to the profile's preferences file
     } finally {
         await wd('POST', `/session/${sid}/moz/context`, { context: 'content' }).catch(() => {});
     }
-    if ( host === null ) {
+    for ( let i = 0; i < 20 && host === null; i++ ) {
         const prefs = existsSync(`${profile}/prefs.js`) ? readFileSync(`${profile}/prefs.js`, 'utf8') : '';
         host = /uBlock0@raymondhill\.net\\":\\"([0-9a-f-]{36})/.exec(prefs)?.[1] ?? null;
+        if ( host === null ) { await sleep(1500); }
     }
     if ( host === null ) { return { refreshed: false, reason: 'extension address not found' }; }
     await wd('POST', `/session/${sid}/url`, { url: `moz-extension://${host}/3p-filters.html` });

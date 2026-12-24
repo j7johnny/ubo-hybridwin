@@ -58,8 +58,9 @@ for ( const g of groups ) {
             adBlocked: sum(r.visits, v => v.network?.adBlocked),
             adFinished: sum(r.visits, v => v.network?.adFinished),
         } : null,
+        adFinishedBy: Object.entries(r.visits.reduce((acc, v) => { for ( const [ k, n ] of Object.entries(v.network?.adFinishedBy ?? {}) ) { acc[k] = (acc[k] ?? 0) + n; } return acc; }, {})).sort((x, y) => y[1] - x[1]).slice(0, 8),
         lists: r.lists ?? null,
-        diagnostics: r.diagnostics ? { totals: r.diagnostics.totals, dnrMissed: r.diagnostics.dnrMissed, dnrExtra: r.diagnostics.dnrExtra } : null,
+        diagnostics: r.diagnostics ? { totals: r.diagnostics.totals, dnrMissed: r.diagnostics.dnrMissed, dnrExtra: r.diagnostics.dnrExtra, dynamicRules: r.diagnostics.dynamicRules ?? [] } : null,
     };
     for ( const v of r.visits ) {
         const row = summary.perTarget[`${v.id}#${v.round}`] ??= {};
@@ -73,9 +74,21 @@ for ( const g of groups ) {
     const s = summary.groups[g];
     console.log(`SUMMARY yt.${g}.watch: ${JSON.stringify(s.watch)}`);
     console.log(`SUMMARY yt.${g}.browse: ${JSON.stringify(s.browse)}`);
-    if ( s.network ) { console.log(`SUMMARY yt.${g}.network: ${JSON.stringify(s.network)}`); }
+    if ( s.network ) { console.log(`SUMMARY yt.${g}.network: ${JSON.stringify(s.network)}`); console.log(`SUMMARY yt.${g}.adFinishedBy: ${JSON.stringify(s.adFinishedBy)}`); }
+    if ( s.lists ) { console.log(`SUMMARY yt.${g}.lists: ${JSON.stringify(s.lists).slice(0, 900)}`); }
+    if ( s.diagnostics?.dynamicRules?.length ) { console.log(`SUMMARY yt.${g}.rulesBehindExtra: ${JSON.stringify(s.diagnostics.dynamicRules).slice(0, 900)}`); }
     if ( s.diagnostics ) { console.log(`SUMMARY yt.${g}.diagnostics: ${JSON.stringify({ totals: s.diagnostics.totals, missed: s.diagnostics.dnrMissed.top.slice(0, 8), extra: s.diagnostics.dnrExtra.top.slice(0, 8) }).slice(0, 1500)}`); }
 }
+// Per visit: only where the no-extension group was actually given the page.
+const refusedEverywhere = id => groups.every(g => /status=(LOGIN_REQUIRED|UNPLAYABLE|ERROR)/.test(summary.perTarget[id][g] ?? 'status=LOGIN_REQUIRED'));
+const refused = Object.keys(summary.perTarget).filter(refusedEverywhere);
+console.log(`SUMMARY yt.refusedForEveryGroup: ${refused.length} visits (${[ ...new Set(refused.map(id => id.split('#')[0])) ].join(' ')})`);
 for ( const [ id, row ] of Object.entries(summary.perTarget) ) {
-    for ( const g of groups ) { if ( row[g] ) { console.log(`SUMMARY yt.target.${id}.${g}: ${row[g]}`); } }
+    if ( refused.includes(id) ) { continue; }
+    for ( const g of groups ) {
+        if ( row[g] === undefined ) { continue; }
+        const v = runs[g].visits.find(x => `${x.id}#${x.round}` === id);
+        const line = v && v.kind !== 'browse' && v.samples ? ` | ${v.samples.map(s => `${s.t}s:${s.ad || s.overlay > 0 ? 'AD' : s.paused ? 'paused' : 'play'}@${s.time ?? '-'}/r${s.ready ?? '-'}`).join(' ')}` : '';
+        console.log(`SUMMARY yt.target.${id}.${g}: ${row[g]}${line}`.slice(0, 600));
+    }
 }

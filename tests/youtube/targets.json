@@ -1,17 +1,107 @@
 {
-  "note": "Public YouTube pages visited signed out. Watch pages are long-lived, heavily viewed uploads from official channels, which normally carry advertising. Whether a visit is served an ad is decided by YouTube per visit; the no-extension group shows what was actually served.",
+  "note": "Public YouTube pages visited signed out. Watch pages are long-lived, heavily viewed uploads from official channels, which normally carry advertising. Whether a visit is served an ad is decided by YouTube per visit; the no-extension group shows what was actually served. From data-centre addresses YouTube refuses many videos with \"sign in to confirm you are not a bot\"; the list is long so that some remain playable.",
   "watchSeconds": 36,
   "sampleEverySeconds": 4,
   "targets": [
-    { "id": "watch-1", "kind": "watch", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
-    { "id": "watch-2", "kind": "watch", "url": "https://www.youtube.com/watch?v=9bZkp7q19f0" },
-    { "id": "watch-3", "kind": "watch", "url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk" },
-    { "id": "watch-4", "kind": "watch", "url": "https://www.youtube.com/watch?v=JGwWNGJdvx8" },
-    { "id": "watch-5", "kind": "watch", "url": "https://www.youtube.com/watch?v=OPf0YbXqDm0" },
-    { "id": "watch-6", "kind": "watch", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
-    { "id": "search-1", "kind": "browse", "url": "https://www.youtube.com/results?search_query=best+laptop+2026" },
-    { "id": "search-2", "kind": "browse", "url": "https://www.youtube.com/results?search_query=car+insurance" },
-    { "id": "home", "kind": "browse", "url": "https://www.youtube.com/" },
-    { "id": "embed-1", "kind": "embed", "url": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1" }
+    {
+      "id": "watch-1",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    },
+    {
+      "id": "watch-2",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+    },
+    {
+      "id": "watch-3",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=M7lc1UVf-VE"
+    },
+    {
+      "id": "watch-4",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=LXb3EKWsInQ"
+    },
+    {
+      "id": "watch-5",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=hY7m5jjJ9mM"
+    },
+    {
+      "id": "watch-6",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=XqZsoesa55w"
+    },
+    {
+      "id": "watch-7",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=fJ9rUzIMcZQ"
+    },
+    {
+      "id": "watch-8",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=ZZ5LpwO-An4"
+    },
+    {
+      "id": "watch-9",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=L_jWHffIx5E"
+    },
+    {
+      "id": "watch-10",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=y6120QOlsfU"
+    },
+    {
+      "id": "watch-11",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=QH2-TGUlwu4"
+    },
+    {
+      "id": "watch-12",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=iG9CE55wbtY"
+    },
+    {
+      "id": "watch-13",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=9bZkp7q19f0"
+    },
+    {
+      "id": "watch-14",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk"
+    },
+    {
+      "id": "watch-15",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+    },
+    {
+      "id": "watch-16",
+      "kind": "watch",
+      "url": "https://www.youtube.com/watch?v=YQHsXMglC9A"
+    },
+    {
+      "id": "search-1",
+      "kind": "browse",
+      "url": "https://www.youtube.com/results?search_query=best+laptop+2026"
+    },
+    {
+      "id": "search-2",
+      "kind": "browse",
+      "url": "https://www.youtube.com/results?search_query=car+insurance"
+    },
+    {
+      "id": "home",
+      "kind": "browse",
+      "url": "https://www.youtube.com/"
+    },
+    {
+      "id": "embed-1",
+      "kind": "embed",
+      "url": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1"
+    }
   ]
 }

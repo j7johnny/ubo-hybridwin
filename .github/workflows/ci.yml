@@ -575,6 +575,55 @@ jobs:
             out/UboHybrid-*-win.zip out/hybrid-chromium-release-*.zip out/update.json out/SHA256SUMS.txt out/LICENSE.txt out/LIST-LICENSES.md
           echo "SUMMARY release.tag: hybrid-$VERSION"
 
+  post-release:
+    name: update from the published release (real feed)
+    needs: release
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Download the published package (as a user would) and verify it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION="$(node -p 'require("./hybrid/branding.json").version')"
+          mkdir -p .work/published
+          curl -sSfL -o ".work/published/UboHybrid-$VERSION-win.zip" "https://github.com/$GITHUB_REPOSITORY/releases/download/hybrid-$VERSION/UboHybrid-$VERSION-win.zip"
+          curl -sSfL -o .work/published/SHA256SUMS.txt "https://github.com/$GITHUB_REPOSITORY/releases/download/hybrid-$VERSION/SHA256SUMS.txt"
+          ( cd .work/published && grep "UboHybrid-$VERSION-win.zip" SHA256SUMS.txt | sha256sum -c - )
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Install, update through the real feed, uninstall
+        shell: powershell
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'published'
+          Expand-Archive -Path ".work\published\UboHybrid-$env:VERSION-win.zip" -DestinationPath $dest
+          $pkg = "$dest\UboHybrid"
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$pkg\scripts\install.ps1" -Yes -SkipIntegrity
+          if ($LASTEXITCODE -ne 0) { throw 'install failed' }
+          node tests/product/update-real.mjs --package $pkg --expect $env:VERSION --out reports/product-update-real.json
+          $test = $LASTEXITCODE
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$pkg\scripts\uninstall.ps1" -Yes
+          $end = powershell -NoProfile -ExecutionPolicy Bypass -File "$pkg\scripts\verify.ps1" -Json | Out-String | ConvertFrom-Json
+          Write-Host "SUMMARY postRelease.afterUninstall: clean=$($end.clean) left=$($end.left -join ',')"
+          if ($test -ne 0 -or -not $end.clean) { throw 'update from the published release failed' }
+          exit 0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: post-release-reports
+          path: reports/
+          retention-days: 30
+
   youtube:
     name: YouTube study (${{ matrix.browser }})
     if: github.event_name == 'workflow_dispatch' && inputs.youtube

@@ -146,6 +146,8 @@ function evaluate(entry) {
         url: entry.fullUrl,
         type: KNOWN_TYPES.has(entry.type) ? entry.type : 'other',
     });
+    // Filters can be limited to request methods (method=get|post…).
+    fctx.setMethod(entry.method ?? '');
     entry.shadow = snfe.matchRequest(fctx);
     entry.filter = entry.shadow !== 0 ? (snfe.toLogData()?.raw ?? null) : null;
     matchStats.count += 1;
@@ -166,7 +168,7 @@ function onBeforeRequest(details) {
     }
     const entry = {
         n: ++seq, t: Date.now(), tabId: details.tabId, frameId: details.frameId,
-        type: details.type, fullUrl: details.url, origin: details.initiator ?? '',
+        type: details.type, fullUrl: details.url, origin: details.initiator ?? '', method: details.method,
         shadow: undefined, filter: null, actual: undefined, dnr: null, done: false,
     };
     inflight.set(details.requestId, entry);
