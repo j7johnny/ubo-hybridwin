@@ -77,6 +77,14 @@ try {
     const toggle = async (name, state, o = {}) => (await sw()).evaluate(([ t, n, s, o2 ]) => hybridPopup.handle({ what: 'toggleHostnameSwitch', tabId: t, name: n, hostname: o2.hostname ?? 'switch-site.test', deep: o2.deep === true, state: s, persist: o2.persist === true }), [ await tabId(), name, state, o ]);
     const setRules = text => sw().then(w => w.evaluate(t => hybridDyn.setRules(t), text));
     const settle = ( ) => sleep(1500);
+    // A real press at the element's position. Unlike page.click(), this does not wait
+    // for what the press sets off (a new tab that the extension may close at once).
+    const press = async sel => {
+        const target = page.locator(sel);
+        await target.scrollIntoViewIfNeeded();
+        const box = await target.boundingBox();
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
 
     let v = await visit();
     check('baseline-everything-loads', v.seen.has(FONT) && v.seen.has(APP_JS) && v.seen.has(LIB_JS) && v.inline && v.noscriptShown === false && Object.values(v.images).every(Boolean) && v.cosmeticHidden,
@@ -172,18 +180,18 @@ try {
     // on: the link the user presses next must not be taken for a popup.
     await toggle('no-popups', true);
     await sleep(3500);
-    await page.click('#link');
+    await press('#link');
     await sleep(2500);
     const early = context.pages().filter(p => p.url().startsWith('https://popup-target.test/'));
     check('link-pressed-right-after-switching-on-is-not-a-popup', early.length === 1, context.pages().map(p => p.url()).join(' '));
     for ( const p of early ) { await p.close(); }
     await visit();
     const pagesBefore = context.pages().length;
-    await page.click('#opener');
+    await press('#opener');
     await sleep(2500);
     check('no-popups-closes-opened-window', context.pages().length === pagesBefore, `pages ${pagesBefore} -> ${context.pages().length}`);
     check('popup-count-reported', (await data()).popupBlockedCount === 1, String((await data()).popupBlockedCount));
-    await page.click('#link');
+    await press('#link');
     await sleep(2500);
     const opened = context.pages().filter(p => p.url().startsWith('https://popup-target.test/'));
     check('link-the-user-pressed-is-not-a-popup', opened.length === 1, context.pages().map(p => p.url()).join(' '));
