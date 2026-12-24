@@ -267,7 +267,8 @@ export async function openLogger(tabId) {
     const url = `${base}${Number.isInteger(tabId) ? `#_+${tabId}` : ''}`;
     const existing = (await chrome.tabs.query({})).find(t => typeof t.url === 'string' && t.url.split('#')[0] === base);
     if ( existing === undefined ) { return chrome.tabs.create({ url }); }
-    await chrome.tabs.update(existing.id, existing.url === url ? { active: true } : { active: true, url });
+    // Without a tab to show, the page is left as it is: a new address would load it again and lose what it lists.
+    await chrome.tabs.update(existing.id, Number.isInteger(tabId) === false || existing.url === url ? { active: true } : { active: true, url });
     await chrome.windows.update(existing.windowId, { focused: true }).catch(( ) => {});
     return existing;
 }

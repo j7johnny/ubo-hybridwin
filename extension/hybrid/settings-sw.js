@@ -54,3 +54,6 @@ export function setUboSetting(name, value) {
 }
 
 export function onUboSettingChanged(fn) { listeners.add(fn); }
+
+// Settles when the changes asked for so far are stored and their listeners have run.
+export const uboSettingsSettled = ( ) => writing;

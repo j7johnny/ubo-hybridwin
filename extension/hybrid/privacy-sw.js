@@ -14,7 +14,7 @@
     offered by upstream only on Firefox for Android; not here either.
 */
 
-import { getUboSettings, onUboSettingChanged, setUboSetting } from './settings-sw.js';
+import { getUboSettings, onUboSettingChanged, setUboSetting, uboSettingsSettled } from './settings-sw.js';
 
 const TARGETS = {
     prefetchingDisabled: ( ) => chrome.privacy?.network?.networkPredictionEnabled,
@@ -58,6 +58,8 @@ export async function browserSettingsState() {
 // not be made (the browser's policy or another extension decides it), or that
 // another extension took over since, reads as off, and can be asked for again.
 export async function reconcileBrowserSettings() {
+    // A setting that is being switched on is stored before the browser has it.
+    await uboSettingsSettled();
     const s = await getUboSettings();
     for ( const [ name, target ] of Object.entries(TARGETS) ) {
         if ( s[name] !== true ) { continue; }

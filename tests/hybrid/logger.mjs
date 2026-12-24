@@ -143,6 +143,37 @@ try {
         const none = await (await sw()).evaluate(() => hybridLogger.handle({ what: 'listsFromCosmeticFilter', rawFilter: '##.sponsored-a' }));
         report.cosmeticLists = (from?.['##.sponsored-ad'] ?? []).map(x => x.assetKey);
         check('cosmetic-filter-is-found-in-a-list', report.cosmeticLists.includes('easylist') && (none?.['##.sponsored-a'] ?? [ 1 ]).length === 0, JSON.stringify({ from, none }).slice(0, 400));
+        // A list that only has an exception for a selector is not named as its source.
+        // Worked out here from the package's files, independently of the extension's code.
+        {
+            const enabled = await (await sw()).evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets());
+            let probe = null;
+            for ( const id of enabled ) {
+                let js = '', specific = null;
+                try { js = readFileSync(`${ext}/rulesets/scripting/generic/${id}.js`, 'utf8'); } catch { }
+                try { specific = JSON.parse(readFileSync(`${ext}/rulesets/scripting/specific/${id}.json`, 'utf8')); } catch { }
+                const arr = name => { const m = new RegExp(`\\nconst ${name} = (?:new Map\\()?/\\* \\d+ \\*/(.*?)\\)?;\\n`, 's').exec(js); try { return m ? JSON.parse(m[1]) : null; } catch { return null; } };
+                const exceptions = arr('exceptions');
+                if ( Array.isArray(exceptions) === false ) { continue; }
+                const positives = new Set();
+                for ( const [ , sels ] of arr('lowlyGeneric') ?? [] ) { for ( const s of String(sels).split(',\n') ) { positives.add(s); } }
+                for ( const s of String(arr('highlyGeneric') ?? '').split(',\n') ) { positives.add(s); }
+                if ( specific !== null ) {
+                    const refs = new Set(specific.selectorLists.flatMap(l => l.split(',')).filter(r => r.startsWith('-') === false).map(Number));
+                    specific.selectors.forEach((s, i) => { if ( refs.has(i) ) { positives.add(s); } });
+                }
+                const only = exceptions.flatMap(e => e.split('\n')).find(s => s !== '' && positives.has(s) === false && /^[.#][\w-]+$/.test(s));
+                if ( only !== undefined ) { probe = { id, selector: only }; break; }
+            }
+            if ( probe !== null ) {
+                const r = await (await sw()).evaluate(f => hybridLogger.handle({ what: 'listsFromCosmeticFilter', rawFilter: f }), `##${probe.selector}`);
+                const named = (r?.[`##${probe.selector}`] ?? []).map(x => x.assetKey);
+                report.exceptionOnly = { ...probe, named };
+                check('a-list-with-only-an-exception-is-not-named', named.includes(probe.id) === false, JSON.stringify(report.exceptionOnly));
+            } else {
+                report.exceptionOnly = 'no such selector in the enabled lists';
+            }
+        }
         check('matching-cosmetic-filter-is-listed', cos !== undefined && /extendedRealm/.test(cos.cls) && cos.cells.includes(SITE) &&
             // once for each document, however often the page was looked at
             // (one document was already open when the logger started)

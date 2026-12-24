@@ -37,6 +37,8 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
         }
         if ( extra.texts?.[url] !== undefined ) { res.setHeader('content-type', 'text/plain; charset=utf-8'); return res.end(extra.texts[url]); }
         const path = new URL(url).pathname;
+        // /no-content: answers 204, so a navigation to it leaves the document in place.
+        if ( path === '/no-content' ) { res.statusCode = 204; return res.end(); }
         // /sized/<bytes>.png: a valid image whose response declares exactly that Content-Length.
         const sized = /^\/sized\/(\d+)\.(png|gif|mp4)$/.exec(path);
         if ( sized ) {

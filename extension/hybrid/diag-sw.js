@@ -114,7 +114,8 @@ async function loadEngine() {
         snfe.freeze();
         snfe.optimize();
         const data = s14e.serialize(await snfe.toSelfie(), { compress: true });
-        await chrome.storage.local.set({ [KEY_SELFIE]: { key, data } });
+        // Not if the engine was dropped meanwhile: diagnostics switched off leaves no snapshot.
+        if ( generation === state.generation ) { await chrome.storage.local.set({ [KEY_SELFIE]: { key, data } }); }
     }
     if ( generation !== state.generation ) {
         // Dropped while loading: this one is not wanted any more.
@@ -498,8 +499,11 @@ export function setLoggerSink(fn) {
 let rulesetNames = null;
 
 // Which of the enabled built-in lists has this cosmetic filter. uBO Lite keeps
-// each list's selectors in rulesets/scripting/{generic,specific}/<id>, as JSON
-// strings: one selector, or several joined by ",\n".
+// each list's selectors in rulesets/scripting/generic/<id>.js (JSON strings:
+// one selector, or several joined by ",\n"; the list's exceptions are in a
+// declaration of their own, left out here) and in specific/<id>.json (an array
+// of selectors, and lists of references to it in which a negative number is an
+// exception).
 export async function listsFromCosmeticFilter(rawFilter) {
     const selector = /^[^#]*#@?#(.+)$/.exec(String(rawFilter ?? ''))?.[1];
     if ( selector === undefined ) { return; }
@@ -522,12 +526,25 @@ export async function listsFromCosmeticFilter(rawFilter) {
     for ( const id of await dnr.getEnabledRulesets() ) {
         const details = rulesetNames.get(id);
         if ( details === undefined ) { continue; }
-        for ( const path of [ `rulesets/scripting/generic/${id}.js`, `rulesets/scripting/specific/${id}.json` ] ) {
-            const text = await fetchText(path).catch(( ) => '');
-            if ( has(text) === false ) { continue; }
-            lists.push({ assetKey: id, title: details.name ?? id, supportURL: details.homeURL ?? '' });
-            break;
+        let found = false;
+        const generic = await fetchText(`rulesets/scripting/generic/${id}.js`).catch(( ) => '');
+        if ( generic !== '' ) {
+            const from = generic.indexOf('\nconst exceptions = ');
+            const to = from === -1 ? -1 : generic.indexOf('\nconst ', from + 1);
+            found = has(from === -1 ? generic : generic.slice(0, from) + (to === -1 ? '' : generic.slice(to)));
         }
+        if ( found === false ) {
+            const specific = await fetchText(`rulesets/scripting/specific/${id}.json`).catch(( ) => '');
+            if ( specific !== '' && has(specific) ) {
+                try {
+                    const data = JSON.parse(specific);
+                    const wanted = new Set(data.selectors.flatMap((sel, i) => sel === selector ? [ String(i) ] : []));
+                    found = wanted.size !== 0 && data.selectorLists.some(list => list.split(',').some(ref => wanted.has(ref)));
+                } catch {
+                }
+            }
+        }
+        if ( found ) { lists.push({ assetKey: id, title: details.name ?? id, supportURL: details.homeURL ?? '' }); }
     }
     return { [rawFilter]: lists };
 }

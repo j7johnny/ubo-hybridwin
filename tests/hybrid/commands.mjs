@@ -203,6 +203,14 @@ try {
         }, await tabId());
         check('each-allowed-tab-has-its-own-rule', ids.length === 2 && ids[0][0] !== ids[1][0], JSON.stringify(ids));
     }
+    // A navigation that does not replace the document (here: an answer with no content) leaves the allowance.
+    {
+        await page.evaluate(() => { location.href = 'https://cmd-site.test/no-content'; });
+        await sleep(1500);
+        const still = await (await sw()).evaluate(async t => ({ allowed: (await hybridCommands.allowedTabs()).includes(t), rule: (await chrome.declarativeNetRequest.getSessionRules()).some(r => r.id >= 5190000 && r.id < 5200000 && r.condition.tabIds?.[0] === t) }), await tabId());
+        const sameDocument = await page.evaluate(() => document.querySelectorAll('img').length > 0).catch(() => false);
+        check('allowance-survives-a-navigation-that-goes-nowhere', still.allowed && still.rule && sameDocument, JSON.stringify({ still, sameDocument }));
+    }
     // Until the tab shows another document.
     v = await visit();
     await sleep(600);

@@ -19,21 +19,30 @@
 
     Not counted or logged: what procedural filters hide, and cosmetic filters delivered
     by user scripts when those have no messaging (they insert their sheet
-    themselves). Kept in memory only; a document's sheets are forgotten when
-    the document is gone. A page that was loaded before this background script
-    last started has no record here: the count for it is "unknown" ("?" in the
-    panel) until the page is loaded again.
+    themselves). The sheets uBO Lite's procedural filterer inserts (one random
+    attribute name each) are left out. Kept in memory only; a document's sheets
+    are forgotten when the tab shows another document.
+
+    A page whose sheets went to an earlier run of this background script has
+    no record here: the count for it is "unknown" ("?" in the panel) until the
+    page is loaded again. A message from a page starts the background script
+    if it is not running, and the script then runs for at least 30 seconds, so
+    only pages older than that when this run started can be in that case.
 */
 
 const startedAt = Date.now();
 
 const MAX_CSS_PER_TAB = 400000;     // characters; beyond this the count is "unknown"
 const byTab = new Map();            // tabId -> { size, over, docs: Map(documentId -> Set(css)) }
+let logSink = null;                 // a function while the logger is open
+const surveys = new Map();          // documentId -> { timers, logged: Set(selector), url }
 
 chrome.runtime.onMessage.addListener((request, sender) => {
     if ( request?.what !== 'insertCSS' && request?.what !== 'removeCSS' ) { return; }
     if ( sender.id !== chrome.runtime.id || sender.tab === undefined || typeof sender.documentId !== 'string' ) { return; }
     if ( typeof request.css !== 'string' || request.css === '' ) { return; }
+    // What the procedural filterer inserts: "[<random token>]\n{<style>}\n".
+    if ( /^\[[a-z0-9]+\]\n\{/.test(request.css) ) { return; }
     let tab = byTab.get(sender.tab.id);
     if ( tab === undefined ) { byTab.set(sender.tab.id, tab = { size: 0, over: false, docs: new Map() }); }
     let sheets = tab.docs.get(sender.documentId);
@@ -43,19 +52,55 @@ chrome.runtime.onMessage.addListener((request, sender) => {
     }
     if ( sheets === undefined ) { tab.docs.set(sender.documentId, sheets = new Set()); }
     if ( sheets.has(request.css) ) { return; }
-    if ( tab.size + request.css.length > MAX_CSS_PER_TAB ) { tab.over = true; return; }
+    if ( tab.size + request.css.length > MAX_CSS_PER_TAB ) {
+        // Frames that navigated may have left sheets behind: drop those, then see.
+        tab.over = true;
+        prune(sender.tab.id);
+        return;
+    }
     sheets.add(request.css);
     tab.size += request.css.length;
     if ( logSink !== null ) { scheduleSurvey(sender.tab.id, sender.documentId, sender.url ?? ''); }
     // Nothing is returned: uBO Lite's own listener answers the message.
 });
 
-chrome.tabs.onRemoved.addListener(tabId => { byTab.delete(tabId); });
+function forget(tab, documentId) {
+    const sheets = tab.docs.get(documentId);
+    if ( sheets === undefined ) { return; }
+    for ( const css of sheets ) { tab.size -= css.length; }
+    tab.docs.delete(documentId);
+    const state = surveys.get(documentId);
+    if ( state !== undefined ) { for ( const t of state.timers ) { clearTimeout(t); } surveys.delete(documentId); }
+}
+
+// Drops the sheets of documents the tab no longer has.
+async function prune(tabId) {
+    const tab = byTab.get(tabId);
+    if ( tab === undefined ) { return; }
+    const frames = await chrome.webNavigation.getAllFrames({ tabId }).catch(( ) => null);
+    if ( frames === null ) { return; }
+    const current = new Set(frames.map(f => f.documentId));
+    for ( const id of [ ...tab.docs.keys() ] ) { if ( current.has(id) === false ) { forget(tab, id); } }
+    if ( tab.size < MAX_CSS_PER_TAB / 2 ) { tab.over = false; }
+}
+
+// The tab shows another document: everything of the ones before goes.
+chrome.webNavigation.onCommitted.addListener(details => {
+    if ( details.frameId !== 0 || details.documentLifecycle !== 'active' ) { return; }
+    const tab = byTab.get(details.tabId);
+    if ( tab === undefined ) { return; }
+    for ( const id of [ ...tab.docs.keys() ] ) { if ( id !== details.documentId ) { forget(tab, id); } }
+    tab.over = false;
+});
+
+chrome.tabs.onRemoved.addListener(tabId => {
+    const tab = byTab.get(tabId);
+    if ( tab !== undefined ) { for ( const id of [ ...tab.docs.keys() ] ) { forget(tab, id); } }
+    byTab.delete(tabId);
+});
 
 // ---- for the logger ---------------------------------------------------------------
 
-let logSink = null;                 // a function while the logger is open
-const surveys = new Map();          // documentId -> { timers, logged: Set(selector), url }
 
 // Runs in a frame: the selectors, one by one, that match something.
 function matchedIn(sheets, skip) {
@@ -169,21 +214,15 @@ function countIn(sheets) {
 // there before this script started.
 async function olderThanThisScript(tabId) {
     const [ r ] = await chrome.scripting.executeScript({ target: { tabId }, func: ( ) => performance.timeOrigin }).catch(( ) => []);
-    return typeof r?.result === 'number' && r.result < startedAt ? -1 : 0;
+    return typeof r?.result === 'number' && r.result < startedAt - 25000 ? -1 : 0;
 }
 
 // As upstream: a number, or -1 when it cannot be told.
 export async function hiddenElementCount(tabId) {
     const tab = byTab.get(tabId);
     if ( tab === undefined ) { return olderThanThisScript(tabId); }
-    const frames = await chrome.webNavigation.getAllFrames({ tabId }).catch(( ) => null) ?? [];
-    const current = new Set(frames.map(f => f.documentId));
-    for ( const [ id, sheets ] of tab.docs ) {
-        if ( current.has(id) ) { continue; }
-        for ( const css of sheets ) { tab.size -= css.length; }
-        tab.docs.delete(id);
-    }
-    if ( tab.docs.size === 0 ) { tab.over = false; return olderThanThisScript(tabId); }
+    await prune(tabId);
+    if ( tab.docs.size === 0 ) { return tab.over ? -1 : olderThanThisScript(tabId); }
     let total = 0;
     for ( const [ documentId, sheets ] of tab.docs ) {
         const [ r ] = await chrome.scripting.executeScript({ target: { tabId, documentIds: [ documentId ] }, func: countIn, args: [ [ ...sheets ] ] }).catch(( ) => []);

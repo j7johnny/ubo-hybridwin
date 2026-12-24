@@ -183,13 +183,7 @@ export async function temporarilyAllowLargeMedia(tabId) {
         if ( id >= ALLOW_ID_BASE + ALLOW_ID_SPAN ) { return 0; }
         map.set(tabId, id);
     }
-    await chrome.declarativeNetRequest.updateSessionRules({
-        removeRuleIds: [ id ],
-        addRules: [ {
-            id, priority: SWITCH_PRIORITY + 1, action: { type: 'allow' },
-            condition: { tabIds: [ tabId ], resourceTypes: [ 'image', 'media' ], responseHeaders: [ { header: 'content-length' } ] },
-        } ],
-    });
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ id ], addRules: [ allowRule(id, tabId) ] });
     await setStopped(tabId, 0);
     const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: reloadMedia }).catch(( ) => []);
     return results.reduce((n, r) => n + (r.result ?? 0), 0);
@@ -202,20 +196,41 @@ async function endAllowance(tabId) {
     map.delete(tabId);
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ id ] }).catch(( ) => {});
 }
-// As upstream: the allowance, and the count, last until the tab loads another
-// document. Ended when the navigation starts, so that the rule is gone before
-// the new document's first responses arrive; and when a document that was
-// loaded ahead of time (prerendered) takes the tab over, which starts no navigation.
-chrome.webNavigation.onBeforeNavigate.addListener(details => {
+// As upstream: the allowance, and the count, last until the tab shows another
+// document. The rule has to be gone before the new document's first responses
+// arrive, so it is taken away when a navigation of the tab starts; a navigation
+// that does not replace the document (a download, a 204 answer, one that is
+// cancelled) gives it back. A document that was loaded ahead of time
+// (prerendered) takes the tab over without a navigation starting: covered by
+// the commit.
+const suspended = new Map();         // tabId -> rule id, between the start of a navigation and its outcome
+const allowRule = (id, tabId) => ({
+    id, priority: SWITCH_PRIORITY + 1, action: { type: 'allow' },
+    condition: { tabIds: [ tabId ], resourceTypes: [ 'image', 'media' ], responseHeaders: [ { header: 'content-length' } ] },
+});
+chrome.webNavigation.onBeforeNavigate.addListener(async details => {
     if ( details.frameId !== 0 || details.tabId < 0 || details.documentLifecycle === 'prerender' ) { return; }
-    endAllowance(details.tabId);
-    setStopped(details.tabId, 0);
+    const map = await allowances();
+    const id = map.get(details.tabId);
+    if ( id === undefined ) { return; }
+    suspended.set(details.tabId, id);
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ id ] }).catch(( ) => {});
+});
+chrome.webNavigation.onErrorOccurred.addListener(async details => {
+    if ( details.frameId !== 0 || details.tabId < 0 || details.documentLifecycle === 'prerender' ) { return; }
+    const id = suspended.get(details.tabId);
+    if ( id === undefined ) { return; }
+    suspended.delete(details.tabId);
+    if ( (await allowances()).get(details.tabId) !== id ) { return; }
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ id ], addRules: [ allowRule(id, details.tabId) ] }).catch(( ) => {});
 });
 chrome.webNavigation.onCommitted.addListener(details => {
     if ( details.frameId !== 0 || details.tabId < 0 || details.documentLifecycle !== 'active' ) { return; }
+    suspended.delete(details.tabId);
     endAllowance(details.tabId);
+    setStopped(details.tabId, 0);
 });
-chrome.tabs.onRemoved.addListener(tabId => { endAllowance(tabId); setStopped(tabId, 0); });
+chrome.tabs.onRemoved.addListener(tabId => { suspended.delete(tabId); endAllowance(tabId); setStopped(tabId, 0); });
 
 // ---- context menu ----------------------------------------------------------------
 

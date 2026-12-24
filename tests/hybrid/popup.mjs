@@ -73,6 +73,13 @@ try {
         report.hiddenElements = { counted, inPage, badge };
         check('hidden-element-count-on-the-cosmetic-switch', counted >= 1 && counted <= inPage && badge === String(counted), JSON.stringify(report.hiddenElements));
         await panel.mouse.move(2, 2);
+        // What is remembered for the count does not pile up as the tab goes from page to page.
+        const sizeOf = async ( ) => (await sw()).evaluate(t => hybridCosmeticCount.state()[t], tabId);
+        const s1 = await sizeOf();
+        for ( let i = 0; i < 4; i++ ) { await visit(); }
+        const s2 = await sizeOf();
+        report.hiddenElements.kept = { s1, s2 };
+        check('sheets-of-earlier-documents-are-forgotten', s1 !== undefined && s2 !== undefined && s2.docs <= s1.docs && s2.size <= s1.size * 1.2 && s2.over === false, JSON.stringify({ s1, s2 }));
     }
 
     // Firewall: block third-party scripts on this site, through the panel itself.
@@ -169,6 +176,9 @@ try {
         await page.bringToFront();
         await visit();
         const tid = await (await sw()).evaluate(async u => (await chrome.tabs.query({})).find(t => t.url === u)?.id, spec.page);
+        // A page's message starts the background script and keeps it for 30 seconds:
+        // only a page older than that can have had its sheets go to an earlier run.
+        await sleep(27000);
         const cdp = await context.browser().newBrowserCDPSession();
         const { targetInfos } = await cdp.send('Target.getTargets');
         const worker = targetInfos.find(t => t.type === 'service_worker' && t.url.includes(l.extensionId ?? 'chrome-extension://'));
