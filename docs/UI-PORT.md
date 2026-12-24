@@ -9,14 +9,18 @@
 | 彈出面板 | `popup-fenix.html/js/css` | `hybrid/popup-sw.js` | 完成（0.5.1） |
 | 每個網站的開關 | 同上（`#extraTools`） | `hybrid/switches.js`、`switches-sw.js`、規則儲存（`dynrules-sw.js`） | 完成（0.5.2） |
 | Dashboard 外框 | `dashboard.html/js` | `hybrid/dashboard-sw.js` | 完成（0.5.2） |
-| 我的規則 | `dyna-rules.html/js` | 規則儲存（暫時／永久，防火牆＋開關） | 完成（0.5.2） |
+| 我的規則 | `dyna-rules.html/js` | 規則儲存（暫時／永久，防火牆＋開關＋網址規則） | 完成（0.5.2）；網址規則 0.5.5（noop 不支援） |
 | 信任的網站 | `whitelist.html/js` | uBO Lite 的「不過濾」清單 | 完成（0.5.2），只接受主機名稱 |
 | 設定 | `settings.html/js` | `hybrid/settings-sw.js`、開關的 `*` 預設、uBO Lite 的徽章設定 | 完成（0.5.2），無對應者隱藏 |
 | 過濾清單 | `3p-filters.html/js` | 頁面端轉接層 `hybrid/ubo/hybrid-adapter.js` → uBO Lite 自己的訊息（ruleset 啟用、匯入清單） | 完成（0.5.2） |
 | 我的過濾規則 | `1p-filters.html/js` | 同上 → uBO Lite 的使用者規則（sandbox），由它在擴充功能內編譯 | 完成（0.5.2）；外觀規則與 scriptlet 需「允許使用者指令碼」 |
 | 關於 | `about.html/js` | 版本資訊＋非官方聲明 | 完成（0.5.2） |
 | 備份／還原／重設 | `settings.js` | `dashboard-sw.js` ＋轉接層 | 完成（0.5.2）；可還原原版 uBO 的備份 |
-| 記錄器 | `logger-ui.html/js` | `hybrid/logger-sw.js`，資料來自診斷模組的觀察（`diag-sw.js`） | 完成（0.5.4），只有網路請求；見下方「記錄器」一節 |
+| 記錄器 | `logger-ui.html/js` | `hybrid/logger-sw.js`，資料來自診斷模組的觀察（`diag-sw.js`） | 完成（0.5.4）；0.5.5 加入網址規則對話框與外觀規則；見下方「記錄器」與「0.5.5 補上的部分」 |
+| 快速鍵、右鍵選單 | （上游 `commands.js`、`contextmenu.js` 的行為） | `hybrid/commands-sw.js` | 完成（0.5.5）；右鍵選單只有兩項 |
+| 瀏覽器隱私設定 | `settings.html` 的兩個選項 | `hybrid/privacy-sw.js` | 完成（0.5.5），預設關閉 |
+| 外觀過濾開關上的數字 | `popup-fenix.js` | `hybrid/cosmetic-count-sw.js` | 完成（0.5.5），不含程序式規則 |
+| 清單檢視 | `asset-viewer.html`（未採用） | 本專案自己的說明頁 | 套件內沒有清單原文 |
 | 支援 | `support.html` | — | 隱藏 |
 
 實作方式補充：屬於 uBO Lite 自身程式管理的狀態（啟用的 ruleset、匯入清單、使用者規則、徽章），由頁面端的轉接層把原版頁面的訊息翻成 uBO Lite 自己的訊息，讓它完整的處理流程照跑；其餘送到 `dashboard-sw.js`。建置時由進入點 HTML 出發，沿著 script／link／import／url() 把上游 `src/` 需要的檔案全部複製（目前 79 個），頁面用到的訊息文字由 uBlock Origin 的語系檔補進本套件的語系。
