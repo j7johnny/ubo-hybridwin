@@ -1,206 +1,212 @@
 {
-  "schema": 1,
-  "asOf": "2026-12-24",
-  "reference": "Firefox + official uBlock Origin 1.78.0",
-  "note": "Status covers only the cases that were actually run. 'untested' is not 'pass'. Counts are cases, not a compatibility percentage.",
-  "features": [
-    {
-      "id": "F01",
-      "name": "Static network rules and exceptions",
-      "priority": "P0",
-      "status": "partial",
-      "tests": [
-        "DIFF-02 network",
-        "DIFF-02 navigation",
-        "REAL-01"
-      ],
-      "evidence": "docs/PHASE3B-REPORT.md",
-      "remaining": [
-        "entity-domain rules race with the first page load",
-        "negated entity conditions (196 filters) not handled",
-        "redirect/regex entity templates skipped (20)"
-      ]
-    },
-    {
-      "id": "F02",
-      "name": "List sync, custom subscriptions, My Filters",
-      "priority": "P0",
-      "status": "partial",
-      "tests": [
-        "PRODUCT-01",
-        "PRODUCT-03",
-        "H1-RELOAD",
-        "HYB-DASH-01"
-      ],
-      "evidence": "docs/PRODUCT-REPORT.md",
-      "remaining": [
-        "built-in lists change only with a new build",
-        "imported lists are fetched and refreshed in the extension (cosmetic filters and scriptlets need Allow User Scripts)",
-        "no scheduled builds yet"
-      ]
-    },
-    {
-      "id": "F03",
-      "name": "Cosmetic filtering, picker, trusted sites",
-      "priority": "P0",
-      "status": "partial",
-      "tests": [
-        "DIFF-02 cosmetic",
-        "HYB-DYN-02 trusted-site checks",
-        "HYB-SWITCH-01"
-      ],
-      "evidence": "docs/PHASE3B-REPORT.md",
-      "remaining": [
-        "picker not tested",
-        "Complete mode cost not measured"
-      ]
-    },
-    {
-      "id": "F04",
-      "name": "Popup, dashboard, zapper, import/export",
-      "priority": "P1",
-      "status": "partial",
-      "tests": [
-        "HYB-SMOKE-01",
-        "HYB-POPUP-01",
-        "HYB-SWITCH-01",
-        "HYB-DASH-01"
-      ],
-      "evidence": "docs/UI-PORT.md",
-      "remaining": [
-        "uBlock Origin popup and dashboard pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
-        "no logger, no support pane",
-        "large-media click-to-load missing"
-      ]
-    },
-    {
-      "id": "F05",
-      "name": "Procedural cosmetic filters and scriptlets",
-      "priority": "P1",
-      "status": "partial",
-      "tests": [
-        "DIFF-02 eval (scriptlet cases)",
-        "YT-01"
-      ],
-      "evidence": "docs/YOUTUBE-REPORT.md",
-      "remaining": [
-        "YouTube measured signed out from data-centre addresses only (one playable video)",
-        "userScripts path untested"
-      ]
-    },
-    {
-      "id": "F06",
-      "name": "My rules / dynamic firewall",
-      "priority": "P1",
-      "status": "partial",
-      "tests": [
-        "HYB-DYN-01",
-        "HYB-DYN-02",
-        "HYB-POPUP-01",
-        "HYB-SWITCH-01",
-        "HYB-DASH-01"
-      ],
-      "evidence": "docs/PHASE3B-REPORT.md",
-      "remaining": [
-        "URL rules unsupported",
-        "party decided by initiator frame, not tab"
-      ]
-    },
-    {
-      "id": "F07",
-      "name": "Logger, tab/frame context",
-      "priority": "P1",
-      "status": "partial",
-      "tests": [
-        "HYB-SHADOW-01",
-        "REAL-01"
-      ],
-      "evidence": "docs/PHASE2-REPORT.md",
-      "remaining": [
-        "diagnostics log is not uBO's logger",
-        "static network block/allow only"
-      ]
-    },
-    {
-      "id": "F08",
-      "name": "Strict blocking, popup, popunder",
-      "priority": "P1",
-      "status": "partial",
-      "tests": [
-        "DIFF-02 navigation"
-      ],
-      "evidence": "docs/PHASE3B-REPORT.md",
-      "remaining": [
-        "popup/popunder untested"
-      ]
-    },
-    {
-      "id": "F09",
-      "name": "HTML filtering, headers, CSP, redirect, media",
-      "priority": "P2",
-      "status": "partial",
-      "tests": [
-        "DIFF-02 eval (CSP, redirect resources, HTML filtering)",
-        "DIFF-02 network-url (removeparam)"
-      ],
-      "evidence": "docs/PHASE3B-REPORT.md",
-      "remaining": [
-        "HTML filtering impossible in an extension (needs proxy)",
-        "EVAL-003: reference did not apply a CSP filter that Hybrid applies; cause unknown"
-      ]
-    },
-    {
-      "id": "F10",
-      "name": "CNAME, IP, DNS",
-      "priority": "P2",
-      "status": "unsupported",
-      "tests": [
-        "PROBE-01"
-      ],
-      "evidence": "docs/PHASE0B-REPORT.md",
-      "remaining": [
-        "no dns API in Chrome"
-      ]
-    },
-    {
-      "id": "F11",
-      "name": "WebRTC, service worker, cache",
-      "priority": "P2",
-      "status": "untested",
-      "tests": [],
-      "evidence": "",
-      "remaining": []
-    },
-    {
-      "id": "F12",
-      "name": "Arbitrary synchronous network interception",
-      "priority": "P1",
-      "status": "unsupported",
-      "tests": [
-        "PROBE-01",
-        "HYB-ENTITY-01 first-visit measurements"
-      ],
-      "evidence": "docs/PHASE3-REPORT.md",
-      "remaining": [
-        "architectural limit of MV3"
-      ]
-    },
-    {
-      "id": "P01",
-      "name": "Windows package: install, tray, update, rollback, comparison, uninstall",
-      "priority": "P0",
-      "status": "partial",
-      "tests": [
-        "PRODUCT-01",
-        "PRODUCT-02",
-        "PRODUCT-03"
-      ],
-      "evidence": "docs/PRODUCT-REPORT.md",
-      "remaining": [
-        "not yet run on the user's machine",
-        "tray icon appearance and Firefox comparison launch not observed",
-        "no code signing"
-      ]
-    }
-  ]
+ "schema": 1,
+ "asOf": "2026-12-25",
+ "reference": "Firefox + official uBlock Origin 1.78.0",
+ "note": "Status covers only the cases that were actually run. 'untested' is not 'pass'. Counts are cases, not a compatibility percentage.",
+ "features": [
+  {
+   "id": "F01",
+   "name": "Static network rules and exceptions",
+   "priority": "P0",
+   "status": "partial",
+   "tests": [
+    "DIFF-02 network",
+    "DIFF-02 navigation",
+    "REAL-01"
+   ],
+   "evidence": "docs/PHASE3B-REPORT.md",
+   "remaining": [
+    "entity-domain rules race with the first page load",
+    "negated entity conditions (196 filters) not handled",
+    "redirect/regex entity templates skipped (20)"
+   ]
+  },
+  {
+   "id": "F02",
+   "name": "List sync, custom subscriptions, My Filters",
+   "priority": "P0",
+   "status": "partial",
+   "tests": [
+    "PRODUCT-01",
+    "PRODUCT-03",
+    "H1-RELOAD",
+    "HYB-DASH-01",
+    "HYB-LIVE-01",
+    "YT-01"
+   ],
+   "evidence": "docs/LIVE-LISTS.md",
+   "remaining": [
+    "built-in lists change only with a new build",
+    "official quick fixes followed in the extension (live list, every 12 h; needs Allow User Scripts); other official lists are not followed live",
+    "imported lists are fetched and refreshed in the extension",
+    "no scheduled builds yet"
+   ]
+  },
+  {
+   "id": "F03",
+   "name": "Cosmetic filtering, picker, trusted sites",
+   "priority": "P0",
+   "status": "partial",
+   "tests": [
+    "DIFF-02 cosmetic",
+    "HYB-DYN-02 trusted-site checks",
+    "HYB-SWITCH-01"
+   ],
+   "evidence": "docs/PHASE3B-REPORT.md",
+   "remaining": [
+    "picker not tested",
+    "Complete mode cost not measured"
+   ]
+  },
+  {
+   "id": "F04",
+   "name": "Popup, dashboard, zapper, import/export",
+   "priority": "P1",
+   "status": "partial",
+   "tests": [
+    "HYB-SMOKE-01",
+    "HYB-POPUP-01",
+    "HYB-SWITCH-01",
+    "HYB-DASH-01",
+    "HYB-UNIT-01"
+   ],
+   "evidence": "docs/UI-PORT.md",
+   "remaining": [
+    "uBlock Origin popup and dashboard pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
+    "no logger, no support pane",
+    "large-media click-to-load missing (tried, see docs/UI-PORT.md)",
+    "no-cosmetic-filtering switch does not cover cosmetic filters delivered as user scripts",
+    "popup layout checked in a headed Chromium only, not on the user's Chrome"
+   ]
+  },
+  {
+   "id": "F05",
+   "name": "Procedural cosmetic filters and scriptlets",
+   "priority": "P1",
+   "status": "partial",
+   "tests": [
+    "DIFF-02 eval (scriptlet cases)",
+    "YT-01"
+   ],
+   "evidence": "docs/YOUTUBE-REPORT.md",
+   "remaining": [
+    "YouTube measured signed out from data-centre addresses only (one playable video)",
+    "userScripts path untested"
+   ]
+  },
+  {
+   "id": "F06",
+   "name": "My rules / dynamic firewall",
+   "priority": "P1",
+   "status": "partial",
+   "tests": [
+    "HYB-DYN-01",
+    "HYB-DYN-02",
+    "HYB-POPUP-01",
+    "HYB-SWITCH-01",
+    "HYB-DASH-01"
+   ],
+   "evidence": "docs/PHASE3B-REPORT.md",
+   "remaining": [
+    "URL rules unsupported",
+    "party decided by initiator frame, not tab"
+   ]
+  },
+  {
+   "id": "F07",
+   "name": "Logger, tab/frame context",
+   "priority": "P1",
+   "status": "partial",
+   "tests": [
+    "HYB-SHADOW-01",
+    "REAL-01"
+   ],
+   "evidence": "docs/PHASE2-REPORT.md",
+   "remaining": [
+    "diagnostics log is not uBO's logger",
+    "static network block/allow only"
+   ]
+  },
+  {
+   "id": "F08",
+   "name": "Strict blocking, popup, popunder",
+   "priority": "P1",
+   "status": "partial",
+   "tests": [
+    "DIFF-02 navigation"
+   ],
+   "evidence": "docs/PHASE3B-REPORT.md",
+   "remaining": [
+    "popup/popunder untested"
+   ]
+  },
+  {
+   "id": "F09",
+   "name": "HTML filtering, headers, CSP, redirect, media",
+   "priority": "P2",
+   "status": "partial",
+   "tests": [
+    "DIFF-02 eval (CSP, redirect resources, HTML filtering)",
+    "DIFF-02 network-url (removeparam)"
+   ],
+   "evidence": "docs/PHASE3B-REPORT.md",
+   "remaining": [
+    "HTML filtering impossible in an extension (needs proxy)",
+    "EVAL-003: reference did not apply a CSP filter that Hybrid applies; cause unknown"
+   ]
+  },
+  {
+   "id": "F10",
+   "name": "CNAME, IP, DNS",
+   "priority": "P2",
+   "status": "unsupported",
+   "tests": [
+    "PROBE-01"
+   ],
+   "evidence": "docs/PHASE0B-REPORT.md",
+   "remaining": [
+    "no dns API in Chrome"
+   ]
+  },
+  {
+   "id": "F11",
+   "name": "WebRTC, service worker, cache",
+   "priority": "P2",
+   "status": "untested",
+   "tests": [],
+   "evidence": "",
+   "remaining": []
+  },
+  {
+   "id": "F12",
+   "name": "Arbitrary synchronous network interception",
+   "priority": "P1",
+   "status": "unsupported",
+   "tests": [
+    "PROBE-01",
+    "HYB-ENTITY-01 first-visit measurements"
+   ],
+   "evidence": "docs/PHASE3-REPORT.md",
+   "remaining": [
+    "architectural limit of MV3"
+   ]
+  },
+  {
+   "id": "P01",
+   "name": "Windows package: install, tray, update, rollback, comparison, uninstall",
+   "priority": "P0",
+   "status": "partial",
+   "tests": [
+    "PRODUCT-01",
+    "PRODUCT-02",
+    "PRODUCT-03"
+   ],
+   "evidence": "docs/PRODUCT-REPORT.md",
+   "remaining": [
+    "installed by the user (0.5.0), tray icon seen; update, rollback, comparison and uninstall not yet run on the user's machine",
+    "Firefox comparison launch not observed",
+    "no code signing"
+   ]
+  }
+ ]
 }

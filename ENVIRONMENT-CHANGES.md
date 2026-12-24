@@ -20,5 +20,9 @@
 | 2026-12-24 | 發布 prerelease `hybrid-0.5.0`（Windows 套件、擴充功能、`update.json`） | GitHub Release（公開） | 同左 | 使用者明確指示以 release 設定檔發布 prerelease | 在 GitHub 刪除該 Release 與標籤 | 以一般 HTTPS 下載後雜湊相符 |
 | 2026-12-24 | 發布 prerelease `hybrid-0.5.1` | GitHub Release（公開） | 同左 | 使用者指示發布 0.5.1，並授權測試期間的後續版本直接發布（D29） | 在 GitHub 刪除該 Release 與標籤 | 以一般 HTTPS 下載更新包，雜湊相符 |
 | 2026-12-24 | 使用者回報已在其主機執行 0.5.0 的安裝（`install.cmd`）並載入擴充功能，系統匣圖示出現 | 使用者主機：一個 HKCU 機碼、套件資料夾內的檔案、Windows 的系統匣圖示記錄、Chrome 設定檔內的擴充功能資料 | 如 `docs/PRODUCT.md` 第 2 節 | 使用者自行執行 | `uninstall.cmd` → `verify-clean.cmd` | 依使用者口頭回報；本工作階段無法連到該主機查證 |
+| 2026-12-24 | 發布 prerelease `hybrid-0.5.2`；分支 `claude/ui-port-2`、`claude/live-lists`，GitHub Actions 多次執行 | GitHub Release（公開）、runner | 同左 | D29（測試期間的 prerelease 可直接發布） | 在 GitHub 刪除該 Release 與標籤 | 發布後的真實更新來源測試通過 |
+| 2026-12-24 | CI（含 Windows runner）讓擴充功能向 `ublockorigin.github.io` 下載官方 quick fixes 清單；CI 第三次造訪 YouTube 公開頁面 | runner 的拋棄式瀏覽器設定檔 | 同左 | 屬 CI 測試範圍 | runner 結束即消失 | — |
+| 2026-12-25 | **GitHub 的 Windows runner** 上：新增的安裝腳本測試會重複安裝／解除安裝、把 HKCU 機碼的值暫時改指向一個測試檔、在 `data\` 內建立一個 junction、暫時移除再放回空的 `NativeMessagingHosts` 上層機碼 | 拋棄式 runner 的登錄檔與暫存資料夾 | 同左；步驟結束時檢查機碼不存在、junction 指向的檔案仍在 | 屬 CI 測試範圍 | runner 結束即消失 | CI 摘要 `product.installTwice`、`product.otherCopy`、`product.staleAndLink` |
+| （尚未發生）| 0.5.3 起，使用者執行 `install.cmd` 時，若 `HKCU\Software\Google`、`…\Google\Chrome`、`…\NativeMessagingHosts` 任一層原本不存在，會一併建立並記在 `data\install-record.json`；`uninstall.cmd` 會刪除其中已空的那幾層。使用者開啟「即時清單」後，擴充功能會每 12 小時連到 `ublockorigin.github.io` | 使用者主機：HKCU（僅上述路徑）；對外連線一個主機 | 同左 | Native Messaging 提案已核准；即時清單由使用者自行在設定頁開啟 | `uninstall.cmd`；關閉即時清單 | `verify-clean.cmd` |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。
