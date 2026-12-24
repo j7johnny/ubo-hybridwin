@@ -31,7 +31,8 @@
     "test:youtube-summary": "node tests/youtube/summarize.mjs --dir reports/youtube --out reports/youtube/summary.json",
     "test:popup": "node tests/hybrid/popup.mjs --out reports/hybrid-popup.json",
     "test:switches": "node tests/hybrid/switches.mjs --out reports/hybrid-switches.json",
-    "test:dashboard": "node tests/hybrid/dashboard.mjs --out reports/hybrid-dashboard.json"
+    "test:dashboard": "node tests/hybrid/dashboard.mjs --out reports/hybrid-dashboard.json",
+    "test:live": "node tests/hybrid/live.mjs --out reports/hybrid-live.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

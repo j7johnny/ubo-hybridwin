@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n// uBO Hybrid: refresh of lists followed between releases.\nimport '../hybrid/live-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -276,6 +276,21 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     }
     log.push(`ubo pages: ${copied.length} files copied from upstream src (${ENTRY.join(', ')}); ${used.size} message names, ${added} strings added, ${kept} already present; same name but different text in uBO Lite: ${clash.join(' ') || 'none'}`);
 }
+// 8. Lists the user imports are compiled by uBO Lite as untrusted: filters
+//    that need trust (for instance the scriptlets YouTube's quick fixes rely
+//    on) are dropped. Lists published by the uBlock Origin project itself are
+//    trusted here, as they are in uBlock Origin and as the built-in rulesets
+//    made from the same lists already are.
+edit('js/offscreen/compile-filters.js', t => replaceOnce(t,
+    '    const compiled = compileFilters(list.id, text, {\n        nativeCssHas: true,\n        trustedTokens: getTrustedTokens(),\n    });',
+    '    // uBO Hybrid: see tools/transform-hybrid.mjs, step 8.\n' +
+    '    const hybridTrusted = /^https:\\/\\/(?:ublockorigin\\.github\\.io\\/uAssets(?:CDN)?|ublockorigin\\.pages\\.dev)\\//.test(list.id);\n' +
+    '    const compiled = compileFilters(list.id, text, hybridTrusted\n' +
+    '        ? { nativeCssHas: true, trustedSource: true }\n' +
+    '        : { nativeCssHas: true, trustedTokens: getTrustedTokens() });',
+    'js/offscreen/compile-filters.js'));
+log.push('imported lists: lists published at ublockorigin.github.io/uAssets and ublockorigin.pages.dev are compiled as trusted');
+
 log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 
 // 7. Default filtering mode: Complete, so that generic cosmetic filters apply

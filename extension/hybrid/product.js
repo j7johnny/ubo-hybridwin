@@ -7,6 +7,13 @@ const STR = {
         liteTitle: 'Filtering mode and uBO Lite settings', liteDefaultMode: 'Default filtering mode: ', liteDashboard: 'Open uBO Lite’s own settings page',
         mode0: 'No filtering', mode1: 'Basic (network rules only)', mode2: 'Optimal (+ scriptlets, specific hiding)', mode3: 'Complete (+ generic hiding)',
         liteHelp: 'The filtering mode decides how much of each ruleset is applied on a site; the popup panel can change it per site. uBO Lite’s own settings page has the remaining options of the underlying extension (strict blocking, automatic reload, its developer tools).',
+        liveTitle: 'Live list: uBlock Origin quick fixes',
+        liveQuickFixes: 'Let the extension follow the official “quick fixes” list by itself (refreshed about every 12 hours)',
+        liveUpdate: 'Refresh now',
+        liveHelp: 'Quick fixes is the short list the uBlock Origin project changes most often, for sites such as YouTube. The built-in copy only changes with a new version of this extension. With this on, the extension downloads the list from ublockorigin.github.io, converts it itself and refreshes it on the list’s own schedule; the server sees your IP address. Most of that list consists of scriptlets, which take effect only when “Allow User Scripts” is switched on for this extension on chrome://extensions (Details). The same filters also remain in the built-in copy, so a filter the project has since removed keeps applying until the next version.',
+        liveOn: l => `On. ${l.rules?.total ?? 0} browser rules from its network filters (scriptlets and cosmetic filters are not counted here)` + (l.time?.updated ? `; fetched ${new Date(l.time.updated).toLocaleString()}` : '; not fetched yet'),
+        liveOff: 'Off.',
+        liveUS: on => on ? ' “Allow User Scripts” is on.' : ' “Allow User Scripts” is OFF: only the network filters of the list apply.',
         compTitle: 'Companion program and updates',
         compEnabled: 'Use the companion program (notification-area icon, updates, comparison browsers)',
         compAuto: 'Check for a newer version once a day (contacts GitHub; nothing is installed automatically)',
@@ -35,6 +42,13 @@ const STR = {
         liteTitle: '過濾模式與 uBO Lite 設定', liteDefaultMode: '預設過濾模式：', liteDashboard: '開啟 uBO Lite 原本的設定頁',
         mode0: '不過濾', mode1: '基本（僅網路規則）', mode2: '最佳（＋指令碼與特定隱藏）', mode3: '完整（＋通用隱藏）',
         liteHelp: '過濾模式決定每個清單在網站上套用到什麼程度；彈出面板可以針對個別網站調整。底層擴充功能的其餘選項（嚴格封鎖、自動重新載入、開發者工具）在 uBO Lite 原本的設定頁。',
+        liveTitle: '即時清單：uBlock Origin 的 quick fixes',
+        liveQuickFixes: '讓擴充功能自行追蹤官方的「quick fixes」清單（約每 12 小時更新一次）',
+        liveUpdate: '立即更新',
+        liveHelp: 'quick fixes 是 uBlock Origin 專案更動最頻繁的短清單，用來處理 YouTube 這類網站。內建的那一份只會隨擴充功能的新版本更新。開啟後，擴充功能會自行從 ublockorigin.github.io 下載這份清單、自行轉換，並依清單自己的週期更新；該伺服器會看到您的 IP 位址。這份清單大多是 scriptlet，必須先在 chrome://extensions 本擴充功能的「詳細資料」開啟「允許使用者指令碼」才會生效。內建的那一份仍然同時套用，所以官方已刪除的規則要等到下個版本才會消失。',
+        liveOn: l => `已開啟。由其中的網路規則產生 ${l.rules?.total ?? 0} 條瀏覽器規則（scriptlet 與外觀規則不計入此數）` + (l.time?.updated ? `；下載時間 ${new Date(l.time.updated).toLocaleString()}` : '；尚未下載'),
+        liveOff: '未開啟。',
+        liveUS: on => on ? '「允許使用者指令碼」已開啟。' : '「允許使用者指令碼」未開啟：只有清單中的網路規則會生效。',
         compTitle: '常駐程式與更新',
         compEnabled: '使用常駐程式（系統匣圖示、更新、對照瀏覽器）',
         compAuto: '每天檢查一次是否有新版（會連線到 GitHub；不會自動安裝）',
@@ -140,6 +154,36 @@ $('uiPopup').addEventListener('change', ev => chrome.runtime.sendMessage({ what:
 
 chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }).then(level => { if ( typeof level === 'number' ) { $('liteDefaultMode').value = String(level); } });
 $('liteDefaultMode').addEventListener('change', ev => chrome.runtime.sendMessage({ what: 'setDefaultFilteringMode', level: Number(ev.target.value) }));
+
+// Live list: uBO Lite's own imported-list machinery, pointed at the official quick fixes.
+const LIVE_URL = 'https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt';
+const lite = msg => chrome.runtime.sendMessage(msg);
+async function renderLive() {
+    const [ lists, data ] = await Promise.all([ lite({ what: 'getImportedLists' }), lite({ what: 'getOptionsPageData' }) ]);
+    const l = (lists ?? []).find(x => x.id === LIVE_URL);
+    const on = l?.enabled === true;
+    $('liveQuickFixes').checked = on;
+    $('liveUpdate').disabled = on === false;
+    $('liveState').textContent = (on ? T.liveOn(l) : T.liveOff) + (on ? ` ${T.liveUS(data?.supportsUserScripts === true)}` : '');
+}
+$('liveQuickFixes').addEventListener('change', async ev => {
+    $('liveState').textContent = T.working;
+    const data = await lite({ what: 'getOptionsPageData' });
+    if ( ev.target.checked ) {
+        await lite({ what: 'importFilterList', url: LIVE_URL });
+    } else {
+        await lite({ what: 'applyRulesets', enabledRulesets: data.enabledRulesets.filter(id => id !== LIVE_URL), toRemove: [ LIVE_URL ] });
+    }
+    setTimeout(renderLive, 1500);
+});
+$('liveUpdate').addEventListener('click', async ( ) => {
+    $('liveState').textContent = T.working;
+    // Forget when the list was last fetched, then let uBO Lite refresh what is due.
+    await lite({ what: 'hybrid:live:refresh', url: LIVE_URL });
+    setTimeout(renderLive, 4000);
+});
+renderLive();
+setInterval(renderLive, 10000);
 
 // Deep links from the popup: #note=<hostname>, #compare=<url>
 const hash = new URLSearchParams(location.hash.slice(1));

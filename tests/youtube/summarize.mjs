@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const dir = resolve(arg('dir'));
-const order = [ 'none', 'ubol', 'hybrid', 'ff-none', 'ff-ubo' ];
+const order = [ 'none', 'ubol', 'hybrid', 'hybrid-live', 'ff-none', 'ff-ubo' ];
 const runs = {};
 for ( const f of readdirSync(dir) ) {
     if ( /^run-.*\.json$/.test(f) === false ) { continue; }

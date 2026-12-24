@@ -206,6 +206,7 @@ jobs:
       - run: npm run test:popup
       - run: npm run test:switches
       - run: npm run test:dashboard
+      - run: npm run test:live
       - name: Extension with a stand-in companion (connect, compare, update, rollback)
         if: runner.os == 'Linux'
         run: npm run test:product
@@ -281,6 +282,7 @@ jobs:
       - run: npm run test:popup
       - run: npm run test:switches
       - run: npm run test:dashboard
+      - run: npm run test:live
         if: always()
       - name: Native messaging round trip (prototype host)
         if: always()
@@ -695,6 +697,7 @@ jobs:
           node tests/youtube/run.mjs --group none   --rounds "$R" --out reports/youtube/run-none.json
           node tests/youtube/run.mjs --group ubol   --rounds "$R" --ext .work/upstream/uBOL-home/chromium --out reports/youtube/run-ubol.json
           node tests/youtube/run.mjs --group hybrid --rounds "$R" --ext .work/hybrid-ext --out reports/youtube/run-hybrid.json
+          node tests/youtube/run.mjs --group hybrid-live --rounds "$R" --ext .work/hybrid-ext --out reports/youtube/run-hybrid-live.json
           node tests/youtube/run.mjs --group ff-none --rounds "$R" --out reports/youtube/run-ff-none.json
           node tests/youtube/run.mjs --group ff-ubo  --rounds "$R" --xpi .work/ref/ubo-firefox.xpi --out reports/youtube/run-ff-ubo.json
           node tests/youtube/summarize.mjs --dir reports/youtube --out reports/youtube/summary.json

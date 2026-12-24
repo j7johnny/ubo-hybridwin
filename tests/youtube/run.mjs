@@ -91,6 +91,29 @@ async function chromiumGroup() {
         const sw = await serviceWorker();
         await sw.evaluate(async () => { await hybridDiag.setEnabled(true); await hybridDiag.whenEngineReady(); });
     }
+    if ( group === 'hybrid-live' ) {
+        // Hybrid as a user would have it with the live list on: "Allow User
+        // Scripts" switched on, and the official quick-fixes list followed by
+        // the extension itself (fetched now, from the real address).
+        const LIVE_URL = 'https://ublockorigin.github.io/uAssets/filters/quick-fixes.min.txt';
+        const ui = await context.newPage();
+        await ui.goto('chrome://extensions/');
+        const extId = new URL((await serviceWorker()).url()).host;
+        const toggled = await ui.evaluate(id => new Promise(res => { chrome.developerPrivate.updateExtensionConfiguration({ extensionId: id, userScriptsAccess: true }, () => res(chrome.runtime.lastError?.message ?? 'ok')); }), extId);
+        await ui.goto(`chrome-extension://${extId}/hybrid/diag.html`);
+        await sleep(1500);
+        await ui.evaluate(url => chrome.runtime.sendMessage({ what: 'importFilterList', url }), LIVE_URL);
+        let live = null;
+        for ( let i = 0; i < 60 && live === null; i++ ) {
+            await sleep(1000);
+            live = ((await ui.evaluate(() => chrome.runtime.sendMessage({ what: 'getImportedLists' }))) ?? []).find(l => l.id === LIVE_URL && l.time?.updated) ?? null;
+        }
+        const data = await ui.evaluate(() => chrome.runtime.sendMessage({ what: 'getOptionsPageData' }));
+        const scripts = await (await serviceWorker()).evaluate(async () => (await chrome.userScripts?.getScripts?.() ?? []).map(s => `${s.id}:${s.world}:${(s.matches ?? []).length}`));
+        report.live = { userScriptsSwitch: toggled, supportsUserScripts: data?.supportsUserScripts ?? null, list: live ? { name: live.name, filters: live.filters, rules: live.rules, expires: live.expires, fetched: new Date(live.time.updated).toISOString() } : null, userScripts: scripts };
+        await ui.close();
+        await sleep(4000);
+    }
     let page = null;
     let net = null;
     const drive = {
@@ -236,5 +259,5 @@ try {
 }
 report.finishedAt = new Date().toISOString();
 writeFileSync(out, JSON.stringify(report, null, 1));
-console.log(`SUMMARY yt.${group}.run: ${JSON.stringify({ browser: report.browser?.version ?? null, extension: report.extension, visits: report.visits.length, errors: report.visits.filter(v => v.error).length, lists: report.lists?.after ?? report.lists ?? null, fatal: report.error ?? null })}`);
+console.log(`SUMMARY yt.${group}.run: ${JSON.stringify({ browser: report.browser?.version ?? null, extension: report.extension, live: report.live ?? undefined, visits: report.visits.length, errors: report.visits.filter(v => v.error).length, lists: report.lists?.after ?? report.lists ?? null, fatal: report.error ?? null })}`);
 process.exit(0);
