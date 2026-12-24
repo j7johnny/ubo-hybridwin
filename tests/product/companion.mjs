@@ -159,13 +159,13 @@ try {
     await page.close();
 
     if ( mode === 'package' ) {
-        // Another program holds one of the extension's files open, so it cannot be
-        // replaced. The update must fail, say so, and leave a mark; the next attempt
+        // Another program holds one of the extension's files open (others may read it,
+        // not write it), so it cannot be replaced. The update must fail, say so, and leave a mark; the next attempt
         // (below) must then apply everything, and rolling back must still give the
         // version from before, not a mix.
         const locked = join(extDir, 'hybrid', 'diag.css');
         const holder = spawn('powershell', [ '-NoProfile', '-Command',
-            `$f = [IO.File]::Open('${locked.replace(/'/g, "''")}', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null; $f.Close()` ],
+            `$f = [IO.File]::Open('${locked.replace(/'/g, "''")}', 'Open', 'Read', 'Read'); [Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null; $f.Close()` ],
             { stdio: [ 'pipe', 'pipe', 'ignore' ] });
         const held = await new Promise(done => { holder.stdout.once('data', ( ) => done(true)); holder.once('exit', ( ) => done(false)); setTimeout(( ) => done(false), 30000); });
         const failed = held ? await call('applyUpdate').then(r => `applied=${r.applied}`, e => String(e)) : 'the file could not be locked';
@@ -173,7 +173,7 @@ try {
         const exited = new Promise(done => holder.once('exit', done));
         try { holder.stdin.end('\n'); } catch { /* already gone */ }
         await Promise.race([ exited, sleep(10000) ]);
-        check('update-that-cannot-replace-a-file-fails-and-is-marked', held && failed.startsWith('applied=') === false && marked && versionOnDisk() === startVersion, `${failed} marked=${marked}`);
+        check('update-that-cannot-replace-a-file-fails-and-is-marked', held && failed.startsWith('applied=') === false && marked && versionOnDisk() === startVersion, `marked=${marked} onDisk=${versionOnDisk()} ${failed}`);
     }
     const applied = await call('applyUpdate');
     if ( mode === 'package' ) { check('next-attempt-completes-the-update', applied.applied === true && existsSync(join(pkg, 'data', 'update-in-progress')) === false, JSON.stringify(applied)); }
