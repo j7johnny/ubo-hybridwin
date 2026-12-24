@@ -62,6 +62,18 @@ try {
     check('domains-listed-with-counts', hosts.includes('doubleclick.net') && d0.hostnameDict['securepubads.g.doubleclick.net']?.domain === 'doubleclick.net' && d0.hostnameDict['securepubads.g.doubleclick.net'].counts.blocked.any > 0 && hosts.includes('fixture-site.test'), hosts.join(',').slice(0, 300));
     check('blocked-requests-agree-with-fixture', seen.has(url('NET-003')) === false && seen.has(THIRD_PARTY_SCRIPT));
     check('hybrid-mode-control-present', await panel.evaluate(() => document.querySelector('#hybridMode select')?.value) === String(d0.hybridMode), `mode=${d0.hybridMode}`);
+    // The number on the "no cosmetic filtering" switch: what the cosmetic filters match
+    // in the page, counted when the pointer comes over the switch (as upstream).
+    {
+        const inPage = await page.evaluate(() => [ ...document.querySelectorAll('body *') ].filter(e => getComputedStyle(e).display === 'none' && e.matches('script, style, noscript, link, meta, title, template') === false && e.parentElement.closest('[hidden]') === null && getComputedStyle(e.parentElement).display !== 'none').length);
+        const counted = await (await sw()).evaluate(t => hybridPopup.handle({ what: 'getHiddenElementCount', tabId: t }), tabId);
+        await panel.hover('#no-cosmetic-filtering').catch(() => {});
+        await panel.waitForFunction(() => /^\d+$/.test(document.querySelector('#no-cosmetic-filtering .fa-icon-badge')?.textContent ?? ''), null, { timeout: 5000 }).catch(() => {});
+        const badge = await panel.evaluate(() => document.querySelector('#no-cosmetic-filtering .fa-icon-badge')?.textContent);
+        report.hiddenElements = { counted, inPage, badge };
+        check('hidden-element-count-on-the-cosmetic-switch', counted >= 1 && counted <= inPage && badge === String(counted), JSON.stringify(report.hiddenElements));
+        await panel.mouse.move(2, 2);
+    }
 
     // Firewall: block third-party scripts on this site, through the panel itself.
     await panel.click('#moreButton').catch(() => {});
@@ -151,6 +163,23 @@ try {
     } else {
         report.realPopup = 'not checked (headless)';
     }
+    // A page that was loaded before the background script (re)started has no
+    // record of its style sheets: the count is "unknown" (-1, shown as "?"), not zero.
+    {
+        await page.bringToFront();
+        await visit();
+        const tid = await (await sw()).evaluate(async u => (await chrome.tabs.query({})).find(t => t.url === u)?.id, spec.page);
+        const cdp = await context.browser().newBrowserCDPSession();
+        const { targetInfos } = await cdp.send('Target.getTargets');
+        const worker = targetInfos.find(t => t.type === 'service_worker' && t.url.includes(l.extensionId ?? 'chrome-extension://'));
+        const closed = worker ? await cdp.send('Target.closeTarget', { targetId: worker.targetId }).then(r => r.success !== false, e => String(e).slice(0, 100)) : 'no target';
+        await cdp.detach().catch(() => {});
+        await sleep(1500);
+        const after = await (await sw()).evaluate(async t => ({ recorded: hybridCosmeticCount.state()[t] !== undefined, count: await hybridCosmeticCount.count(t) }), tid).catch(e => ({ error: String(e).slice(0, 200) }));
+        report.hiddenElementsAfterRestart = { closed, ...after };
+        check('hidden-element-count-unknown-after-a-restart', after.recorded === false && after.count === -1, JSON.stringify(report.hiddenElementsAfterRestart));
+    }
+
 } catch (e) {
     report.error = String(e?.stack ?? e).slice(0, 1200);
 } finally {

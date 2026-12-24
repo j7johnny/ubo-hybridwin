@@ -20,6 +20,7 @@ import { domainOf, hostnameOf, loadPSL, newCounts, pageTotals as totals, pages, 
 import { SWITCH_NAMES } from './switches.js';
 import { getUboSettings, setUboSetting } from './settings-sw.js';
 import { openLogger } from './logger-sw.js';
+import { hiddenElementCount } from './cosmetic-count-sw.js';
 
 const KEY_PREVMODE = 'hybrid.popup.prevMode';
 const FIREWALL_TYPES = [ '*', 'image', '3p', 'inline-script', '1p-script', '3p-script', '3p-frame' ];
@@ -213,7 +214,8 @@ const handlers = {
         }).catch(( ) => [ { result: 0 } ]);
         return r?.result ?? 0;
     },
-    getHiddenElementCount: async ( ) => 0,
+    // The number on the "no cosmetic filtering" switch (asked for when the pointer is over it).
+    getHiddenElementCount: async request => hiddenElementCount(request.tabId),
     dismissUnprocessedRequest: async ( ) => {},
     launchReporter: async ( ) => {},
     // The power button. Turning filtering back on restores the mode the site had before.

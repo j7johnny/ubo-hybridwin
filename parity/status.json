@@ -78,9 +78,9 @@
     "large media: no per-element click-to-load; \"Temporarily allow large media elements\" in the context menu instead",
     "context menu: no \"Subscribe to filter list\", \"View source\", \"Block element in frame\"; \"Block element…\" does not start from the element under the pointer",
     "browser privacy settings (pre-fetching, hyperlink auditing) off by default, uBlock Origin has them on",
-    "hidden-element count not shown",
     "popup layout checked in a headed Chromium only, not on the user's Chrome",
-    "no support pane, no cloud storage"
+    "no support pane, no cloud storage",
+    "hidden-element count does not include what procedural filters hide"
    ]
   },
   {
