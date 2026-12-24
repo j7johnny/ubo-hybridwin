@@ -25,7 +25,10 @@
     "test:native": "node tests/native/roundtrip.mjs --out reports/native.json",
     "test:dynrules": "node tests/hybrid/dynrules.mjs --out reports/hybrid-dynrules.json",
     "test:dynrules-ext": "node tests/hybrid/dynrules-ext.mjs --out reports/hybrid-dynrules-ext.json",
-    "test:realsites-compare": "node tests/realsites/compare-groups.mjs --ubol .work/upstream/uBOL-home/chromium --out reports/realsites-compare.json"
+    "test:realsites-compare": "node tests/realsites/compare-groups.mjs --ubol .work/upstream/uBOL-home/chromium --out reports/realsites-compare.json",
+    "test:product": "node tests/product/companion.mjs --mode standin --out reports/product-companion.json",
+    "test:removal": "node tests/product/removal.mjs --out reports/product-removal.json",
+    "test:youtube-summary": "node tests/youtube/summarize.mjs --dir reports/youtube --out reports/youtube/summary.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

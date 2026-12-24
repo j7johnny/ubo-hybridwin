@@ -26,6 +26,43 @@
         <span id="dynState" class="status"></span>
     </div>
 </section>
+<section id="companion">
+    <h2 data-p="compTitle"></h2>
+    <p class="status" id="compState"></p>
+    <div class="controls">
+        <label><input type="checkbox" id="compEnabled"> <span data-p="compEnabled"></span></label>
+        <label><input type="checkbox" id="compAuto"> <span data-p="compAuto"></span></label>
+    </div>
+    <div class="controls">
+        <button id="compCheck" type="button" data-p="compCheck"></button>
+        <button id="compApply" type="button" data-p="compApply" hidden></button>
+        <button id="compRollback" type="button" data-p="compRollback"></button>
+        <span id="compUpdate" class="status"></span>
+    </div>
+    <p class="status" data-p="compHelp"></p>
+</section>
+<section id="compare">
+    <h2 data-p="cmpTitle"></h2>
+    <p class="status" data-p="cmpHelp"></p>
+    <div class="controls">
+        <input type="url" id="cmpUrl" placeholder="https://">
+        <button id="cmpUbol" type="button" data-p="cmpUbol"></button>
+        <button id="cmpFirefox" type="button" data-p="cmpFirefox"></button>
+        <span id="cmpState" class="status"></span>
+    </div>
+</section>
+<section id="notes">
+    <h2 data-p="noteTitle"></h2>
+    <p class="status" data-p="noteHelp"></p>
+    <div class="controls">
+        <input type="text" id="noteHost" data-p-placeholder="noteHost">
+        <input type="text" id="noteText" data-p-placeholder="noteText">
+        <button id="noteAdd" type="button" data-p="noteAdd"></button>
+        <button id="noteExport" type="button" data-p="noteExport"></button>
+        <button id="noteClear" type="button" data-p="noteClear"></button>
+    </div>
+    <ul id="noteList" class="notes"></ul>
+</section>
 <h2 data-t="diagTitle"></h2>
 <section class="controls">
     <label><input type="checkbox" id="enabled"> <span data-t="enable"></span></label>
@@ -60,5 +97,6 @@
     <tbody id="rows"></tbody>
 </table>
 <script src="diag.js" type="module"></script>
+<script src="product.js" type="module"></script>
 </body>
 </html>

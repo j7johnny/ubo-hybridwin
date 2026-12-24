@@ -40,7 +40,7 @@ edit('manifest.json', text => {
     m.short_name = brand.shortName;
     m.author = brand.author;
     m.homepage_url = brand.homepage;
-    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback', 'webNavigation' ] ) {
+    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback', 'webNavigation', 'nativeMessaging' ] ) {
         if ( m.permissions.includes(p) === false ) { m.permissions.push(p); }
     }
     return JSON.stringify(m, null, 2) + '\n';
@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -120,6 +120,14 @@ edit('dashboard.html', t => replaceOnce(t,
     '</div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
     '</div>\n        <div class="liul">\n            <div class="li"><a href="hybrid/diag.html" target="_blank">Hybrid settings: My rules, entity rules, diagnostics</a></div>\n        </div>\n        <div class="liul">\n            <div class="li">Copyright (c) Raymond Hill 2014-present</div>',
     'dashboard.html'));
+edit('popup.html', t => replaceOnce(replaceOnce(t,
+    '</main>',
+    '    <div id="hybridTools"></div>\n</main>',
+    'popup.html'),
+    '<script src="js/popup.js" type="module"></script>',
+    '<script src="js/popup.js" type="module"></script>\n<script src="hybrid/popup-extra.js" type="module"></script>',
+    'popup.html'));
+edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybridTools { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; font-size: 12px; }\n#hybridTools button { font: inherit; padding: 3px 8px; border: 1px solid var(--border-2, #8884); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }\n#hybridTools .hybridStatus { flex-basis: 100%; opacity: 0.8; }\n`);
 log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 
 // 7. Default filtering mode: Complete, so that generic cosmetic filters apply

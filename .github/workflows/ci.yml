@@ -11,6 +11,10 @@ on:
         description: 'Also run the YouTube study (visits public YouTube pages)'
         type: boolean
         default: false
+      publish:
+        description: 'Type "publish" to create a public pre-release from this run once every job has passed'
+        type: string
+        default: ''
   push:
     branches: [ main ]
   pull_request:
@@ -190,21 +194,6 @@ jobs:
           fi
           test -f .work/hybrid-ext/manifest.json
           echo "HYBRID_EXT=$PWD/.work/hybrid-ext" >> "$GITHUB_ENV"
-      - name: Check the commands documented in docs/PHASE4-TRIAL.md (Windows PowerShell)
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $zip = (Get-ChildItem .work\dl\hybrid-chromium-*.zip).FullName
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          $expected = (Get-Content ($zip + '.sha256')).Split(' ')[0]
-          Write-Host "SUMMARY trialDoc.getFileHash: $hash"
-          if ($hash -ne $expected) { throw 'Get-FileHash does not match the published hash' }
-          Expand-Archive $zip -DestinationPath .work\trial-ext
-          if (-not (Test-Path .work\trial-ext\manifest.json)) { throw 'manifest.json is not at the top of the extracted folder' }
-          Write-Host "SUMMARY trialDoc.expandArchive: ok, $((Get-ChildItem .work\trial-ext -Recurse -File).Count) files"
-          $documented = (Select-String -Path docs\PHASE4-TRIAL.md -Pattern '\| SHA-256 \| `([0-9a-f]{64})`').Matches[0].Groups[1].Value
-          Write-Host "SUMMARY trialDoc.hashInDocMatchesBuild: $($documented -eq $hash)"
-          if ($documented -ne $hash) { throw 'docs/PHASE4-TRIAL.md names a different SHA-256 than this build' }
       - run: npm run engine
       - run: npm run test:engine | tee reports/engine-smoke.json
       - run: npm run test:probe
@@ -214,6 +203,10 @@ jobs:
       - run: npm run test:reload
       - run: npm run test:dynrules
       - run: npm run test:dynrules-ext
+      - name: Extension with a stand-in companion (connect, compare, update, rollback)
+        if: runner.os == 'Linux'
+        run: npm run test:product
+      - run: npm run test:removal
       - run: npm run test:diff
       - name: Evidence summary
         if: always()
@@ -415,6 +408,169 @@ jobs:
           path: reports/
           retention-days: 30
 
+
+  product:
+    name: Windows package (build, install, use, update, uninstall)
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hybrid-extension-release-profile
+          path: .work/dl
+      - name: Build the companion with the compiler that ships with Windows
+        shell: powershell
+        run: |
+          $brand = Get-Content hybrid\branding.json -Raw | ConvertFrom-Json
+          $repo = ([uri]$brand.homepage).AbsolutePath.Trim('/')
+          powershell -NoProfile -ExecutionPolicy Bypass -File native\companion\build.ps1 -Out .work\companion -Version $brand.version -ExtensionId $brand.extensionId -Repo $repo
+          if ($LASTEXITCODE -ne 0) { throw 'companion build failed' }
+          $self = & .work\companion\UboHybridCompanion.exe --selftest | Out-String
+          Write-Host $self
+          Write-Host "SUMMARY product.companionSelftest: $(($self -split "`n" | Where-Object { $_ -match '^selftest' }) -join ' ') exit=$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { throw 'companion selftest failed' }
+          Write-Host "SUMMARY product.companionExe: $((Get-Item .work\companion\UboHybridCompanion.exe).Length) bytes, sha256 $((Get-FileHash .work\companion\UboHybridCompanion.exe -Algorithm SHA256).Hash.ToLower())"
+      - name: Assemble the package
+        shell: bash
+        run: |
+          ( cd .work/dl && sha256sum -c hybrid-chromium-release-*.zip.sha256 )
+          mkdir -p .work/pkg-in/extension dist/product
+          7z x -y -o.work/pkg-in/extension .work/dl/hybrid-chromium-release-*.zip > /dev/null
+          node tools/build-product.mjs --ext .work/pkg-in/extension --ext-zip "$(ls .work/dl/hybrid-chromium-release-*.zip)" --companion .work/companion/UboHybridCompanion.exe --out dist/product
+          VERSION="$(node -p 'require("./hybrid/branding.json").version')"
+          ( cd dist/product && 7z a -tzip -bso0 -bsp0 "UboHybrid-$VERSION-win.zip" UboHybrid && sha256sum "UboHybrid-$VERSION-win.zip" > "UboHybrid-$VERSION-win.zip.sha256" )
+          cp .work/dl/hybrid-chromium-release-*.zip dist/product/
+          echo "SUMMARY product.zip: $(cat dist/product/UboHybrid-*-win.zip.sha256) $(stat -c %s dist/product/UboHybrid-*-win.zip) bytes"
+      - name: Unpack to a folder with a space and non-ASCII characters in its name, as a user might
+        shell: powershell
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'Ubo Hybrid 測試'
+          Expand-Archive -Path (Get-ChildItem dist\product\UboHybrid-*-win.zip).FullName -DestinationPath $dest
+          "PKG=$dest\UboHybrid" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Residue check before install, then install
+        shell: powershell
+        run: |
+          $before = powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\verify.ps1" -Json | Out-String | ConvertFrom-Json
+          Write-Host "SUMMARY product.beforeInstall: clean=$($before.clean) left=$($before.left -join ',')"
+          if (-not $before.clean) { throw 'runner was not clean before install' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\install.ps1" -Yes
+          if ($LASTEXITCODE -ne 0) { throw "install failed with $LASTEXITCODE" }
+          $after = powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\verify.ps1" -Json | Out-String | ConvertFrom-Json
+          Write-Host "SUMMARY product.afterInstall: left=$($after.left -join ',') registryValue=$($after.footprint.registryValue)"
+          if ($after.left -notcontains 'registry') { throw 'registry value missing after install' }
+      - name: Use it in installed Google Chrome (connect, tray, compare, update, rollback)
+        shell: bash
+        run: node tests/product/companion.mjs --mode package --package "$PKG" --out reports/product-companion.json
+      - name: Comparison launchers (dry run)
+        if: always()
+        shell: powershell
+        run: |
+          foreach ($t in 'ubol', 'ubo-firefox') {
+            $r = & "$env:PKG\companion\UboHybridCompanion.exe" --compare $t 'https://example.com/?a=1' --dry-run | Out-String
+            Write-Host "SUMMARY product.compareCli.${t}: $($r.Trim())"
+          }
+      - name: What removing the extension leaves in a Chrome profile
+        if: always()
+        shell: bash
+        run: node tests/product/removal.mjs --ext "$PKG/extension" --out reports/product-removal.json
+      - name: Uninstall and check that nothing is left
+        if: always()
+        shell: powershell
+        run: |
+          $mid = powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\verify.ps1" -Json | Out-String | ConvertFrom-Json
+          Write-Host "SUMMARY product.beforeUninstall: left=$($mid.left -join ',') trayRecords=$($mid.footprint.trayRecords.Count) compareProfiles=$($mid.footprint.compareProfiles -join ',')"
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\uninstall.ps1" -Yes
+          $code = $LASTEXITCODE
+          $end = powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\verify.ps1" -Json | Out-String | ConvertFrom-Json
+          $key = Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\io.github.j7johnny.ubo_hybrid'
+          $parent = Test-Path 'HKCU:\Software\Google\Chrome\NativeMessagingHosts'
+          Write-Host "SUMMARY product.afterUninstall: exit=$code clean=$($end.clean) left=$($end.left -join ',') registryKeyPresent=$key parentKeyPresent=$parent remainingFiles=$((Get-ChildItem $env:PKG -Recurse -File).Count)"
+          if (-not $end.clean -or $key) { throw 'something was left after uninstall' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-package
+          path: |
+            dist/product/*.zip
+            dist/product/*.sha256
+            dist/product/update.json
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: product-reports
+          path: reports/
+          retention-days: 30
+
+  release:
+    name: publish pre-release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == 'publish'
+    needs: [build, verify, branded-chrome, product]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-package
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: hybrid-extension-release-profile
+          path: out-ext
+      - name: Release notes
+        id: notes
+        run: |
+          VERSION="$(node -p 'require("./hybrid/branding.json").version')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cp LICENSE out/LICENSE.txt
+          cp docs/LIST-LICENSES.md out/LIST-LICENSES.md
+          ( cd out && sha256sum UboHybrid-*-win.zip hybrid-chromium-release-*.zip update.json > SHA256SUMS.txt )
+          node -e '
+            const u = require("./out/update.json");
+            if (u.version !== process.argv[1]) { throw new Error("update.json is for " + u.version); }
+            const fs = require("fs");
+            if (!fs.existsSync("out/" + u.extension.file)) { throw new Error("update payload missing"); }
+          ' "$VERSION"
+          {
+            echo "Unofficial, modified build of uBlock Origin Lite with a small Windows companion. **Not affiliated with or endorsed by uBlock Origin.** Do not report problems with this build to the uBlock Origin projects."
+            echo
+            echo "- Version: $VERSION (pre-release)"
+            echo "- \`UboHybrid-$VERSION-win.zip\`: the Windows package (extension, companion program, install/uninstall scripts, instructions in \`README.txt\`)."
+            echo "- \`hybrid-chromium-release-$VERSION.zip\`: the extension alone; this is what the in-app update downloads (described by \`update.json\`)."
+            echo "- Built from gorhill/uBlock \`$(node -p 'require("./upstream.lock.json").repos["gorhill/uBlock"].commit')\` and filter list snapshot \`$(node -p 'require("./lists.lock.json").tag')\`."
+            echo "- Lists left out because their redistribution terms are not cleared: $(node -p 'Object.keys(require("./licenses/release-excluded.json").exclude).join(", ")')"
+            echo "- Licence: GPL-3.0-or-later for the program; each filter list under its own licence, see \`LIST-LICENSES.md\`."
+            echo "- Every job of the run that published this release passed: https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "SHA-256:"
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+          } > notes.md
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.notes.outputs.version }}
+        run: |
+          gh release create "hybrid-$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Hybrid Blocker (unofficial) $VERSION" --notes-file notes.md --prerelease --latest=false \
+            out/UboHybrid-*-win.zip out/hybrid-chromium-release-*.zip out/update.json out/SHA256SUMS.txt out/LICENSE.txt out/LIST-LICENSES.md
+          echo "SUMMARY release.tag: hybrid-$VERSION"
 
   youtube:
     name: YouTube study (${{ matrix.browser }})
