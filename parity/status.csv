@@ -1,9 +1,9 @@
 id,name,priority,status,tests,evidence,remaining
 "F01","Static network rules and exceptions","P0","partial","DIFF-02 network; DIFF-02 navigation; REAL-01","docs/PHASE3B-REPORT.md","entity-domain rules race with the first page load; negated entity conditions (196 filters) not handled; redirect/regex entity templates skipped (20)"
-"F02","List sync, custom subscriptions, My Filters","P0","untested","","","bundled rulesets only change with a new build; update flow not implemented (mechanism verified: H1)"
+"F02","List sync, custom subscriptions, My Filters","P0","partial","PRODUCT-01; PRODUCT-03; H1-RELOAD","docs/PRODUCT-REPORT.md","lists change only with a new build; updates are applied on request through the companion; no scheduled builds yet; custom subscriptions and My Filters untested"
 "F03","Cosmetic filtering, picker, trusted sites","P0","partial","DIFF-02 cosmetic; HYB-DYN-02 trusted-site checks","docs/PHASE3B-REPORT.md","picker not tested; Complete mode cost not measured"
 "F04","Popup, dashboard, zapper, import/export","P1","untested","HYB-SMOKE-01 (pages open without errors only)","docs/PHASE1-REPORT.md","uBO dashboard panes absent; no firewall matrix in popup"
-"F05","Procedural cosmetic filters and scriptlets","P1","partial","DIFF-02 eval (scriptlet cases)","docs/PHASE3B-REPORT.md","only set-constant and abort-on-property-read exercised; userScripts path untested"
+"F05","Procedural cosmetic filters and scriptlets","P1","partial","DIFF-02 eval (scriptlet cases); YT-01","docs/YOUTUBE-REPORT.md","YouTube measured signed out from data-centre addresses only (one playable video); userScripts path untested"
 "F06","My rules / dynamic firewall","P1","partial","HYB-DYN-01; HYB-DYN-02","docs/PHASE3B-REPORT.md","text editor only, no popup matrix; switches and URL rules unsupported; party decided by initiator frame, not tab"
 "F07","Logger, tab/frame context","P1","partial","HYB-SHADOW-01; REAL-01","docs/PHASE2-REPORT.md","diagnostics log is not uBO's logger; static network block/allow only"
 "F08","Strict blocking, popup, popunder","P1","partial","DIFF-02 navigation","docs/PHASE3B-REPORT.md","popup/popunder untested"
@@ -11,3 +11,4 @@ id,name,priority,status,tests,evidence,remaining
 "F10","CNAME, IP, DNS","P2","unsupported","PROBE-01","docs/PHASE0B-REPORT.md","no dns API in Chrome"
 "F11","WebRTC, service worker, cache","P2","untested","","",""
 "F12","Arbitrary synchronous network interception","P1","unsupported","PROBE-01; HYB-ENTITY-01 first-visit measurements","docs/PHASE3-REPORT.md","architectural limit of MV3"
+"P01","Windows package: install, tray, update, rollback, comparison, uninstall","P0","partial","PRODUCT-01; PRODUCT-02; PRODUCT-03","docs/PRODUCT-REPORT.md","not yet run on the user's machine; tray icon appearance and Firefox comparison launch not observed; no code signing"

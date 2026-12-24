@@ -146,3 +146,27 @@
   - 記憶體占用與 Complete 模式成本未量測。
   - 途中一項測試曾不穩定（信任網站與實體規則），已改為撤除信任網站上的實體規則並重測 6 次穩定。
 - 下一步由使用者決定，見對話中的建議。
+
+## 2026-12-24 — YouTube 研究與成品 0.5.0：完成，等待使用者實測
+
+- 使用者指示：以 release 設定檔發布 prerelease；核准 Native Messaging 提案；做成成品供平常的 Chrome 設定檔長期使用；提供與官方 uBO Lite／Firefox uBO 的人工對照方式；製作成品前先研究 YouTube；移除要盡可能乾淨。
+- 執行位置：GitHub Actions 與雲端容器。使用者主機未連線、未寫入。
+- CI run：51494251003（清單快照）、51495298386 與 51501205805（YouTube 第一、二輪）、51499560601／51500404962／51501504223（Windows 套件，依序修正 CI 步驟的結束碼、測試程式的複製函式）、51502800545（全部通過）。發布 run 見 `docs/PRODUCT-REPORT.md` 第 6 節。
+- 完成：
+  - 上游版本基準推進至 gorhill/uBlock `1b6e0e07`、uBOL-home `1fa52935`（2026.1223.54）、uAssets `c447bfcc`，參考組 uBO 1.78.2；清單快照 `lists-20261224-0246`。全部測試通過。
+  - YouTube 研究（`docs/YOUTUBE-REPORT.md`）：五組（Chrome 無擴充、官方 uBO Lite、Hybrid、Firefox 無擴充、Firefox uBO）× 兩個 runner。
+  - 成品套件（`docs/PRODUCT.md`、`docs/PRODUCT-REPORT.md`）：C# 常駐程式、安裝／解除安裝／殘留檢查腳本、擴充功能端整合（常駐程式、更新、回復、對照、問題記錄）、使用說明。
+  - Windows 端到端測試 PRODUCT-01：25/25。移除殘留測試 PRODUCT-02：5/5。
+  - Shadow Engine 修正：請求方法。
+- 更正先前的說法：
+  - D4「常駐程式先用 Node」改為 C#（D23）。
+  - `docs/PROPOSAL-NATIVE-MESSAGING.md` 寫「系統匣圖示另有提案」：系統匣圖示不涉及我們自己的系統變更，已併入成品；但 Windows 11 會自行為圖示寫入一筆 HKCU 記錄，已在套件說明與解除安裝流程中揭露並處理。
+  - 第一輪 YouTube 測試中 Hybrid 在 Linux 出現 108 個「多擋」，是 Shadow Engine 未取得請求方法所致，並非實際多擋。
+- 未通過 / 未知 / 未執行：
+  - 使用者主機上的安裝與長期使用：未執行。
+  - YouTube：16 部影片中 15 部對所有組別（含無擴充功能）都被 YouTube 以「請登入確認不是機器人」拒絕；有效樣本只有 1 部影片、未登入、前 40 秒。
+  - 第一輪 Windows 上官方 uBO Lite 一度無法播放，第二輪未重現，原因不明。
+  - Firefox 對照未實際啟動（只驗證參數與路徑偵測）；系統匣圖示未目視確認。
+  - 內嵌播放器在 headless 下未開始播放，無資料。
+  - 定期自動建置與發布未啟用。
+  - 記憶體占用未量測。
