@@ -115,8 +115,9 @@ const handlers = {
             tooltipsDisabled: s.tooltipsDisabled,
             uiTheme: s.uiTheme, uiAccentCustom: s.uiAccentCustom, uiAccentCustom0: s.uiAccentCustom0,
             largeMediaSize: s.largeMediaSize,
+            contextMenuEnabled: s.contextMenuEnabled,
             // No counterpart in this build (the rows are hidden):
-            collapseBlocked: false, contextMenuEnabled: false, cloudStorageEnabled: false,
+            collapseBlocked: false, cloudStorageEnabled: false,
             prefetchingDisabled: false, hyperlinkAuditingDisabled: false, webrtcIPAddressHidden: false,
             cnameUncloakEnabled: undefined, canLeakLocalIPAddresses: false,
         };

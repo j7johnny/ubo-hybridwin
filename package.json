@@ -34,7 +34,8 @@
     "test:dashboard": "node tests/hybrid/dashboard.mjs --out reports/hybrid-dashboard.json",
     "test:live": "node tests/hybrid/live.mjs --out reports/hybrid-live.json",
     "test:rules-unit": "node tests/hybrid/rules-unit.mjs --out reports/hybrid-rules-unit.json",
-    "test:logger": "node tests/hybrid/logger.mjs --out reports/hybrid-logger.json"
+    "test:logger": "node tests/hybrid/logger.mjs --out reports/hybrid-logger.json",
+    "test:commands": "node tests/hybrid/commands.mjs --out reports/hybrid-commands.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

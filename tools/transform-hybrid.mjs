@@ -40,12 +40,20 @@ edit('manifest.json', text => {
     m.short_name = brand.shortName;
     m.author = brand.author;
     m.homepage_url = brand.homepage;
-    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback', 'webNavigation', 'nativeMessaging' ] ) {
+    for ( const p of [ 'webRequest', 'declarativeNetRequestFeedback', 'webNavigation', 'nativeMessaging', 'contextMenus' ] ) {
         if ( m.permissions.includes(p) === false ) { m.permissions.push(p); }
     }
+    // uBlock Origin's keyboard commands, beside uBO Lite's two (no keys assigned).
+    m.commands = { ...(m.commands ?? {}),
+        'launch-logger': { description: '__MSG_popupTipLog__' },
+        'open-dashboard': { description: '__MSG_popupTipDashboard__' },
+        'relax-blocking-mode': { description: '__MSG_relaxBlockingMode__' },
+        'toggle-cosmetic-filtering': { description: '__MSG_toggleCosmeticFiltering__' },
+        'toggle-javascript': { description: '__MSG_toggleJavascript__' },
+    };
     return JSON.stringify(m, null, 2) + '\n';
 });
-log.push('manifest: key, version, short_name, author, homepage_url, +webRequest, +declarativeNetRequestFeedback, +webNavigation');
+log.push('manifest: key, version, short_name, author, homepage_url, +webRequest, +declarativeNetRequestFeedback, +webNavigation, +nativeMessaging, +contextMenus, +5 commands');
 
 // 2. Locales: product name. Only the product's own name tokens are replaced;
 //    references to the separate product "uBlock Origin" are left untouched.
@@ -110,7 +118,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n// uBO Hybrid: refresh of lists followed between releases.\nimport '../hybrid/live-sw.js';\n// uBO Hybrid: background side of uBlock Origin's logger page.\nimport '../hybrid/logger-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n// uBO Hybrid: background side of uBlock Origin's dashboard pages.\nimport '../hybrid/dashboard-sw.js';\n// uBO Hybrid: refresh of lists followed between releases.\nimport '../hybrid/live-sw.js';\n// uBO Hybrid: background side of uBlock Origin's logger page.\nimport '../hybrid/logger-sw.js';\n// uBO Hybrid: uBlock Origin's keyboard commands and context menu.\nimport '../hybrid/commands-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -255,7 +263,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     }
     for ( const name of [ 'KB', 'MB', 'GB', 'genericBytes', 'storageUsed' ] ) { used.add(name); }
     const en = JSON.parse(readFileSync(`${ubo}/src/_locales/en/messages.json`, 'utf8'));
-    for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|log[A-Z]|logger|picker|subscribe|elapsed|docblocked|unprocessed)/.test(k) ) { used.add(k); } }
+    for ( const k of Object.keys(en) ) { if ( /^(popup|settings|3p|1p|rules|whitelist|about|dashboard|generic|cloud|log[A-Z]|logger|picker|subscribe|elapsed|docblocked|unprocessed|contextMenu|toggleCosmeticFiltering|toggleJavascript|relaxBlockingMode)/.test(k) ) { used.add(k); } }
     // Messages that exist in both projects under the same name but say something else.
     const liteEn = JSON.parse(readFileSync(`${out}/_locales/en/messages.json`, 'utf8'));
     const clash = [ ...used ].filter(k => liteEn[k] !== undefined && en[k] !== undefined && liteEn[k].message !== en[k].message.replace(/uBlock₀|uBlock Origin|uBO/g, brand.shortName));

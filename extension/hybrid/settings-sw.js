@@ -18,6 +18,8 @@ export const DEFAULT_UBO_SETTINGS = {
     uiTheme: 'auto',
     uiAccentCustom: false,
     uiAccentCustom0: '#3498d6',
+    // "Make use of context menu where appropriate"
+    contextMenuEnabled: true,
     // "Block media elements larger than" (KB)
     largeMediaSize: 50,
     // Bookkeeping shown on the settings pane
