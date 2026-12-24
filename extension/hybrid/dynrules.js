@@ -31,6 +31,8 @@ export const DYNAMIC_PRIORITY = 1900000;
 // 8,000,000; entity-domain rules: 7,000,000–7,999,999).
 export const DYNAMIC_ID_BASE = 6000000;
 export const DYNAMIC_ID_END = 6999999;
+// The upper part of the range belongs to URL rules (urlrules.js).
+const FIREWALL_ID_END = 6899999;
 
 // Everything except main_frame: like uBO, dynamic filtering does not block
 // the navigation itself.
@@ -87,11 +89,11 @@ export function compileDynamicRules(text, DynamicHostRuleFiltering) {
 
     let id = DYNAMIC_ID_BASE;
     const emit = (action, condition) => {
-        if ( id > DYNAMIC_ID_END ) { throw new Error('too many dynamic filtering rules'); }
+        if ( id > FIREWALL_ID_END ) { throw new Error('too many dynamic filtering rules'); }
         report.rules.push({ id: id++, priority: DYNAMIC_PRIORITY, action: { type: action }, condition });
     };
     const emitNoInlineScript = condition => {
-        if ( id > DYNAMIC_ID_END ) { throw new Error('too many dynamic filtering rules'); }
+        if ( id > FIREWALL_ID_END ) { throw new Error('too many dynamic filtering rules'); }
         report.rules.push({
             id: id++, priority: DYNAMIC_PRIORITY, condition,
             action: { type: 'modifyHeaders', responseHeaders: [ { header: 'content-security-policy', operation: 'append', value: CSP_NO_INLINE_SCRIPT } ] },

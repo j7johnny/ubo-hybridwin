@@ -59,6 +59,13 @@ function filterOf(entry, top, hostname, mode) {
         return { source: 'switch', result: 1, raw: `${name}: ${top} true` };
     }
     if ( sets !== null && top !== '' && entry.type !== 'main_frame' ) {
+        // URL rules come before hostname rules, as upstream. A noop URL rule is not
+        // enforced in this build, so it explains nothing.
+        const u = sets.urlFiltering.evaluateZ(top, entry.fullUrl, entry.type);
+        if ( (u === 1 && stopped) || (u === 2 && stopped === false) ) {
+            const data = sets.urlFiltering.toLogData();
+            if ( data !== undefined ) { return data; }
+        }
         const r = sets.firewall.evaluateCellZY(top, hostname, entry.type);
         if ( (r === 1 && stopped) || (r === 2 && stopped === false && own && rule.ruleId >= DYNAMIC_ID_MIN && rule.ruleId <= DYNAMIC_ID_MAX) ) {
             const data = sets.firewall.toLogData();
@@ -164,11 +171,42 @@ const handlers = {
     async listsFromCosmeticFilter() { return {}; },
     async hasInMemoryFilter() { return false; },
     async toggleInMemoryFilter() { return false; },
+    // URL rules, as upstream's messaging.js (getURLFilteringData, toggleURLFilteringRule).
     async getURLFilteringData(request) {
-        return { dirty: false, colors: Object.fromEntries((request.urls ?? []).map(url => [ url, { r: 0, own: false } ])) };
+        const { session, permanent } = await dynStore.sets();
+        const { context, type } = request;
+        const colors = {};
+        const response = { dirty: false, colors };
+        const ownIn = (engine, url) => engine.r !== 0 && engine.context === context && engine.url === url && engine.type === type;
+        for ( const url of request.urls ?? [] ) {
+            const entry = colors[url] = { r: 0, own: false };
+            if ( session.urlFiltering.evaluateZ(context, url, type) !== 0 ) {
+                entry.r = session.urlFiltering.r;
+                entry.own = ownIn(session.urlFiltering, url);
+            }
+            if ( response.dirty ) { continue; }
+            permanent.urlFiltering.evaluateZ(context, url, type);
+            response.dirty = entry.own !== ownIn(permanent.urlFiltering, url) || session.urlFiltering.r !== permanent.urlFiltering.r;
+        }
+        return response;
     },
-    async setURLFilteringRule() {},
-    async saveURLFilteringRules() { return false; },
+    async setURLFilteringRule(request) {
+        const { context, url, type, action } = request;
+        if ( typeof context !== 'string' || typeof url !== 'string' || typeof type !== 'string' || [ 0, 1, 2, 3 ].includes(action) === false ) { return; }
+        if ( url.indexOf('://') <= 0 || /\s/.test(`${context}${url}${type}`) ) { return; }
+        await dynStore.edit(({ session, permanent }) => {
+            const changed = session.urlFiltering.setRule(context, url, type, action);
+            if ( changed && request.persist === true ) { permanent.urlFiltering.setRule(context, url, type, action); }
+        });
+        await refreshSets();
+    },
+    async saveURLFilteringRules(request) {
+        let changed = false;
+        await dynStore.edit(({ session, permanent }) => {
+            changed = permanent.urlFiltering.copyRules(session.urlFiltering, request.context, request.urls ?? [], request.type);
+        });
+        return changed;
+    },
     async launchElementPicker() {},
     async gotoURL(request) {
         const url = String(request.details?.url ?? '');

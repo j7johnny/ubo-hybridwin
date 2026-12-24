@@ -16,6 +16,8 @@ const imp = p => import(pathToFileURL(p).href);
 const { default: DynamicHostRuleFiltering } = await imp(`${engine}/js/dynamic-net-filtering.js`);
 const { default: HnSwitches } = await imp(`${engine}/js/hnswitches.js`);
 const { compileDynamicRules } = await imp(`${root}/extension/hybrid/dynrules.js`);
+const { compileUrlRules, looksLikeUrlRule, URL_RULE_TYPES } = await imp(`${root}/extension/hybrid/urlrules.js`);
+const { default: UrlRules } = await imp(`${engine}/js/url-net-filtering.js`);
 const { compileSwitches, applyPlanToContentScripts, applyPlanToUserScripts, smallerThanPatterns } = await imp(`${root}/extension/hybrid/switches.js`);
 
 const checks = [];
@@ -110,6 +112,62 @@ const lite = ( ) => [
     const list = applyPlanToContentScripts(lite(), plan);
     const patterns = list.flatMap(d => [ ...d.matches, ...(d.excludeMatches ?? []) ]);
     check('hostnames-that-are-not-patterns-are-left-out', patterns.every(p => p.includes('[') === false) && list.some(d => d.id.startsWith('hybrid-click-watch') && d.matches.join() === '*://*.localhost/*'), patterns.join(' '));
+}
+
+// URL rules: the compiled rules, judged the way the browser judges DNR rules
+// (highest priority among those that match), must decide as upstream's object
+// does. Rule sets and requests are drawn from a small vocabulary with a fixed
+// seed, so that overlaps between contexts, types and prefixes are frequent.
+{
+    const matches = (rule, req) => {
+        const c = rule.condition;
+        if ( c.resourceTypes.includes(req.type) === false ) { return false; }
+        if ( c.topDomains && c.topDomains.some(d => req.top === d || req.top.endsWith(`.${d}`)) === false ) { return false; }
+        if ( c.urlFilter !== undefined ) { return c.urlFilter.startsWith('|') && req.url.startsWith(c.urlFilter.slice(1)); }
+        return new RegExp(c.regexFilter).test(req.url);
+    };
+    const decide = (rules, req) => {
+        const hit = rules.filter(r => matches(r, req)).sort((a, b) => b.priority - a.priority)[0];
+        return hit === undefined ? 0 : hit.action.type === 'block' ? 1 : 2;
+    };
+    let seed = 20261225;
+    const rnd = n => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+    const pick = list => list[rnd(list.length)];
+    const contexts = [ '*', 'example.com', 'www.example.com', 'a.www.example.com', 'other.test' ];
+    const urls = [ 'https://cdn.test/', 'https://cdn.test/a', 'https://cdn.test/a/', 'https://cdn.test/a/b.js', 'https://cdn.test/A/', 'http://cdn.test/', 'https://img.test/x*', 'https://img.test/x*y/', 'https://img.test/q?a=1|b^' ];
+    const types = [ '*', 'script', 'image', 'xmlhttprequest' ];
+    const tops = [ 'example.com', 'www.example.com', 'a.www.example.com', 'b.a.www.example.com', 'other.test', 'third.test', 'notexample.com' ];
+    const targets = [ 'https://cdn.test/', 'https://cdn.test/a', 'https://cdn.test/ab', 'https://cdn.test/a/b.js', 'https://cdn.test/a/b.js?x', 'https://cdn.test/A/z', 'http://cdn.test/a/', 'https://img.test/x*y/z.png', 'https://img.test/xzy/z.png', 'https://img.test/q?a=1|b^c', 'https://else.test/' ];
+    let compared = 0, differences = [], sets = 0, priorities = true;
+    for ( let n = 0; n < 300; n++ ) {
+        const lines = [];
+        for ( let i = 0, count = 1 + rnd(7); i < count; i++ ) { lines.push(`${pick(contexts)} ${pick(urls)} ${pick(types)} ${pick([ 'block', 'allow' ])}`); }
+        const e = new UrlRules();
+        e.fromString(lines.join('\n'));
+        const compiled = compileUrlRules(e);
+        if ( compiled.unsupported.length !== 0 ) { differences.push(`unsupported: ${JSON.stringify(compiled.unsupported)}`); continue; }
+        if ( compiled.rules.some(r => r.priority <= 1900000 || r.priority >= 1950000 || r.id < 6900000 || r.id > 6999999) ) { priorities = false; }
+        sets += 1;
+        for ( const top of tops ) {
+            for ( const url of targets ) {
+                for ( const type of [ 'script', 'image', 'xmlhttprequest', 'font' ] ) {
+                    const want = e.evaluateZ(top, url, type);
+                    const got = decide(compiled.rules, { top, url, type });
+                    compared += 1;
+                    if ( want !== got && differences.length < 5 ) { differences.push(`${lines.join(' | ')} :: ${top} ${url} ${type} upstream=${want} here=${got}`); }
+                }
+            }
+        }
+    }
+    check('url-rules-decide-as-upstream', differences.length === 0 && compared > 50000 && sets === 300, `${compared} compared; ${differences.join(' ;; ')}`);
+    check('url-rules-priorities-and-ids-in-their-range', priorities);
+    const e = new UrlRules();
+    e.fromString('* https://a.test/ * noop\n* https://a.test/ css block\n* https://b.test/é image block\nexample.com https://c.test/x*y script allow\nIDN.例え.jp https://d.test/ image block');
+    const c = compileUrlRules(e);
+    const star = c.rules.find(r => r.condition.regexFilter !== undefined);
+    check('url-rules-noop-unknown-type-and-odd-urls', c.accepted === 2 && c.unsupported.length === 3 && star?.condition.regexFilter === '^https://c\\.test/x\\*y' && star.condition.resourceTypes.join() === 'script' &&
+        c.rules.some(r => /^xn--/.test(r.condition.topDomains?.[0].split('.')[1] ?? '')), JSON.stringify(c));
+    check('url-rule-any-type-leaves-documents-alone', URL_RULE_TYPES.includes('main_frame') === false && URL_RULE_TYPES.includes('sub_frame') && looksLikeUrlRule([ '*', 'https://x.test/', '*', 'block' ]) && looksLikeUrlRule([ '*', 'x.test', '*', 'block' ]) === false);
 }
 
 const failed = checks.filter(c => c.pass === false).length;

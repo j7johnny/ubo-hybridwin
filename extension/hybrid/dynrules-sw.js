@@ -1,6 +1,6 @@
 /*
-    uBO Hybrid — "My rules": dynamic filtering rules and per-site switches,
-    service worker side.
+    uBO Hybrid — "My rules": dynamic filtering rules, URL rules and per-site
+    switches, service worker side.
     Unofficial; not affiliated with uBlock Origin. License: GPL-3.0-or-later.
 
     As in uBlock Origin there are two rule sets: the permanent one, which the
@@ -9,15 +9,17 @@
     set each browser session.
 
     Rules are kept as text and held in upstream's own objects
-    (DynamicHostRuleFiltering, HnSwitches). They are compiled (dynrules.js,
-    switches.js) and installed as DNR dynamic rules plus, for some switches,
+    (DynamicHostRuleFiltering, DynamicURLRuleFiltering, HnSwitches). They are
+    compiled (dynrules.js, urlrules.js, switches.js) and installed as DNR dynamic rules plus, for some switches,
     content scripts. The browser enforces them; nothing here runs per request.
 */
 
 import DynamicHostRuleFiltering from './engine/js/dynamic-net-filtering.js';
 import HnSwitches from './engine/js/hnswitches.js';
+import DynamicURLRuleFiltering from './engine/js/url-net-filtering.js';
 import { DYNAMIC_ID_BASE, DYNAMIC_ID_END, compileDynamicRules } from './dynrules.js';
 import { SWITCH_ID_BASE, SWITCH_ID_END, compileSwitches } from './switches.js';
+import { compileUrlRules, looksLikeUrlRule } from './urlrules.js';
 import { getUboSettings, onUboSettingChanged } from './settings-sw.js';
 import { getFilteringModeDetails } from '../js/mode-manager.js';
 
@@ -43,7 +45,9 @@ function setFrom(text) {
     firewall.fromString(text);
     const switches = new HnSwitches();
     switches.fromString(text);
-    return { firewall, switches };
+    const urlFiltering = new DynamicURLRuleFiltering();
+    urlFiltering.fromString(text);
+    return { firewall, switches, urlFiltering };
 }
 // Sites with no filtering ("trusted") must not be touched by any of these
 // rules. uBO Lite's own allow-all rule for such sites outranks ours, but
@@ -67,18 +71,25 @@ function exemptTrusted(rules, trusted) {
     return rules;
 }
 
-const textOf = set => [ set.firewall.toString(), set.switches.toString() ].filter(t => t !== '').join('\n');
+const textOf = set => [ set.firewall.toString(), set.urlFiltering.toString(), set.switches.toString() ].filter(t => t !== '').join('\n');
 
 // Enforce `text`: one DNR update replaces the old rules atomically; content
 // scripts are re-registered only when what they need has changed.
 async function enforce(text) {
     const lines = text.split('\n');
-    const compiled = compileDynamicRules(lines.filter(l => isSwitchLine(l) === false).join('\n'), DynamicHostRuleFiltering);
     const set = setFrom(text);
+    // URL rules go to their own compiler; a line shaped like one that the engine
+    // did not take (unknown action, a document type) is counted as rejected.
+    const isUrlLine = l => looksLikeUrlRule(l.trim().split(/\s+/));
+    const urlLines = lines.filter(isUrlLine);
+    const urlProbe = new DynamicURLRuleFiltering();
+    const urlRejected = urlLines.map(l => l.trim()).filter(l => urlProbe.addFromRuleParts(l.split(/\s+/)) !== true);
+    const url = compileUrlRules(set.urlFiltering);
+    const compiled = compileDynamicRules(lines.filter(l => isSwitchLine(l) === false && isUrlLine(l) === false).join('\n'), DynamicHostRuleFiltering);
     const sw = compileSwitches(set.switches, { largeMediaKB: (await getUboSettings()).largeMediaSize });
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
     const trusted = await trustedHostnames();
-    await dnr.updateDynamicRules({ removeRuleIds, addRules: exemptTrusted([ ...compiled.rules, ...sw.rules ], trusted) });
+    await dnr.updateDynamicRules({ removeRuleIds, addRules: exemptTrusted([ ...compiled.rules, ...url.rules, ...sw.rules ], trusted) });
     await chrome.storage.session.set({ [KEY_ENFORCED]: { trusted: trusted.join(' ') } });
     const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
     if ( JSON.stringify(sw.plan) !== before ) {
@@ -88,10 +99,10 @@ async function enforce(text) {
     }
     const switchLines = set.switches.toArray().length;
     return {
-        accepted: compiled.accepted + switchLines - sw.unsupported.length,
-        rejected: compiled.rejected,
-        unsupported: [ ...compiled.unsupported, ...sw.unsupported.map(line => ({ line, reason: 'switch not available in this build' })) ],
-        installedRules: compiled.rules.length + sw.rules.length,
+        accepted: compiled.accepted + url.accepted + switchLines - sw.unsupported.length,
+        rejected: [ ...compiled.rejected, ...urlRejected ],
+        unsupported: [ ...compiled.unsupported, ...url.unsupported, ...sw.unsupported.map(line => ({ line, reason: 'switch not available in this build' })) ],
+        installedRules: compiled.rules.length + url.rules.length + sw.rules.length,
     };
 }
 
@@ -113,7 +124,7 @@ const api = {
         });
     },
     // `change` receives upstream objects for the session and permanent sets
-    // ({ firewall, switches } each) and may modify either.
+    // ({ firewall, switches, urlFiltering } each) and may modify either.
     edit(change) {
         return serial(async ( ) => {
             const before = await readTexts();
@@ -131,7 +142,7 @@ const api = {
                 const probe = setFrom('');
                 const extras = before.permanent.split('\n').filter(line => {
                     const parts = line.trim().split(/\s+/);
-                    return line.trim() !== '' && probe.firewall.addFromRuleParts(parts) !== true && probe.switches.addFromRuleParts(parts) !== true;
+                    return line.trim() !== '' && probe.firewall.addFromRuleParts(parts) !== true && probe.switches.addFromRuleParts(parts) !== true && probe.urlFiltering.addFromRuleParts(parts) !== true;
                 });
                 await chrome.storage.local.set({ [KEY_TEXT]: [ after.permanent, ...extras ].filter(t => t !== '').join('\n') });
             }

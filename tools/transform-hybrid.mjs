@@ -113,7 +113,7 @@ log.push('about: unofficial-build notice added');
 // 6. Diagnostics (Shadow Engine): our own modules, the upstream engine and
 //    pre-compiled lists were placed under hybrid/ by build-hybrid.sh; wire them in.
 cpSync(`${root}/extension/hybrid`, `${out}/hybrid`, { recursive: true });
-for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-sw.js', 'hybrid/engine/js/dynamic-net-filtering.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json', 'hybrid/entity/data.js' ] ) {
+for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-sw.js', 'hybrid/engine/js/dynamic-net-filtering.js', 'hybrid/engine/js/url-net-filtering.js', 'hybrid/engine/js/static-net-filtering.js', 'hybrid/shadow/index.json', 'hybrid/entity/data.js' ] ) {
     if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
 }
 edit('js/background.js', t => {

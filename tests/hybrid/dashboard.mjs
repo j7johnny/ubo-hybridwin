@@ -218,14 +218,14 @@ try {
         selectedFilterLists: [ 'user-filters', 'ublock-filters', 'ublock-badware', 'ublock-privacy', 'ublock-quick-fixes', 'ublock-unbreak', 'easylist', 'easyprivacy', 'urlhaus-1', 'plowe-0', 'CHN-0', 'no-such-list' ],
         whitelist: [ 'about-scheme', 'chrome-extension-scheme', 'example.net', 'intranet.example.com/app*' ],
         dynamicFilteringString: 'behind-the-scene * * noop\n* * 3p-frame block\nexample.com * 3p-script block',
-        urlFilteringString: '* https://example.org/a.js script block',
+        urlFilteringString: '* https://example.org/a.js script block\n* https://example.org/b.js script noop',
         hostnameSwitchesString: 'no-large-media: behind-the-scene false\nno-scripting: example.net true\nno-csp-reports: * true',
         userFilters: '! from uBO\n||restored.other-site.test^\nexample.com##.ad',
     };
     const restored = await dashHandle({ what: 'restoreData', userData: uboBackup, file: 'my-ublock-backup.txt' });
     report.restore = restored;
     const st = await state();
-    check('restore-ubo-backup-rules-and-switches', /\* \* 3p-frame block/.test(st.text) && /no-scripting: example\.net true/.test(st.text) && restored.rules === 3 && restored.switches >= 2 && restored.unsupportedRules === 1, JSON.stringify(restored));
+    check('restore-ubo-backup-rules-and-switches', /\* \* 3p-frame block/.test(st.text) && /no-scripting: example\.net true/.test(st.text) && restored.rules === 3 && restored.switches >= 2 && restored.urlRules === 2 && restored.unsupportedRules === 1 && /example\.org\/a\.js script block/.test(st.text), JSON.stringify(restored));
     check('restore-ubo-backup-trusted-sites', JSON.stringify((await dashHandle({ what: 'getWhitelist' })).whitelist) === JSON.stringify([ 'example.net' ]) && restored.trustedSkipped === 3);
     const us = await dashHandle({ what: 'userSettings' });
     const p3 = await privacy();

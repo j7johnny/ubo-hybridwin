@@ -137,7 +137,7 @@ try {
         const row = n => d.querySelector(`.pane.details > div:nth-of-type(${n}) > span:nth-of-type(2)`)?.textContent.trim();
         return { filter: row(1), list: row(2), urlRulesTab: visible('.header.dynamic'), staticTab: visible('.header.static'), picker: visible('.tools .picker'), exceptor: visible('.exceptor') };
     }, DIALOG);
-    check('details-pane-shows-filter-and-list', dialog !== null && dialog.filter === '||doubleclick.net^' && /Peter Lowe/.test(dialog.list ?? '') && dialog.urlRulesTab === false && dialog.staticTab === true && dialog.picker === false && dialog.exceptor === false, JSON.stringify(dialog));
+    check('details-pane-shows-filter-and-list', dialog !== null && dialog.filter === '||doubleclick.net^' && /Peter Lowe/.test(dialog.list ?? '') && dialog.urlRulesTab === true && dialog.staticTab === true && dialog.picker === false && dialog.exceptor === false, JSON.stringify(dialog));
     if ( arg('screenshot') ) { await logger.screenshot({ path: resolve(arg('screenshot')) }); }
     if ( dialog !== null ) {
         await logger.click(`:is(${DIALOG}) .header.static`);

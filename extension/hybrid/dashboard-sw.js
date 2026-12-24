@@ -41,23 +41,23 @@ const handlers = {
         await loadPSL();
         const { session, permanent } = await dynStore.sets();
         return {
-            permanentRules: [ ...permanent.firewall.toArray(), ...permanent.switches.toArray() ],
-            sessionRules: [ ...session.firewall.toArray(), ...session.switches.toArray() ],
+            permanentRules: [ ...permanent.firewall.toArray(), ...permanent.urlFiltering.toArray(), ...permanent.switches.toArray() ],
+            sessionRules: [ ...session.firewall.toArray(), ...session.urlFiltering.toArray(), ...session.switches.toArray() ],
             pslSelfie: publicSuffixList.toSelfie?.(),
         };
     },
-    // As upstream's modifyRuleset(), without URL rules (not available here).
+    // As upstream's modifyRuleset().
     async modifyRuleset(details) {
         const split = text => new Set(String(text ?? '').trim().split(/\s*[\n\r]+\s*/).filter(r => r !== ''));
         await dynStore.edit(sets => {
-            const { firewall, switches } = details.permanent ? sets.permanent : sets.session;
+            const { firewall, switches, urlFiltering } = details.permanent ? sets.permanent : sets.session;
             for ( const rule of split(details.toRemove) ) {
                 const parts = rule.split(/\s+/);
-                if ( firewall.removeFromRuleParts(parts) === false ) { switches.removeFromRuleParts(parts); }
+                if ( firewall.removeFromRuleParts(parts) === false && urlFiltering.removeFromRuleParts(parts) === false ) { switches.removeFromRuleParts(parts); }
             }
             for ( const rule of split(details.toAdd) ) {
                 const parts = rule.split(/\s+/);
-                if ( firewall.addFromRuleParts(parts) === false ) { switches.addFromRuleParts(parts); }
+                if ( firewall.addFromRuleParts(parts) === false && urlFiltering.addFromRuleParts(parts) === false ) { switches.addFromRuleParts(parts); }
             }
         });
         return handlers.getRules();    // the pane re-renders from this, as upstream
@@ -152,7 +152,7 @@ const handlers = {
             userSettings,
             whitelist: (await handlers.getWhitelist()).whitelist,
             dynamicFilteringString: permanent.firewall.toString(),
-            urlFilteringString: '',
+            urlFilteringString: permanent.urlFiltering.toString(),
             hostnameSwitchesString: permanent.switches.toString(),
             hybrid: { filteringModes: await getFilteringModeDetails(true), popupPanelSections: s.popupPanelSections, firewallPaneMinimized: s.firewallPaneMinimized },
         };
@@ -166,12 +166,13 @@ const handlers = {
     async restoreData(request) {
         const data = request.userData ?? {};
         const report = { rules: 0, switches: 0, trusted: 0, settings: 0 };
-        const rulesText = [ data.dynamicFilteringString, data.hostnameSwitchesString ].filter(t => typeof t === 'string' && t.trim() !== '').join('\n');
+        const rulesText = [ data.dynamicFilteringString, data.urlFilteringString, data.hostnameSwitchesString ].filter(t => typeof t === 'string' && t.trim() !== '').join('\n');
         const r = await dynStore.setRules(rulesText);
         const { permanent } = await dynStore.sets();
         report.rules = permanent.firewall.toArray().length;
         report.switches = permanent.switches.toArray().length;
-        report.unsupportedRules = r.unsupported.length + (typeof data.urlFilteringString === 'string' && data.urlFilteringString.trim() !== '' ? data.urlFilteringString.trim().split('\n').length : 0);
+        report.urlRules = permanent.urlFiltering.toArray().length;
+        report.unsupportedRules = r.unsupported.length;
         const whitelist = Array.isArray(data.whitelist) ? data.whitelist.join('\n') : typeof data.netWhitelist === 'string' ? data.netWhitelist : '';
         const modes = data.hybrid?.filteringModes;
         const validModes = modes instanceof Object && [ 'none', 'basic', 'optimal', 'complete' ].every(k => Array.isArray(modes[k]) && modes[k].every(h => typeof h === 'string' && (h === 'all-urls' || isHostname(h))));
