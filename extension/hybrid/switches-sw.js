@@ -14,10 +14,11 @@
 */
 
 import { MODE_NONE, getFilteringMode, getFilteringModeDetails } from '../js/mode-manager.js';
+import { registerUserScripts } from '../js/compiled-filters.js';
 import { registerContentScripts } from '../js/scripting-manager.js';
 import { dynStore } from './dynrules-sw.js';
 import { bump, hostnameOf } from './pagestore-sw.js';
-import { applyPlanToContentScripts, switchFromRuleId } from './switches.js';
+import { applyPlanToContentScripts, applyPlanToUserScripts, switchFromRuleId } from './switches.js';
 
 const isWeb = url => /^https?:\/\//.test(url ?? '');
 
@@ -36,8 +37,23 @@ globalThis.hybridContentScripts = async toAdd => {
     // Not awaited: recompiling may itself end in a registration.
     dynStore.trustedMayHaveChanged().catch(e => console.error('[hybrid switches]', e));
 };
-dynStore.onPlanChanged(async plan => {
+// Called by uBO Lite's registerUserScripts() with the user scripts it is about to register
+// (the cosmetic filters and scriptlets of "My filters" and of imported lists).
+globalThis.hybridUserScripts = async toAdd => {
+    try {
+        applyPlanToUserScripts(toAdd, await dynStore.plan());
+    } catch (e) {
+        console.error('[hybrid switches] user scripts left as uBO Lite made them:', e);
+    }
+};
+dynStore.onPlanChanged(async (plan, before) => {
     await registerContentScripts();
+    // The user scripts carry code that can be megabytes: register them again only
+    // when the one switch that concerns them changed.
+    const part = p => JSON.stringify(p?.['no-cosmetic-filtering'] ?? []);
+    if ( part(plan) !== part(before) ) {
+        await registerUserScripts().catch(e => console.error('[hybrid switches]', e));
+    }
     // Registered scripts only reach documents loaded from now on. The click
     // watcher is also needed in pages that are already open, or the first link
     // pressed after switching "no popups" on would be taken for a popup.
@@ -111,4 +127,5 @@ chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(info => {
 globalThis.hybridSwitches = {
     plan: ( ) => dynStore.plan(),
     registered: ( ) => chrome.scripting.getRegisteredContentScripts(),
+    userScripts: async ( ) => (await chrome.userScripts.getScripts()).map(s => ({ id: s.id, matches: s.matches, excludeMatches: s.excludeMatches })),
 };

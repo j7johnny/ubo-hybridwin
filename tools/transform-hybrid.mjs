@@ -241,6 +241,12 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         '    await globalThis.hybridContentScripts?.(toAdd);   // uBO Hybrid: per-site switches\n    ubolLog(`Unregistered all content (css/js)`);',
         'js/scripting-manager.js'));
 
+    // The same for the user scripts made from "My filters" and imported lists.
+    edit('js/compiled-filters.js', t => replaceOnce(t,
+        '    if ( supportsUserScripts() && toAdd.length ) {\n        // User scripts may have been allowed after the service worker',
+        '    await globalThis.hybridUserScripts?.(toAdd);   // uBO Hybrid: per-site switches\n    if ( supportsUserScripts() && toAdd.length ) {\n        // User scripts may have been allowed after the service worker',
+        'js/compiled-filters.js'));
+
     // The panel's texts: take from uBlock Origin's locales the messages the
     // panel uses and this package does not already have.
     const used = new Set();

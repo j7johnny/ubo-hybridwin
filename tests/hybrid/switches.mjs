@@ -39,6 +39,7 @@ const html = `<!doctype html><title>switches</title>
 <script src="${LIB_JS}"></script>
 ${SIZES.map(n => `<img id="img${n}" src="https://img.other-site.test/sized/${n}.png">`).join('\n')}
 <div class="sponsored-ad" id="cos">generic cosmetic target</div>
+<div id="mine">target of a filter the user wrote</div>
 <a id="link" href="https://popup-target.test/landing" target="_blank">a normal link</a>
 <button id="opener">open</button>
 <script>document.getElementById('opener').addEventListener('click', () => window.open('https://popup-ad.test/ad'));</script>`;
@@ -69,6 +70,7 @@ try {
             noscriptShown: document.querySelector('#ns') !== null,
             images: Object.fromEntries(sizes.map(n => [ n, document.getElementById(`img${n}`).naturalWidth > 0 ])),
             cosmeticHidden: getComputedStyle(document.getElementById('cos')).display === 'none',
+            mineHidden: getComputedStyle(document.getElementById('mine')).display === 'none',
         }), SIZES);
         return { seen, ...dom };
     };
@@ -159,12 +161,28 @@ try {
     check('large-media-count-reported', (await data()).largeMediaCount === 2, String((await data()).largeMediaCount));
     await setRules('');
 
-    // no-cosmetic-filtering
-    await visit();
+    // no-cosmetic-filtering. A cosmetic filter the user wrote reaches the page as a
+    // user script, which needs the "Allow User Scripts" switch of the extension.
+    {
+        const ui = await context.newPage();
+        await ui.goto('chrome://extensions/');
+        report.userScriptsSwitch = await ui.evaluate(id => new Promise(res => { chrome.developerPrivate.updateExtensionConfiguration({ extensionId: id, userScriptsAccess: true }, () => res(chrome.runtime.lastError?.message ?? 'ok')); }), l.extensionId);
+        await ui.close();
+        await sleep(1500);
+        const dash = await context.newPage();
+        await dash.goto(`chrome-extension://${l.extensionId}/dashboard.html`).catch(() => {});
+        await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'setSandboxFilters', text: 'switch-site.test###mine' }));
+        await dash.close();
+        await sleep(6000);
+    }
+    v = await visit();
+    report.userScripts = await (await sw()).evaluate(() => hybridSwitches.userScripts());
+    check('own-cosmetic-filter-hides-its-target', v.mineHidden === true && v.cosmeticHidden === true, JSON.stringify({ mine: v.mineHidden, switch: report.userScriptsSwitch, scripts: report.userScripts }));
     await toggle('no-cosmetic-filtering', true);
     await sleep(3500);
     v = await visit();
     check('no-cosmetic-filtering-stops-element-hiding', v.cosmeticHidden === false);
+    check('no-cosmetic-filtering-also-stops-own-cosmetic-filters', v.mineHidden === false, JSON.stringify(await (await sw()).evaluate(() => hybridSwitches.userScripts())));
     check('no-cosmetic-filtering-keeps-network-blocking', (await data()).pageCounts.blocked.any === 0 && v.seen.has(APP_JS));
     const other = await context.newPage();
     await other.goto(spec.page, { waitUntil: 'load' }).catch(() => {});
@@ -174,7 +192,7 @@ try {
     await setRules('');
     await sleep(3500);
     v = await visit();
-    check('cosmetic-filtering-returns-when-switch-off', v.cosmeticHidden === true);
+    check('cosmetic-filtering-returns-when-switch-off', v.cosmeticHidden === true && v.mineHidden === true, JSON.stringify({ cos: v.cosmeticHidden, mine: v.mineHidden }));
 
     // no-popups. First on a page that was already open when the switch is turned
     // on: the link the user presses next must not be taken for a popup.

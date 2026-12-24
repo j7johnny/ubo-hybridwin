@@ -84,7 +84,7 @@ async function enforce(text) {
     if ( JSON.stringify(sw.plan) !== before ) {
         await chrome.storage.session.set({ [KEY_PLAN]: sw.plan });
         // Not awaited: listeners read the plan back through plan(), which waits for this update to finish.
-        for ( const fn of planListeners ) { Promise.resolve().then(( ) => fn(sw.plan)).catch(e => console.error('[hybrid switches]', e)); }
+        for ( const fn of planListeners ) { Promise.resolve().then(( ) => fn(sw.plan, JSON.parse(before))).catch(e => console.error('[hybrid switches]', e)); }
     }
     const switchLines = set.switches.toArray().length;
     return {

@@ -16,7 +16,7 @@ const imp = p => import(pathToFileURL(p).href);
 const { default: DynamicHostRuleFiltering } = await imp(`${engine}/js/dynamic-net-filtering.js`);
 const { default: HnSwitches } = await imp(`${engine}/js/hnswitches.js`);
 const { compileDynamicRules } = await imp(`${root}/extension/hybrid/dynrules.js`);
-const { compileSwitches, applyPlanToContentScripts, smallerThanPatterns } = await imp(`${root}/extension/hybrid/switches.js`);
+const { compileSwitches, applyPlanToContentScripts, applyPlanToUserScripts, smallerThanPatterns } = await imp(`${root}/extension/hybrid/switches.js`);
 
 const checks = [];
 const check = (id, pass, detail) => {
@@ -82,6 +82,28 @@ const lite = ( ) => [
     const spec = list.find(d => d.id === 'css-specific');
     const some = list.find(d => d.id === 'css-generic-some');
     check('cosmetic-off-everywhere-except', spec.matches.join() === '*://*.example.com/*' && spec.excludeMatches.includes('*://*.sub.example.com/*') && some.matches.join() === '*://*.example.com/*' && list.find(d => d.id === 'scriptlets-main') !== undefined, JSON.stringify(list.map(d => [ d.id, d.matches, d.excludeMatches ])));
+}
+{
+    // User scripts made from "My filters" and imported lists.
+    const scripts = ( ) => [
+        { id: 'sandbox-css-specific', world: 'USER_SCRIPT', js: [ { code: '/*css*/' } ], matches: [ '*://*.shop.example.com/*', '*://*.other.test/*' ] },
+        { id: 'sandbox-main-scriptlets', world: 'MAIN', js: [ { code: '/*js*/' } ], matches: [ '<all_urls>' ] },
+        { id: 'live1-css-specific', world: 'USER_SCRIPT', js: [ { code: '/*css*/' } ], matches: [ '<all_urls>' ], excludeMatches: [ '*://*.trusted.test/*' ] },
+    ];
+    let list = applyPlanToUserScripts(scripts(), compileSwitches(switchesFrom('no-cosmetic-filtering: example.com true')).plan);
+    const css = list.filter(d => /-css-/.test(d.id));
+    check('user-scripts-cosmetic-off-on-site', css.length === 2 && css.every(d => d.excludeMatches.includes('*://*.example.com/*')) &&
+        list.find(d => d.id === 'sandbox-main-scriptlets').excludeMatches === undefined && list.find(d => d.id === 'live1-css-specific').excludeMatches.includes('*://*.trusted.test/*'), JSON.stringify(list.map(d => [ d.id, d.matches, d.excludeMatches ])));
+    // Off everywhere, back on for example.com: a script registered only for a
+    // hostname below it keeps running there, and nowhere else.
+    list = applyPlanToUserScripts(scripts(), compileSwitches(switchesFrom('no-cosmetic-filtering: * true\nno-cosmetic-filtering: example.com false')).plan);
+    const mine = list.find(d => d.id === 'sandbox-css-specific');
+    const live = list.find(d => d.id === 'live1-css-specific');
+    check('user-scripts-cosmetic-off-everywhere-except', mine?.matches.join() === '*://*.shop.example.com/*' && live?.matches.join() === '*://*.example.com/*' && list.some(d => d.id === 'sandbox-main-scriptlets'), JSON.stringify(list.map(d => [ d.id, d.matches, d.excludeMatches ])));
+    list = applyPlanToUserScripts(scripts(), compileSwitches(switchesFrom('no-cosmetic-filtering: * true')).plan);
+    check('user-scripts-cosmetic-off-everywhere', list.length === 1 && list[0].id === 'sandbox-main-scriptlets', JSON.stringify(list.map(d => d.id)));
+    list = applyPlanToUserScripts(scripts(), compileSwitches(switchesFrom('')).plan);
+    check('user-scripts-untouched-without-the-switch', JSON.stringify(list) === JSON.stringify(scripts()));
 }
 {
     const plan = compileSwitches(switchesFrom('no-scripting: [::1] true\nno-popups: localhost true')).plan;

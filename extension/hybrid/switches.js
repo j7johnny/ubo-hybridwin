@@ -123,52 +123,68 @@ const pattern = hn => hn === '*' ? '<all_urls>' : `*://*.${hn}/*`;
 const expressible = hn => hn === '*' || /^[a-z0-9._-]+$/.test(hn);
 const isBelow = (a, b) => a !== b && (b === '*' || a.endsWith(`.${b}`));
 
+const cleanRegions = regions => (regions ?? []).filter(r => expressible(r.host)).map(r => ({ host: r.host, except: r.except.filter(expressible) }));
+
+// no-cosmetic-filtering: keep the scripts that `isCss` picks away from every
+// region, and bring them back, as separate registrations, on the hostnames that
+// were switched back on inside a region.
+function applyCosmeticPlan(toAdd, regions, isCss) {
+    const cosmetic = cleanRegions(regions);
+    if ( cosmetic.length === 0 ) { return toAdd; }
+    const global = cosmetic.find(r => r.host === '*');
+    const local = cosmetic.filter(r => r.host !== '*');
+    const localHosts = local.map(r => r.host);
+    const added = [];
+    for ( let i = toAdd.length - 1; i >= 0; i-- ) {
+        const d = toAdd[i];
+        if ( isCss(d) === false ) { continue; }
+        const original = { matches: [ ...d.matches ], excludeMatches: [ ...(d.excludeMatches ?? []) ] };
+        const everywhere = original.matches.includes('<all_urls>') || original.matches.includes('*://*/*');
+        const hostOf = m => /^\*:\/\/\*\.([^/]+)\/\*$/.exec(m)?.[1];
+        const covers = hn => everywhere || original.matches.some(m => { const h = hostOf(m); return h !== undefined && (hn === h || hn.endsWith(`.${h}`)); });
+        // The part of a hostname's subtree where the script was registered: the
+        // hostname itself when the script covers it, else the script's own
+        // narrower hostnames below it.
+        const within = hn => covers(hn) ? [ pattern(hn) ] : original.matches.filter(m => { const h = hostOf(m); return h !== undefined && isBelow(h, hn); });
+        // Where the script may still run: outside every region...
+        let keep = true;
+        if ( global ) {
+            const allowed = [ ...new Set(global.except.flatMap(within)) ];
+            if ( allowed.length === 0 ) { keep = false; } else { d.matches = allowed; }
+        }
+        if ( keep ) {
+            const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.map(pattern) ]) ];
+            if ( ex.length !== 0 ) { d.excludeMatches = ex; }
+        } else {
+            toAdd.splice(i, 1);
+        }
+        // ...and on each hostname switched back on inside a local region.
+        let n = 0;
+        for ( const r of local ) {
+            for ( const back of r.except ) {
+                const matches = within(back);
+                if ( matches.length === 0 ) { continue; }
+                const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.filter(h => isBelow(h, back)).map(pattern) ]) ];
+                added.push({ ...d, id: `${d.id}-hybrid-${n++}`, matches, ...(ex.length ? { excludeMatches: ex } : { excludeMatches: undefined }) });
+            }
+        }
+    }
+    for ( const c of added ) { if ( c.excludeMatches === undefined ) { delete c.excludeMatches; } toAdd.push(c); }
+    return toAdd;
+}
+
+// The user scripts uBO Lite makes from "My filters" and from imported lists:
+// `<list>-css-specific` carries the cosmetic filters, the others are scriptlets.
+export function applyPlanToUserScripts(toAdd, plan) {
+    return applyCosmeticPlan(toAdd, plan['no-cosmetic-filtering'], d => typeof d.id === 'string' && /-css-/.test(d.id));
+}
+
 // Apply the plan to the list of content scripts uBO Lite is about to register.
 // `trusted` holds the hostnames with no filtering at all: nothing of ours runs there.
 export function applyPlanToContentScripts(toAdd, plan, trusted = []) {
     const trustedPatterns = trusted.filter(h => h !== 'all-urls' && h !== '*' && expressible(h)).map(pattern);
-    const clean = regions => (regions ?? []).filter(r => expressible(r.host)).map(r => ({ host: r.host, except: r.except.filter(expressible) }));
-
-    // no-cosmetic-filtering: keep uBO Lite's css-* scripts away from every region,
-    // and bring them back, as separate registrations, on the hostnames that were
-    // switched back on inside a region.
-    const cosmetic = clean(plan['no-cosmetic-filtering']);
-    if ( cosmetic.length !== 0 ) {
-        const isCss = d => typeof d.id === 'string' && d.id.startsWith('css-');
-        const global = cosmetic.find(r => r.host === '*');
-        const local = cosmetic.filter(r => r.host !== '*');
-        const localHosts = local.map(r => r.host);
-        const added = [];
-        for ( let i = toAdd.length - 1; i >= 0; i-- ) {
-            const d = toAdd[i];
-            if ( isCss(d) === false ) { continue; }
-            const original = { matches: [ ...d.matches ], excludeMatches: [ ...(d.excludeMatches ?? []) ] };
-            const covers = hn => original.matches.includes('<all_urls>') || original.matches.includes('*://*/*') ||
-                original.matches.some(m => { const h = /^\*:\/\/\*\.([^/]+)\/\*$/.exec(m)?.[1]; return h !== undefined && (hn === h || hn.endsWith(`.${h}`)); });
-            // Where the script may still run: outside every region...
-            let keep = true;
-            if ( global ) {
-                const allowed = global.except.filter(covers);
-                if ( allowed.length === 0 ) { keep = false; } else { d.matches = allowed.map(pattern); }
-            }
-            if ( keep ) {
-                const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.map(pattern) ]) ];
-                if ( ex.length !== 0 ) { d.excludeMatches = ex; }
-            } else {
-                toAdd.splice(i, 1);
-            }
-            // ...and on each hostname switched back on inside a local region.
-            let n = 0;
-            for ( const r of local ) {
-                for ( const back of r.except ) {
-                    if ( covers(back) === false ) { continue; }
-                    const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.filter(h => isBelow(h, back)).map(pattern) ]) ];
-                    added.push({ ...d, id: `${d.id}-hybrid-${n++}`, matches: [ pattern(back) ], ...(ex.length ? { excludeMatches: ex } : { excludeMatches: undefined }) });
-                }
-            }
-        }
-        for ( const c of added ) { if ( c.excludeMatches === undefined ) { delete c.excludeMatches; } toAdd.push(c); }
-    }
+    const clean = cleanRegions;
+    applyCosmeticPlan(toAdd, plan['no-cosmetic-filtering'], d => typeof d.id === 'string' && d.id.startsWith('css-'));
     // Our own scripts: one registration per region, so that a hostname switched
     // on again below a switched-off one is not lost to the latter's exclusion.
     const own = (id, regions, directive) => {
