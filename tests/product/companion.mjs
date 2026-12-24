@@ -4,11 +4,11 @@
 //                    already be registered by its install script. Uses the real
 //                    UboHybridCompanion.exe; updates come from a loopback feed.
 // Usage: node tests/product/companion.mjs --mode <m> [--ext <dir>] [--package <dir>] --out <json>
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launch } from '../lib/launch.mjs';
 
@@ -158,7 +158,25 @@ try {
     check('settings-page-offers-update', await page.evaluate(() => document.querySelector('#compApply').hidden === false), await page.textContent('#compUpdate'));
     await page.close();
 
+    if ( mode === 'package' ) {
+        // Another program holds one of the extension's files open, so it cannot be
+        // replaced. The update must fail, say so, and leave a mark; the next attempt
+        // (below) must then apply everything, and rolling back must still give the
+        // version from before, not a mix.
+        const locked = join(extDir, 'hybrid', 'diag.css');
+        const holder = spawn('powershell', [ '-NoProfile', '-Command',
+            `$f = [IO.File]::Open('${locked.replace(/'/g, "''")}', 'Open', 'Read', 'None'); [Console]::Out.WriteLine('locked'); [Console]::Out.Flush(); [Console]::In.ReadLine() | Out-Null; $f.Close()` ],
+            { stdio: [ 'pipe', 'pipe', 'ignore' ] });
+        const held = await new Promise(done => { holder.stdout.once('data', ( ) => done(true)); holder.once('exit', ( ) => done(false)); setTimeout(( ) => done(false), 30000); });
+        const failed = held ? await call('applyUpdate').then(r => `applied=${r.applied}`, e => String(e)) : 'the file could not be locked';
+        const marked = existsSync(join(pkg, 'data', 'update-in-progress'));
+        const exited = new Promise(done => holder.once('exit', done));
+        try { holder.stdin.end('\n'); } catch { /* already gone */ }
+        await Promise.race([ exited, sleep(10000) ]);
+        check('update-that-cannot-replace-a-file-fails-and-is-marked', held && failed.startsWith('applied=') === false && marked && versionOnDisk() === startVersion, `${failed} marked=${marked}`);
+    }
     const applied = await call('applyUpdate');
+    if ( mode === 'package' ) { check('next-attempt-completes-the-update', applied.applied === true && existsSync(join(pkg, 'data', 'update-in-progress')) === false, JSON.stringify(applied)); }
     check('update-applied-on-disk', applied.applied === true && versionOnDisk() === bump(startVersion) && existsSync(`${extDir}/hybrid/update-marker.json`), JSON.stringify(applied));
     if ( mode === 'package' ) { check('files-dropped-by-the-update-are-removed', existsSync(`${extDir}/hybrid/privacy.html`) === false); }
     // The extension reloads itself; afterwards the browser must run the new version.

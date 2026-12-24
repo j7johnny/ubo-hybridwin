@@ -4,7 +4,12 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
 $f = Get-Footprint
 $left = @()
-if ($f.registryValue)            { $left += 'registry' }
+# 指向另一個資料夾的註冊不算這一份的殘留
+$ownKey = ($f.registryOwner -eq 'ours' -or $f.registryOwner -eq 'stale')
+if ($ownKey)                     { $left += 'registry' }
+# 空的上層機碼：只有在安裝記錄指出是本程式建立時才算殘留
+$parentOurs = ($f.emptyParentKey -and (@(Get-CreatedKeys (Read-InstallRecord)) -contains $ParentKey))
+if ($parentOurs)                 { $left += 'registry-parent' }
 if ($f.processes.Count -ne 0)    { $left += 'process' }
 if ($f.trayRecords.Count -ne 0)  { $left += 'tray-record' }
 if ($f.chromeTraces.Count -ne 0) { $left += 'chrome-profile' }
@@ -22,7 +27,11 @@ function Show([string]$Label, [bool]$Present, [string]$Detail) {
 }
 Write-Host ''
 Write-Host "Hybrid Blocker $($f.version) - 殘留檢查" -ForegroundColor Cyan
-Show '登錄機碼（Native Messaging）' ([bool]$f.registryValue) "$($f.registryKey) = $($f.registryValue)"
+Show '登錄機碼（Native Messaging）' $ownKey "$($f.registryKey) = $($f.registryValue)"
+if ($f.registryOwner -eq 'stale') { Write-Host '      （指向的檔案已不存在，可能是資料夾搬移前的位置）' }
+if ($f.registryOwner -eq 'other') { Write-Host "      另有一份 Hybrid Blocker 的註冊，不屬於這個資料夾：$($f.registryValue)" }
+if ($parentOurs) { Show '空的上層機碼 NativeMessagingHosts' $true '安裝時由本程式建立' }
+elseif ($f.emptyParentKey) { Write-Host '      註：HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts 存在且是空的；安裝記錄未指出是本程式建立，故不處理。' }
 Show '常駐程式執行中' ($f.processes.Count -ne 0) "PID $($f.processes -join ', ')"
 Show '系統匣圖示記錄（Windows 所寫）' ($f.trayRecords.Count -ne 0) ($f.trayRecords -join '; ')
 Show 'Chrome 設定檔中的擴充功能資料' ($f.chromeTraces.Count -ne 0) (($f.chromeTraces | ForEach-Object { "$($_.Profile): $($_.Item)" }) -join '; ')

@@ -160,6 +160,7 @@ internal static class Companion
                     Dictionary<string, object> req;
                     try { req = Json().Deserialize<Dictionary<string, object>>(Encoding.UTF8.GetString(body)); }
                     catch (Exception) { continue; }
+                    if (req == null) { continue; }
                     object id;
                     req.TryGetValue("id", out id);
                     Dictionary<string, object> res;
@@ -222,12 +223,21 @@ internal static class Companion
         }
     }
 
+    private static readonly Dictionary<string, Icon> icons = new Dictionary<string, Icon>();
+
     private static void SetTray(string state, string text)
     {
-        Color c = state == "error" ? Color.FromArgb(185, 28, 28)
-                : state == "attention" ? Color.FromArgb(180, 83, 9)
-                : Color.FromArgb(15, 118, 110);
-        icon.Icon = Draw(c);
+        string key = state == "error" || state == "attention" ? state : "running";
+        Icon drawn;
+        if (icons.TryGetValue(key, out drawn) == false)
+        {
+            Color c = key == "error" ? Color.FromArgb(185, 28, 28)
+                    : key == "attention" ? Color.FromArgb(180, 83, 9)
+                    : Color.FromArgb(15, 118, 110);
+            drawn = Draw(c);
+            icons[key] = drawn;      // one handle per state for the life of the process
+        }
+        icon.Icon = drawn;
         string tip = "Hybrid Blocker " + (ExtensionVersion() ?? "") + (text.Length != 0 ? " - " + text : " - running");
         icon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
     }
@@ -272,16 +282,25 @@ internal static class Companion
         if (File.Exists(f))
         {
             string u = File.ReadAllText(f).Trim();
-            if (u.StartsWith("http://127.0.0.1:", StringComparison.Ordinal)) { return u; }
+            if (IsLoopbackUrl(u)) { return u; }
         }
-        return "https://api.github.com/repos/" + BuildInfo.Repo + "/releases?per_page=20";
+        return "https://api.github.com/repos/" + BuildInfo.Repo + "/releases?per_page=100";
     }
 
-    private static bool AllowedDownload(string url)
+    private static bool IsLoopbackUrl(string url)
     {
-        if (string.IsNullOrEmpty(url)) { return false; }
-        if (url.StartsWith("https://github.com/" + BuildInfo.Repo + "/releases/download/", StringComparison.Ordinal)) { return true; }
-        return FeedUrl().StartsWith("http://127.0.0.1:", StringComparison.Ordinal) && url.StartsWith("http://127.0.0.1:", StringComparison.Ordinal);
+        Uri u;
+        return Uri.TryCreate(url, UriKind.Absolute, out u) && u.Scheme == "http" && u.Host == "127.0.0.1" && u.UserInfo.Length == 0;
+    }
+
+    internal static bool AllowedDownload(string url)
+    {
+        Uri u;
+        if (string.IsNullOrEmpty(url) || Uri.TryCreate(url, UriKind.Absolute, out u) == false) { return false; }
+        // Compared after the path has been normalised ("/../" resolved) and without credentials.
+        if (u.Scheme == "https" && u.Host == "github.com" && u.UserInfo.Length == 0 &&
+            u.AbsolutePath.StartsWith("/" + BuildInfo.Repo + "/releases/download/", StringComparison.Ordinal)) { return true; }
+        return IsLoopbackUrl(FeedUrl()) && IsLoopbackUrl(url);
     }
 
     private static HttpWebRequest Request(string url)
@@ -314,6 +333,7 @@ internal static class Companion
 
     private static void Download(string url, string file)
     {
+        DateTime deadline = DateTime.UtcNow.AddMinutes(4);
         using (var res = (HttpWebResponse)Request(url).GetResponse())
         using (var s = res.GetResponseStream())
         using (var o = File.Create(file))
@@ -325,14 +345,22 @@ internal static class Companion
             {
                 total += r;
                 if (total > MaxDownload) { throw new IOException("download too large"); }
+                if (DateTime.UtcNow > deadline) { throw new IOException("download took too long"); }
                 o.Write(buf, 0, r);
             }
         }
     }
 
-    // The feed is either the list of releases from the GitHub API (find the
-    // newest release whose tag starts with "hybrid-" and that carries an
-    // update.json asset) or, for the loopback test feed, update.json itself.
+    private static void TryDeleteDirectory(string dir)
+    {
+        try { if (Directory.Exists(dir)) { Directory.Delete(dir, true); } }
+        catch (Exception e) { Log("could not remove " + Path.GetFileName(dir) + ": " + e.Message); }
+    }
+
+    // The feed is either the list of releases from the GitHub API or, for the
+    // loopback test feed, update.json itself. From the list: among the
+    // releases tagged "hybrid-<version>" that carry an update.json, the one
+    // with the highest version (the list also holds other kinds of release).
     private static Dictionary<string, object> LoadFeed()
     {
         if (cachedFeed != null && (DateTime.UtcNow - cachedFeedAt).TotalMinutes < 10) { return cachedFeed; }
@@ -341,6 +369,7 @@ internal static class Companion
         Dictionary<string, object> update = null;
         if (text.TrimStart().StartsWith("["))
         {
+            string bestTag = null, bestUrl = null, bestPage = null;
             foreach (object o in (IEnumerable)Json().DeserializeObject(text))
             {
                 var rel = o as Dictionary<string, object>;
@@ -357,12 +386,17 @@ internal static class Companion
                     if (asset == null || Str(asset, "name") != "update.json") { continue; }
                     string assetUrl = Str(asset, "browser_download_url");
                     if (AllowedDownload(assetUrl) == false) { continue; }
-                    update = Json().Deserialize<Dictionary<string, object>>(GetText(assetUrl));
-                    update["releaseTag"] = tag;
-                    update["releasePage"] = Str(rel, "html_url");
-                    break;
+                    if (bestTag == null || CompareVersions(tag.Substring(7), bestTag.Substring(7)) > 0)
+                    {
+                        bestTag = tag; bestUrl = assetUrl; bestPage = Str(rel, "html_url");
+                    }
                 }
-                if (update != null) { break; }
+            }
+            if (bestUrl != null)
+            {
+                update = Json().Deserialize<Dictionary<string, object>>(GetText(bestUrl));
+                update["releaseTag"] = bestTag;
+                update["releasePage"] = bestPage;
             }
         }
         else
@@ -392,6 +426,8 @@ internal static class Companion
             "checkedAt", DateTime.UtcNow.ToString("s") + "Z");
     }
 
+    private static string InProgressMarker() { return Path.Combine(dataDir, "update-in-progress"); }
+
     private static Dictionary<string, object> ApplyUpdate()
     {
         var feed = LoadFeed();
@@ -402,34 +438,76 @@ internal static class Companion
         object min;
         feed.TryGetValue("minCompanionProtocol", out min);
         if (min != null && Convert.ToInt32(min) > Protocol) { return Obj("ok", false, "error", "this update needs a newer companion; install the full package"); }
-        if (CompareVersions(version, ExtensionVersion()) <= 0) { return Obj("ok", true, "applied", false, "version", ExtensionVersion(), "reason", "already up to date"); }
+        // An earlier attempt that did not finish left the folder in an unknown
+        // state: apply again even if the manifest already carries the new version.
+        bool unfinished = File.Exists(InProgressMarker());
+        if (unfinished == false && CompareVersions(version, ExtensionVersion()) <= 0) { return Obj("ok", true, "applied", false, "version", ExtensionVersion(), "reason", "already up to date"); }
         if (AllowedDownload(url) == false) { throw new InvalidDataException("update location is not allowed"); }
         if (sha.Length != 64) { throw new InvalidDataException("update.json has no SHA-256"); }
         string staging = Path.Combine(dataDir, "staging");
-        if (Directory.Exists(staging)) { Directory.Delete(staging, true); }
+        TryDeleteDirectory(staging);
         Directory.CreateDirectory(staging);
-        string zip = Path.Combine(staging, "extension.zip");
-        Download(url, zip);
-        string actual = Sha256File(zip);
-        if (actual != sha) { Directory.Delete(staging, true); throw new InvalidDataException("SHA-256 mismatch; nothing was changed"); }
-        string previous = ExtensionVersion();
-        Backup(previous);
-        ApplyZip(zip, staging);
-        Directory.Delete(staging, true);
-        Log("update applied: " + previous + " -> " + version);
-        return Obj("ok", true, "applied", true, "from", previous, "version", ExtensionVersion(), "sha256", actual);
+        try
+        {
+            string zip = Path.Combine(staging, "extension.zip");
+            Download(url, zip);
+            string actual = Sha256File(zip);
+            if (actual != sha) { throw new InvalidDataException("SHA-256 mismatch; nothing was changed"); }
+            string previous = ExtensionVersion();
+            // The backup is of a folder known to be whole; never taken from one an
+            // unfinished attempt may have left mixed.
+            string backup = unfinished ? null : Backup(previous);
+            File.WriteAllText(InProgressMarker(), version);
+            try
+            {
+                ApplyZip(zip, staging);
+            }
+            catch (Exception applyError)
+            {
+                Log("update failed while copying: " + applyError.Message);
+                if (backup != null)
+                {
+                    try
+                    {
+                        string restore = Path.Combine(staging, "restore");
+                        Directory.CreateDirectory(restore);
+                        ApplyZip(backup, restore);
+                        File.Delete(InProgressMarker());
+                        Log("previous version restored after the failed update");
+                    }
+                    catch (Exception restoreError) { Log("restoring the previous version failed too: " + restoreError.Message); }
+                }
+                throw;
+            }
+            File.Delete(InProgressMarker());
+            Log("update applied: " + previous + " -> " + version);
+            return Obj("ok", true, "applied", true, "from", previous, "version", ExtensionVersion(), "sha256", actual);
+        }
+        finally
+        {
+            TryDeleteDirectory(staging);
+        }
     }
 
-    private static void Backup(string version)
+    // Zip the installed extension as data\backup\extension-<version>.zip and
+    // return its path. An existing backup of that version is kept as it is.
+    private static string Backup(string version)
     {
         string dir = Path.Combine(dataDir, "backup");
         Directory.CreateDirectory(dir);
         string file = Path.Combine(dir, "extension-" + (version ?? "unknown") + ".zip");
-        if (File.Exists(file)) { File.Delete(file); }
-        ZipFile.CreateFromDirectory(extDir, file, CompressionLevel.Fastest, false);
+        if (File.Exists(file) == false)
+        {
+            string tmp = file + ".tmp";
+            if (File.Exists(tmp)) { File.Delete(tmp); }
+            ZipFile.CreateFromDirectory(extDir, tmp, CompressionLevel.Fastest, false);
+            File.Move(tmp, file);
+        }
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow);
         var old = new List<FileInfo>(new DirectoryInfo(dir).GetFiles("extension-*.zip"));
         old.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
         for (int i = 2; i < old.Count; i++) { old[i].Delete(); }
+        return file;
     }
 
     private static Dictionary<string, object> Rollback()
@@ -441,18 +519,27 @@ internal static class Companion
         files.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
         string previous = ExtensionVersion();
         string staging = Path.Combine(dataDir, "staging");
-        if (Directory.Exists(staging)) { Directory.Delete(staging, true); }
+        TryDeleteDirectory(staging);
         Directory.CreateDirectory(staging);
-        ApplyZip(files[0].FullName, staging);
-        Directory.Delete(staging, true);
+        try
+        {
+            ApplyZip(files[0].FullName, staging);
+        }
+        finally
+        {
+            TryDeleteDirectory(staging);
+        }
+        if (File.Exists(InProgressMarker())) { File.Delete(InProgressMarker()); }
         files[0].Delete();
         Log("rolled back: " + previous + " -> " + ExtensionVersion());
         return Obj("ok", true, "applied", true, "from", previous, "version", ExtensionVersion());
     }
 
     // Unpack a package next to the extension, check it is the same extension,
-    // then copy it over the installed files. manifest.json goes last, so an
-    // interrupted copy still reports the old version and can simply be redone.
+    // then copy it over the installed files. manifest.json goes last among the
+    // copies, so an interrupted copy still reports the old version. Files the
+    // package no longer has are removed afterwards; failing to remove one is
+    // logged, not fatal (a leftover file is not referenced by anything).
     internal static void ApplyZip(string zip, string staging)
     {
         string unpacked = Path.Combine(staging, "ext");
@@ -485,15 +572,15 @@ internal static class Companion
             if (string.Equals(rel, "manifest.json", StringComparison.OrdinalIgnoreCase)) { continue; }
             CopyWithRetry(Path.Combine(unpacked, rel), Path.Combine(extDir, rel));
         }
-        if (Directory.Exists(extDir))
-        {
-            string extBase = Path.GetFullPath(extDir) + Path.DirectorySeparatorChar;
-            foreach (string file in Directory.GetFiles(extDir, "*", SearchOption.AllDirectories))
-            {
-                if (wanted.Contains(Path.GetFullPath(file).Substring(extBase.Length)) == false) { File.Delete(file); }
-            }
-        }
         CopyWithRetry(manifestFile, installedManifest);
+        string extBase = Path.GetFullPath(extDir) + Path.DirectorySeparatorChar;
+        int leftovers = 0;
+        foreach (string file in Directory.GetFiles(extDir, "*", SearchOption.AllDirectories))
+        {
+            if (wanted.Contains(Path.GetFullPath(file).Substring(extBase.Length))) { continue; }
+            if (DeleteWithRetry(file) == false) { leftovers++; }
+        }
+        if (leftovers != 0) { Log(leftovers + " file(s) of the previous version could not be removed"); }
     }
 
     private static void CopyWithRetry(string from, string to)
@@ -502,8 +589,22 @@ internal static class Companion
         for (int attempt = 0; ; attempt++)
         {
             try { File.Copy(from, to, true); return; }
-            catch (IOException) { if (attempt >= 10) { throw; } Thread.Sleep(200); }
+            catch (IOException) { if (attempt >= 10) { throw; } }
+            catch (UnauthorizedAccessException) { if (attempt >= 10) { throw; } }
+            Thread.Sleep(200);
         }
+    }
+
+    private static bool DeleteWithRetry(string file)
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            try { File.Delete(file); return true; }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Thread.Sleep(200);
+        }
+        return false;
     }
 
     // ------------------------------------------------------------ comparison
@@ -573,11 +674,14 @@ internal static class Companion
                     "user_pref(\"datareporting.policy.dataSubmissionPolicyBypassNotification\", true);\n" +
                     "user_pref(\"browser.startup.homepage_override.mstone\", \"ignore\");\n");
             }
-            File.WriteAllText(marker, "Throwaway browser profile used by Hybrid Blocker for side-by-side comparison. Safe to delete.\r\n");
         }
-        var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false };
+        // Through the shell, so that the browser does not inherit this process's
+        // handles (its standard input and output are the pipes to Chrome).
+        var psi = new ProcessStartInfo(exe, args) { UseShellExecute = true };
         using (Process p = Process.Start(psi))
         {
+            // Only now: if the browser could not be started, the store page is offered again next time.
+            if (firstRun) { File.WriteAllText(marker, "Throwaway browser profile used by Hybrid Blocker for side-by-side comparison. Safe to delete.\r\n"); }
             Log("comparison browser started: " + target + (firstRun ? " (first run)" : ""));
             return Obj("ok", true, "target", target, "exe", exe, "profile", profile, "firstRun", firstRun, "pid", p == null ? 0 : p.Id);
         }
@@ -600,17 +704,23 @@ internal static class Companion
             string evil = Path.Combine(tmp, "evil.zip");
             using (var z = ZipFile.Open(evil, ZipArchiveMode.Create))
             {
+                using (var w = new StreamWriter(z.CreateEntry("manifest.json").Open())) { w.Write("{}"); }
                 using (var w = new StreamWriter(z.CreateEntry("../../escaped.txt").Open())) { w.Write("x"); }
             }
-            bool refused = false;
-            try { ApplyZip(evil, Path.Combine(tmp, "stage")); } catch (InvalidDataException) { refused = true; }
-            check("zip-path-traversal-refused", refused && File.Exists(Path.Combine(dataDir, "escaped.txt")) == false && File.Exists(Path.Combine(root, "escaped.txt")) == false);
+            string refusal = "";
+            try { ApplyZip(evil, Path.Combine(tmp, "stage")); } catch (InvalidDataException e) { refusal = e.Message; }
+            // tmp\stage\ext\..\..\escaped.txt is tmp\escaped.txt
+            check("zip-path-traversal-refused", refusal.Contains("outside") && File.Exists(Path.Combine(tmp, "escaped.txt")) == false);
             string f = Path.Combine(tmp, "abc.txt");
             File.WriteAllText(f, "abc");
             check("sha256", Sha256File(f) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         }
         finally { Directory.Delete(tmp, true); }
-        check("download-allowlist", AllowedDownload("https://github.com/" + BuildInfo.Repo + "/releases/download/x/y.zip") && AllowedDownload("https://example.com/y.zip") == false && AllowedDownload("https://github.com/other/repo/releases/download/x/y.zip") == false);
+        check("download-allowlist", AllowedDownload("https://github.com/" + BuildInfo.Repo + "/releases/download/x/y.zip") && AllowedDownload("https://example.com/y.zip") == false && AllowedDownload("https://github.com/other/repo/releases/download/x/y.zip") == false
+            && AllowedDownload("https://github.com/" + BuildInfo.Repo + "/releases/download/../../../other/repo/y.zip") == false
+            && AllowedDownload("https://github.com@evil.example/" + BuildInfo.Repo + "/releases/download/x/y.zip") == false
+            && AllowedDownload("http://github.com/" + BuildInfo.Repo + "/releases/download/x/y.zip") == false);
+        check("loopback-feed-check", IsLoopbackUrl("http://127.0.0.1:8080/update.json") && IsLoopbackUrl("http://127.0.0.1:1@evil.example/") == false && IsLoopbackUrl("https://127.0.0.1/") == false);
         var bad = Compare("ubol", "file:///C:/Windows/win.ini", true);
         check("compare-rejects-non-web-urls", Str(bad, "args") == null || Str(bad, "args").Contains("win.ini") == false);
         check("compare-unknown-target", Str(Compare("other", null, true), "error") != null);
@@ -640,6 +750,8 @@ internal static class Companion
                 var res = Compare(args[1], url, dry);
                 Console.Out.WriteLine(Json().Serialize(res));
                 Console.Out.Flush();
+                // Started from a .cmd file there is no console to read the reply from.
+                if (res.ContainsKey("error") && dry == false) { MessageBox.Show(Str(res, "error"), "Hybrid Blocker", MessageBoxButtons.OK, MessageBoxIcon.Information); }
                 return res.ContainsKey("error") ? 1 : 0;
             }
             if (args.Length >= 1 && args[0] == "--check-update") { Console.Out.WriteLine(Json().Serialize(CheckUpdate())); Console.Out.Flush(); return 0; }

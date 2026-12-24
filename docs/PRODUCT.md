@@ -18,8 +18,9 @@
 | 項目 | 何時產生 | 由誰 | 如何移除 |
 |---|---|---|---|
 | `HKCU\Software\Google\Chrome\NativeMessagingHosts\io.github.j7johnny.ubo_hybrid` | 執行 `install.cmd` 並回答 Y | 安裝腳本 | `uninstall.cmd` |
+| 上層機碼 `HKCU\Software\Google\Chrome\NativeMessagingHosts`（以及更上層的 `…\Google`、`…\Google\Chrome`，若原本不存在） | 同上；只在原本不存在時建立，並記在 `data\install-record.json` 的 `createdKeys` | 安裝腳本 | `uninstall.cmd`：只刪除記錄為本程式建立、且已經是空的那幾層 |
 | `companion\host-manifest.json`、`data\install-record.json` | 同上 | 安裝腳本 | `uninstall.cmd` |
-| `data\companion.log`、`data\backup\`、`data\staging\` | 常駐程式執行、套用更新時 | 常駐程式 | `uninstall.cmd`（詢問後刪除 `data\`） |
+| `data\companion.log`、`data\backup\`、`data\staging\`、`data\update-in-progress` | 常駐程式執行、套用更新時 | 常駐程式 | `uninstall.cmd`（詢問後刪除 `data\`） |
 | `data\compare\chrome-ubol`、`data\compare\firefox-ubo` | 第一次使用對照時 | 常駐程式建立資料夾，內容由該瀏覽器寫入 | 同上 |
 | Chrome 設定檔內的擴充功能資料 | 載入擴充功能後 | Chrome | 在 `chrome://extensions` 移除擴充功能 |
 | `HKCU\Control Panel\NotifyIconSettings\<n>` | 系統匣圖示第一次出現（Windows 11） | Windows | `uninstall.cmd`（詢問後刪除指向本程式的那幾筆） |
@@ -35,10 +36,10 @@ Windows 自己對「執行過的程式」所做的記錄（Prefetch、相容性�
 - 以 stdin／stdout 與擴充功能交換長度前綴的 JSON；不開任何連接埠。
 - 指令：`hello`、`setStatus`、`checkUpdate`、`applyUpdate`、`rollback`、`compare`、`quit`。沒有「執行任意程式」或「讀寫任意檔案」的指令。
 - 寫入範圍：`<套件>\data\`；套用更新或回復時寫入 `<套件>\extension\`。
-- 對外連線：只有 `checkUpdate`／`applyUpdate`，對象是 `api.github.com/repos/j7johnny/ubo-hybridwin/releases` 與 `github.com/j7johnny/ubo-hybridwin/releases/download/…`（其他下載位置一律拒絕）。
-- 更新包：大小上限 64 MB；SHA-256 必須等於 `update.json` 所載；解壓時拒絕指向資料夾外的路徑；`manifest.json` 的 `key` 必須與現有的相同（同一個擴充功能）；套用前先把現有版本壓成備份（保留兩份）。
-- `compare`：只接受 `ubol` 與 `ubo-firefox` 兩個目標；只把 `http(s)` 網址傳給瀏覽器；瀏覽器路徑由登錄檔的 App Paths（唯讀）或標準安裝位置找出。
-- 測試用後門：若 `data\dev-update-feed.url` 存在且以 `http://127.0.0.1:` 開頭，改用該 loopback 位址當更新來源。能寫入該資料夾的人本來就能替換整個程式，因此不構成新的風險；CI 用它測試更新流程。
+- 對外連線：只有 `checkUpdate`／`applyUpdate`，對象是 `api.github.com/repos/j7johnny/ubo-hybridwin/releases` 與 `github.com/j7johnny/ubo-hybridwin/releases/download/…`（其他下載位置一律拒絕）。GitHub 會把下載轉址到它自己的檔案主機（`*.githubusercontent.com`），常駐程式會跟隨；轉址不影響完整性檢查，因為 SHA-256 來自同一份 `update.json`。更新來源清單讀取最新 100 筆 release，從中取版本號最高的 `hybrid-` release。
+- 更新包：大小上限 64 MB；SHA-256 必須等於 `update.json` 所載；解壓時拒絕指向資料夾外的路徑；`manifest.json` 的 `key` 必須與現有的相同（同一個擴充功能）；套用前先把現有版本壓成備份（保留兩份；同一版本已有備份時不覆寫）。複製中途失敗時自動還原成備份的版本；若連還原也失敗，留下 `data\update-in-progress` 標記，下次「安裝更新」會重新套用，且不會拿這個不完整的資料夾去覆寫備份。舊版遺留、刪不掉的檔案只記錄，不視為失敗。
+- `compare`：只接受 `ubol` 與 `ubo-firefox` 兩個目標；只把 `http(s)` 網址傳給瀏覽器；瀏覽器經由 shell 啟動，不繼承常駐程式與 Chrome 之間的管道；瀏覽器路徑由登錄檔的 App Paths（唯讀）或標準安裝位置找出。
+- 測試用後門：若 `data\dev-update-feed.url` 存在且是 `http://127.0.0.1` 的位址（以 URI 解析後比對主機，不接受帶帳號的寫法），改用該 loopback 位址當更新來源。能寫入該資料夾的人本來就能替換整個程式，因此不構成新的風險；CI 用它測試更新流程。
 - **信任假設**：更新的完整性靠 HTTPS 與本專案 GitHub 帳號的安全，沒有獨立的簽章。能寫入套件資料夾的程式可以替換常駐程式或擴充功能；資料夾應放在只有使用者本人可寫入的位置。執行檔沒有程式碼簽章。
 
 ## 4. 擴充功能端

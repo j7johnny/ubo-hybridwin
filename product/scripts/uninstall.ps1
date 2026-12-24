@@ -18,23 +18,40 @@ if ($f.chromeTraces.Count -ne 0) {
     if (-not (Confirm-Step '仍要繼續解除安裝其餘部分嗎？' -Yes:$Yes)) { Write-Host '已取消，沒有做任何變更。'; exit 2 }
 }
 
-# 1. 結束常駐程式（只結束位於本資料夾的那一個）
+# 1. 登錄機碼。先刪除，Chrome 就不會在下一步之後又把常駐程式啟動起來。
+switch ($f.registryOwner) {
+    'none'  { Write-Host '登錄機碼：本來就不存在' }
+    'other' {
+        Write-Host "登錄機碼指向另一個資料夾的 Hybrid Blocker：$($f.registryValue)" -ForegroundColor Yellow
+        Write-Host '那不是這個資料夾的安裝。刪除它會讓另一份的常駐程式無法被 Chrome 啟動。'
+        if (-not $Yes -and (Confirm-Step '仍要刪除這個登錄機碼嗎？')) {
+            Remove-Item -LiteralPath $HostKey -Force
+            Write-Host "已刪除登錄機碼 $($f.registryKey)"
+        } else {
+            Write-Host '已保留該登錄機碼。'
+        }
+    }
+    default {
+        Remove-Item -LiteralPath $HostKey -Force
+        Write-Host "已刪除登錄機碼 $($f.registryKey)"
+    }
+}
+$record = Read-InstallRecord
+if ($null -eq $record -and (Test-Path -LiteralPath $RecordFile)) {
+    Write-Host '安裝記錄無法讀取；不會刪除任何上層機碼。' -ForegroundColor Yellow
+}
+$created = @(Get-CreatedKeys $record)
+foreach ($k in @($ChainKeys[2], $ChainKeys[1], $ChainKeys[0])) {
+    if ($created -contains $k -and (Test-EmptyKey $k)) {
+        Remove-Item -LiteralPath $k -Force
+        Write-Host "已刪除安裝時一併建立、現在已空的上層機碼 $($k -replace '^HKCU:', 'HKEY_CURRENT_USER')"
+    }
+}
+
+# 2. 結束常駐程式（只結束位於本資料夾的那一個）
 foreach ($p in Get-CompanionProcess) {
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     Write-Host "已結束常駐程式（PID $($p.Id)）"
-}
-
-# 2. 登錄機碼
-if (Test-Path -LiteralPath $HostKey) {
-    Remove-Item -LiteralPath $HostKey -Force
-    Write-Host "已刪除登錄機碼 $($f.registryKey)"
-} else {
-    Write-Host '登錄機碼：本來就不存在'
-}
-$record = if (Test-Path -LiteralPath $RecordFile) { Get-Content -LiteralPath $RecordFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
-if ($record -and $record.parentKeyExisted -eq $false -and (Test-Path -LiteralPath $ParentKey) -and @(Get-ChildItem -LiteralPath $ParentKey).Count -eq 0 -and @((Get-Item -LiteralPath $ParentKey).Property).Count -eq 0) {
-    Remove-Item -LiteralPath $ParentKey -Force
-    Write-Host '已刪除安裝時一併建立、現在已空的上層機碼 NativeMessagingHosts'
 }
 
 # 3. 系統匣圖示記錄（Windows 自己寫入的；刪除與否皆無功能影響）
@@ -53,7 +70,7 @@ if ((Test-Path -LiteralPath $DataDir) -and -not $KeepData) {
     Write-Host ''
     Write-Host "data 資料夾內有：記錄檔、更新備份、對照用瀏覽器設定檔（$($f.compareProfiles -join ', ')）。"
     if (Confirm-Step '要刪除整個 data 資料夾嗎？（對照用瀏覽器視窗請先關閉）' -Yes:$Yes) {
-        try { Remove-Item -LiteralPath $DataDir -Recurse -Force; Write-Host '已刪除 data 資料夾' }
+        try { Remove-Tree $DataDir; Write-Host '已刪除 data 資料夾' }
         catch { Write-Host "無法完整刪除 data 資料夾：$($_.Exception.Message)" -ForegroundColor Yellow; Write-Host '請關閉對照用瀏覽器後再執行一次。' }
     }
 }

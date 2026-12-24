@@ -8,8 +8,9 @@
     Without it the extension works as before; every function here then
     reports "unavailable" and nothing else changes.
 
-    The extension never downloads anything itself. Update checks are made by
-    the companion, to the project's GitHub releases only.
+    Nothing in this file downloads anything: update checks are made by the
+    companion, to the project's GitHub releases only. (Filter lists the user
+    chose to follow are fetched elsewhere, by uBO Lite's own code.)
 */
 
 const HOST = 'io.github.j7johnny.ubo_hybrid';
@@ -144,11 +145,14 @@ const api = {
         await connect();
         const r = await call('applyUpdate', {}, 300000);
         if ( r.ok !== true ) { throw new Error(r.error ?? 'update failed'); }
-        if ( r.applied ) {
-            state.justUpdated = { from: r.from, to: r.version, at: new Date().toISOString() };
+        // Also when nothing was copied this time but the files on disk are not the
+        // version that is running: an earlier update whose reply never arrived.
+        if ( r.applied || (typeof r.version === 'string' && r.version !== manifestVersion) ) {
+            state.justUpdated = { from: r.from ?? manifestVersion, to: r.version, at: new Date().toISOString() };
             state.update = null;
             await save();
             setTimeout(( ) => chrome.runtime.reload(), 400);
+            return { ...r, applied: true };
         }
         return r;
     },

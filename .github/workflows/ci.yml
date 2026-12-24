@@ -519,6 +519,57 @@ jobs:
           Write-Host "SUMMARY product.afterUninstall: exit=$code clean=$($end.clean) left=$($end.left -join ',') registryKeyPresent=$key parentKeyPresent=$parent remainingFiles=$((Get-ChildItem $env:PKG -Recurse -File).Count)"
           if (-not $end.clean -or $key) { throw 'something was left after uninstall' }
           exit 0
+      - name: Install twice, another copy's registration, a moved folder, a link inside data
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $parentPath = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts'
+          $keyPath = "$parentPath\io.github.j7johnny.ubo_hybrid"
+          $run = { param($name, $more) & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\${name}.ps1" @more }
+          $parentBefore = Test-Path $parentPath
+          # Twice: the record must still say which keys the first run created.
+          & $run install @('-Yes') | Out-Null
+          & $run install @('-Yes') | Out-Null
+          $rec = Get-Content -LiteralPath "$env:PKG\data\install-record.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+          Write-Host "SUMMARY product.installTwice: parentBefore=$parentBefore createdKeys=$(@($rec.createdKeys) -join ',') parentKeyExisted=$($rec.parentKeyExisted)"
+          if ($rec.parentKeyExisted -ne $parentBefore) { throw 'the second install lost the record of the keys it created' }
+          # A registration that belongs to another folder is not ours to remove.
+          $other = Join-Path $env:RUNNER_TEMP 'other-copy-host-manifest.json'
+          Set-Content -LiteralPath $other -Value '{}'
+          Set-Item -LiteralPath $keyPath -Value $other
+          $v = & $run verify @('-Json') | Out-String | ConvertFrom-Json
+          & $run uninstall @('-Yes', '-KeepData') | Out-Null
+          $kept = if (Test-Path $keyPath) { (Get-Item -LiteralPath $keyPath).GetValue('') } else { '' }
+          Write-Host "SUMMARY product.otherCopy: owner=$($v.footprint.registryOwner) left=$($v.left -join ',') keptAfterUninstall=$($kept -eq $other)"
+          if ($v.footprint.registryOwner -ne 'other' -or $v.left -contains 'registry' -or $kept -ne $other) { throw 'the registration of another copy was not left alone' }
+          # The other copy is gone (as after moving the folder): now the key is stale and is removed.
+          Remove-Item -LiteralPath $other
+          # A link inside data must be removed as a link; what it points to stays.
+          $outside = Join-Path $env:RUNNER_TEMP 'outside-data'
+          New-Item -ItemType Directory -Force -Path $outside | Out-Null
+          Set-Content -LiteralPath (Join-Path $outside 'keep.txt') -Value 'keep'
+          cmd /c mklink /J "$env:PKG\data\link" "$outside" | Out-Null
+          $v2 = & $run verify @('-Json') | Out-String | ConvertFrom-Json
+          & $run uninstall @('-Yes') | Out-Null
+          $end = & $run verify @('-Json') | Out-String | ConvertFrom-Json
+          $survived = Test-Path -LiteralPath (Join-Path $outside 'keep.txt')
+          Write-Host "SUMMARY product.staleAndLink: owner=$($v2.footprint.registryOwner) clean=$($end.clean) left=$($end.left -join ',') keyPresent=$(Test-Path $keyPath) parentPresent=$(Test-Path $parentPath) parentBefore=$parentBefore linkTargetSurvived=$survived dataPresent=$(Test-Path -LiteralPath "$env:PKG\data")"
+          if ($v2.footprint.registryOwner -ne 'stale' -or -not $end.clean -or (Test-Path $keyPath) -or (Test-Path $parentPath) -ne $parentBefore -or -not $survived) { throw 'the second round left something behind or removed too much' }
+          exit 0
+      - name: Probe - do the scripts run from a folder with brackets in its name (information only)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'probe [1]'
+          New-Item -ItemType Directory -Force -Path ($dir -replace '\[', '`[' -replace '\]', '`]') | Out-Null
+          if (-not (Test-Path -LiteralPath $dir)) { [IO.Directory]::CreateDirectory($dir) | Out-Null }
+          [IO.Directory]::CreateDirectory("$dir\scripts") | Out-Null
+          [IO.File]::WriteAllText("$dir\scripts\common.ps1", '$script:Probe = "dot-sourced"')
+          [IO.File]::WriteAllText("$dir\scripts\main.ps1", '. (Join-Path $PSScriptRoot "common.ps1"); Write-Output "main ran: $Probe"')
+          [IO.File]::WriteAllText("$dir\run.cmd", "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0scripts\main.ps1`"`r`n")
+          $out = (cmd /c "`"$dir\run.cmd`"" 2>&1 | Out-String).Trim()
+          Write-Host "SUMMARY product.bracketFolderProbe: exit=$LASTEXITCODE output=$($out -replace '\s+', ' ')"
+          exit 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-package
