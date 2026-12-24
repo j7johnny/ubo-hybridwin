@@ -10,7 +10,14 @@
     sheets were asked for. The count is made when the panel asks for it, by
     running the selectors of those sheets in each frame.
 
-    Not counted: what procedural filters hide, and cosmetic filters delivered
+    The same record serves the logger: while it is open, the selectors of a
+    document's sheets that match an element are reported to it, worded as
+    uBlock Origin words cosmetic filters ("##.selector"). Each selector is
+    reported once per document; the page is looked at shortly after a sheet
+    arrives and once more a few seconds later, not continuously as upstream's
+    DOM observer does.
+
+    Not counted or logged: what procedural filters hide, and cosmetic filters delivered
     by user scripts when those have no messaging (they insert their sheet
     themselves). Kept in memory only; a document's sheets are forgotten when
     the document is gone. A page that was loaded before this background script
@@ -39,10 +46,98 @@ chrome.runtime.onMessage.addListener((request, sender) => {
     if ( tab.size + request.css.length > MAX_CSS_PER_TAB ) { tab.over = true; return; }
     sheets.add(request.css);
     tab.size += request.css.length;
+    if ( logSink !== null ) { scheduleSurvey(sender.tab.id, sender.documentId, sender.url ?? ''); }
     // Nothing is returned: uBO Lite's own listener answers the message.
 });
 
 chrome.tabs.onRemoved.addListener(tabId => { byTab.delete(tabId); });
+
+// ---- for the logger ---------------------------------------------------------------
+
+let logSink = null;                 // a function while the logger is open
+const surveys = new Map();          // documentId -> { timers, logged: Set(selector), url }
+
+// Runs in a frame: the selectors, one by one, that match something.
+function matchedIn(sheets, skip) {
+    const known = new Set(skip);
+    // A selector list split at its top-level commas.
+    const split = text => {
+        const out = [];
+        let depth = 0, quote = '', start = 0;
+        for ( let i = 0; i < text.length; i++ ) {
+            const c = text[i];
+            if ( quote !== '' ) { if ( c === '\\' ) { i += 1; } else if ( c === quote ) { quote = ''; } continue; }
+            if ( c === '"' || c === "'" ) { quote = c; }
+            else if ( c === '\\' ) { i += 1; }
+            else if ( c === '(' || c === '[' ) { depth += 1; }
+            else if ( c === ')' || c === ']' ) { depth -= 1; }
+            else if ( c === ',' && depth === 0 ) { out.push(text.slice(start, i).trim()); start = i + 1; }
+        }
+        out.push(text.slice(start).trim());
+        return out;
+    };
+    const matched = [];
+    for ( const css of sheets ) {
+        let rules;
+        try {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(css);
+            rules = sheet.cssRules;
+        } catch {
+            continue;
+        }
+        for ( const rule of rules ) {
+            if ( rule.style?.getPropertyValue('display') !== 'none' ) { continue; }
+            // Cheap test of the whole list first.
+            try { if ( document.querySelector(rule.selectorText) === null ) { continue; } } catch { continue; }
+            for ( const selector of split(rule.selectorText) ) {
+                if ( selector === '' || known.has(selector) ) { continue; }
+                try { if ( document.querySelector(selector) === null ) { continue; } } catch { continue; }
+                known.add(selector);
+                matched.push(selector);
+                if ( matched.length >= 200 ) { return matched; }
+            }
+        }
+    }
+    return matched;
+}
+
+async function survey(tabId, documentId) {
+    const state = surveys.get(documentId);
+    const sheets = byTab.get(tabId)?.docs.get(documentId);
+    if ( logSink === null || state === undefined || sheets === undefined ) { return; }
+    const [ r ] = await chrome.scripting.executeScript({ target: { tabId, documentIds: [ documentId ] }, func: matchedIn, args: [ [ ...sheets ], [ ...state.logged ] ] }).catch(( ) => []);
+    const found = (r?.result ?? []).filter(sel => state.logged.has(sel) === false);
+    if ( found.length === 0 || logSink === null ) { return; }
+    for ( const sel of found ) { state.logged.add(sel); }
+    logSink({ tabId, frameUrl: state.url, selectors: found });
+}
+
+function scheduleSurvey(tabId, documentId, url) {
+    let state = surveys.get(documentId);
+    if ( state === undefined ) { surveys.set(documentId, state = { timers: [], logged: new Set(), url }); }
+    if ( url !== '' ) { state.url = url; }
+    for ( const t of state.timers ) { clearTimeout(t); }
+    state.timers = [ 1200, 5000 ].map(ms => setTimeout(( ) => { survey(tabId, documentId); }, ms));
+    if ( surveys.size > 500 ) { surveys.delete(surveys.keys().next().value); }
+}
+
+// Called by the logger when it opens (with a function) and when it closes (null).
+export async function setCosmeticLogSink(fn) {
+    logSink = fn;
+    for ( const state of surveys.values() ) { for ( const t of state.timers ) { clearTimeout(t); } }
+    surveys.clear();
+    if ( fn === null ) { return; }
+    // The documents that are open now.
+    for ( const [ tabId, tab ] of byTab ) {
+        const frames = await chrome.webNavigation.getAllFrames({ tabId }).catch(( ) => null) ?? [];
+        for ( const frame of frames ) {
+            if ( tab.docs.has(frame.documentId) === false ) { continue; }
+            surveys.set(frame.documentId, { timers: [], logged: new Set(), url: frame.url });
+            survey(tabId, frame.documentId);
+        }
+    }
+}
 
 // Runs in a frame: the elements matched by the rules that hide.
 function countIn(sheets) {

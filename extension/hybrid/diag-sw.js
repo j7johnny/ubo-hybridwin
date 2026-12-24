@@ -496,6 +496,42 @@ export function setLoggerSink(fn) {
 // compiled, and the compiled form is searched for as a whole line in each
 // list's compiled content.
 let rulesetNames = null;
+
+// Which of the enabled built-in lists has this cosmetic filter. uBO Lite keeps
+// each list's selectors in rulesets/scripting/{generic,specific}/<id>, as JSON
+// strings: one selector, or several joined by ",\n".
+export async function listsFromCosmeticFilter(rawFilter) {
+    const selector = /^[^#]*#@?#(.+)$/.exec(String(rawFilter ?? ''))?.[1];
+    if ( selector === undefined ) { return; }
+    const needle = JSON.stringify(selector).slice(1, -1);
+    if ( rulesetNames === null ) {
+        try {
+            rulesetNames = new Map(JSON.parse(await fetchText('rulesets/ruleset-details.json')).map(r => [ r.id, r ]));
+        } catch { rulesetNames = new Map(); }
+    }
+    const has = text => {
+        for ( let pos = text.indexOf(needle); pos !== -1; pos = text.indexOf(needle, pos + 1) ) {
+            const end = pos + needle.length;
+            const before = text[pos - 1] === '"' || text.slice(pos - 2, pos) === '\\n';
+            const after = text[end] === '"' || text.slice(end, end + 3) === ',\\n';
+            if ( before && after ) { return true; }
+        }
+        return false;
+    };
+    const lists = [];
+    for ( const id of await dnr.getEnabledRulesets() ) {
+        const details = rulesetNames.get(id);
+        if ( details === undefined ) { continue; }
+        for ( const path of [ `rulesets/scripting/generic/${id}.js`, `rulesets/scripting/specific/${id}.json` ] ) {
+            const text = await fetchText(path).catch(( ) => '');
+            if ( has(text) === false ) { continue; }
+            lists.push({ assetKey: id, title: details.name ?? id, supportURL: details.homeURL ?? '' });
+            break;
+        }
+    }
+    return { [rawFilter]: lists };
+}
+
 export async function listsFromNetFilter(rawFilter) {
     if ( typeof rawFilter !== 'string' || rawFilter === '' ) { return; }
     await ensureEngine();

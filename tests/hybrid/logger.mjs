@@ -34,6 +34,7 @@ const FONT = 'https://fonts.other-site.test/a.woff2';                        // 
 const html = `<!doctype html><title>logger test page</title>
 <style>@font-face { font-family: f1; src: url(${FONT}); } body { font-family: f1, sans-serif; }</style>
 <p id="p">text that needs the font</p>
+<div class="sponsored-ad" id="cos">matched by a generic cosmetic filter of the built-in lists</div>
 <script src="${OWN_JS}"></script>
 <script src="${CDN_JS}"></script>
 <script src="${AD_JS}"></script>
@@ -131,15 +132,37 @@ try {
         await logger.bringToFront().catch(() => {});
     }
 
+    // Cosmetic filters that match in the page, worded as uBlock Origin words them.
+    {
+        await visit();
+        await sleep(7000);
+        const l2 = await rows();
+        const cos = l2.find(r => r.cells[1] === '##.sponsored-ad');
+        report.cosmeticRow = cos ?? l2.filter(r => r.cells[1]?.startsWith('##')).slice(0, 3);
+        const from = await (await sw()).evaluate(() => hybridLogger.handle({ what: 'listsFromCosmeticFilter', rawFilter: '##.sponsored-ad' }));
+        const none = await (await sw()).evaluate(() => hybridLogger.handle({ what: 'listsFromCosmeticFilter', rawFilter: '##.sponsored-a' }));
+        report.cosmeticLists = (from?.['##.sponsored-ad'] ?? []).map(x => x.assetKey);
+        check('cosmetic-filter-is-found-in-a-list', report.cosmeticLists.includes('easylist') && (none?.['##.sponsored-a'] ?? [ 1 ]).length === 0, JSON.stringify({ from, none }).slice(0, 400));
+        check('matching-cosmetic-filter-is-listed', cos !== undefined && /extendedRealm/.test(cos.cls) && cos.cells.includes(SITE) &&
+            // once for each document, however often the page was looked at
+            // (one document was already open when the logger started)
+            l2.filter(r => r.cells[1] === '##.sponsored-ad').length <= l2.filter(r => r.cells[6] === 'doc' && r.cells[7] === SITE).length + 1,
+            JSON.stringify({ row: report.cosmeticRow, cosmetic: l2.filter(r => r.cells[1] === '##.sponsored-ad').length, documents: l2.filter(r => r.cells[6] === 'doc' && r.cells[7] === SITE).length }).slice(0, 500));
+    }
+
     // A dynamic rule and a switch, worded as uBlock Origin words them.
     await (await sw()).evaluate(() => hybridDyn.setRules('log-site.test cdn.other-site.test * block\nno-remote-fonts: log-site.test true'));
     await sleep(1500);
     await visit();
     await sleep(2500);
     list = await rows();
-    const cdn = find(list, CDN_JS), font = find(list, FONT);
+    // The view recycles its rows, so their order in the page is not their order in time:
+    // take the row of this visit, the one that was stopped.
+    const stoppedRow = url => list.find(r => r.status === '1' && r.cells.some(c => c === url)) ?? find(list, url);
+    const cdn = stoppedRow(CDN_JS), font = stoppedRow(FONT);
     check('dynamic-rule-is-named', cdn?.status === '1' && cdn.cells[1] === 'log-site.test cdn.other-site.test * block', JSON.stringify(cdn));
     check('switch-is-named', font?.status === '1' && font.cells[1] === 'no-remote-fonts: log-site.test true', JSON.stringify(font));
+    if ( process.env.DEBUG_STAGES ) { console.error('debug-fonts', JSON.stringify(list.map(r => [ r.status, r.cells[0], r.cells[1], r.cells[6], r.cells[7] ]).slice(0, 40))); }
     await (await sw()).evaluate(() => hybridDyn.setRules(''));
 
     // The details dialog, and "create static filter" into the user's own filters.

@@ -22,7 +22,8 @@
     entries live in memory until it has read them.
 */
 
-import { listsFromNetFilter, setLoggerSink } from './diag-sw.js';
+import { setCosmeticLogSink } from './cosmetic-count-sw.js';
+import { listsFromCosmeticFilter, listsFromNetFilter, setLoggerSink } from './diag-sw.js';
 import { domainOf, hostnameOf, loadPSL } from './pagestore-sw.js';
 import { dynStore } from './dynrules-sw.js';
 import { getUboSettings } from './settings-sw.js';
@@ -105,11 +106,39 @@ function sink(entry, cls, top, mode) {
     if ( Date.now() - setsStamp > 5000 ) { refreshSets(); }
 }
 
+// Cosmetic filters that match in a document, worded and shaped as upstream's
+// logCosmeticFilters() in messaging.js.
+async function cosmeticSink({ tabId, frameUrl, selectors }) {
+    const tab = await chrome.tabs.get(tabId).catch(( ) => undefined);
+    const top = hostnameOf(tab?.url ?? '');
+    const hostname = hostnameOf(frameUrl);
+    if ( ownerId === undefined ) { return; }
+    const tstamp = Date.now() / 1000 | 0;
+    for ( const selector of [ ...selectors ].sort() ) {
+        buffer.push(JSON.stringify({
+            tstamp,
+            realm: 'cosmetic',
+            type: 'dom',
+            tabId,
+            tabDomain: top !== '' ? domainOf(top) : undefined,
+            tabHostname: top !== '' ? top : undefined,
+            docDomain: hostname !== '' ? domainOf(hostname) : undefined,
+            docHostname: hostname !== '' ? hostname : undefined,
+            domain: hostname !== '' ? domainOf(hostname) : undefined,
+            hostname: hostname !== '' ? hostname : undefined,
+            url: frameUrl,
+            filter: { source: 'cosmetic', raw: `##${selector}` },
+        }));
+    }
+    if ( buffer.length > MAX_BUFFER ) { buffer.splice(0, buffer.length - MAX_BUFFER); }
+}
+
 function release() {
     ownerId = undefined;
     buffer = [];
     sets = null;
     setLoggerSink(null);
+    setCosmeticLogSink(null);
     if ( janitor !== null ) { clearInterval(janitor); janitor = null; }
 }
 
@@ -118,6 +147,7 @@ async function start(owner) {
     await loadPSL();
     await refreshSets();
     setLoggerSink(sink);
+    setCosmeticLogSink(cosmeticSink);
     if ( janitor === null ) {
         janitor = setInterval(( ) => { if ( Date.now() - lastRead > OBSOLETE_AFTER ) { release(); } }, 10000);
     }
@@ -169,7 +199,7 @@ const handlers = {
         return listsFromNetFilter(request.rawFilter);
     },
     // Not available in this build; the page's controls for them are hidden.
-    async listsFromCosmeticFilter() { return {}; },
+    async listsFromCosmeticFilter(request) { return await listsFromCosmeticFilter(request.rawFilter) ?? {}; },
     async hasInMemoryFilter() { return false; },
     async toggleInMemoryFilter() { return false; },
     // URL rules, as upstream's messaging.js (getURLFilteringData, toggleURLFilteringRule).

@@ -131,7 +131,7 @@
    ],
    "evidence": "docs/UI-PORT.md",
    "remaining": [
-    "uBlock Origin logger page, network requests only (no cosmetic filters, scriptlets, DOM inspector, URL rules)",
+    "uBlock Origin logger page: network requests, and cosmetic filters that match (declarative ones of the built-in lists; looked for twice after load, not continuously); no scriptlets, procedural or exception cosmetic filters, DOM inspector, temporary disabling of a filter",
     "filter text is the engine's verdict for the same request, not a report from the browser"
    ]
   },
