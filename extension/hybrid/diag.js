@@ -39,7 +39,8 @@ const STR = {
         none: '無符合', block: '阻擋', allow: '放行（例外規則）',
     },
 };
-const lang = navigator.language.startsWith('zh') ? 'zh-TW' : 'en';
+const zh = [ chrome.i18n.getMessage('@@ui_locale'), chrome.i18n.getUILanguage(), navigator.language ].some(l => /^zh/i.test(l ?? '')) || [ '關於', '关于' ].includes(chrome.i18n.getMessage('aboutPageName'));
+const lang = zh ? 'zh-TW' : 'en';
 const T = STR[lang];
 document.documentElement.lang = lang;
 for ( const el of document.querySelectorAll('[data-t]') ) { if ( typeof T[el.dataset.t] === 'string' ) { el.textContent = T[el.dataset.t]; } }

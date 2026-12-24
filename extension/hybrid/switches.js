@@ -54,6 +54,9 @@ export function switchRegions(switches) {
         if ( SWITCH_NAMES.includes(m[1]) === false ) { unsupported.push(line); continue; }
         const target = m[3] === 'true' ? on : off;
         if ( target.has(m[1]) === false ) { target.set(m[1], []); }
+        // As stored by the engine: a name that is not in its canonical lower-case
+        // form never matches a page there, so it must not be enforced here either.
+        if ( m[2] !== '*' && m[2] !== m[2].toLowerCase() ) { continue; }
         target.get(m[1]).push(m[2] === '*' ? '*' : toASCII(m[2]));
     }
     const regions = new Map();
@@ -72,6 +75,7 @@ export function compileSwitches(switches, { largeMediaKB = LARGE_MEDIA_KB } = {}
     const rules = [];
     const next = { 'no-remote-fonts': 0, 'no-scripting': 0, 'no-large-media': 0, 'no-csp-reports': 0 };
     const emit = (name, action, condition) => {
+        if ( next[name] >= 19990 ) { return; }      // the id sub-range of one switch
         rules.push({ id: SWITCH_ID_BASE + KIND_OFFSET[name] + next[name]++, priority: SWITCH_PRIORITY, action, condition });
     };
     // Requests made by pages of the region (any frame of a tab showing the site).
@@ -115,45 +119,66 @@ export function compileSwitches(switches, { largeMediaKB = LARGE_MEDIA_KB } = {}
 }
 
 const pattern = hn => hn === '*' ? '<all_urls>' : `*://*.${hn}/*`;
+// Hostnames that cannot be written as a match pattern (IPv6 literals) are left out.
+const expressible = hn => hn === '*' || /^[a-z0-9._-]+$/.test(hn);
+const isBelow = (a, b) => a !== b && (b === '*' || a.endsWith(`.${b}`));
 
 // Apply the plan to the list of content scripts uBO Lite is about to register.
 // `trusted` holds the hostnames with no filtering at all: nothing of ours runs there.
 export function applyPlanToContentScripts(toAdd, plan, trusted = []) {
-    const trustedPatterns = trusted.filter(h => h !== 'all-urls' && h !== '*').map(pattern);
-    // no-cosmetic-filtering: keep uBO Lite's css-* scripts away from the region.
-    const cosmetic = plan['no-cosmetic-filtering'] ?? [];
+    const trustedPatterns = trusted.filter(h => h !== 'all-urls' && h !== '*' && expressible(h)).map(pattern);
+    const clean = regions => (regions ?? []).filter(r => expressible(r.host)).map(r => ({ host: r.host, except: r.except.filter(expressible) }));
+
+    // no-cosmetic-filtering: keep uBO Lite's css-* scripts away from every region,
+    // and bring them back, as separate registrations, on the hostnames that were
+    // switched back on inside a region.
+    const cosmetic = clean(plan['no-cosmetic-filtering']);
     if ( cosmetic.length !== 0 ) {
         const isCss = d => typeof d.id === 'string' && d.id.startsWith('css-');
         const global = cosmetic.find(r => r.host === '*');
-        const clones = [];
+        const local = cosmetic.filter(r => r.host !== '*');
+        const localHosts = local.map(r => r.host);
+        const added = [];
         for ( let i = toAdd.length - 1; i >= 0; i-- ) {
             const d = toAdd[i];
             if ( isCss(d) === false ) { continue; }
+            const original = { matches: [ ...d.matches ], excludeMatches: [ ...(d.excludeMatches ?? []) ] };
+            const covers = hn => original.matches.includes('<all_urls>') || original.matches.includes('*://*/*') ||
+                original.matches.some(m => { const h = /^\*:\/\/\*\.([^/]+)\/\*$/.exec(m)?.[1]; return h !== undefined && (hn === h || hn.endsWith(`.${h}`)); });
+            // Where the script may still run: outside every region...
+            let keep = true;
             if ( global ) {
-                // Off everywhere except where it was switched back on.
-                const everywhere = d.matches.includes('<all_urls>') || d.matches.includes('*://*/*');
-                const keep = global.except.filter(h => everywhere || d.matches.includes(pattern(h)));
-                if ( keep.length === 0 ) { toAdd.splice(i, 1); continue; }
-                d.matches = keep.map(pattern);
-                continue;
+                const allowed = global.except.filter(covers);
+                if ( allowed.length === 0 ) { keep = false; } else { d.matches = allowed.map(pattern); }
             }
-            const before = d.excludeMatches ?? [];
-            d.excludeMatches = [ ...new Set([ ...before, ...cosmetic.map(r => pattern(r.host)) ]) ];
-            // A hostname switched back on below a switched-off one needs its own copy.
-            const back = cosmetic.flatMap(r => r.except);
-            if ( back.length !== 0 ) {
-                clones.push({ ...d, id: `${d.id}-hybrid-on`, matches: back.map(pattern), excludeMatches: before.length ? before : undefined });
+            if ( keep ) {
+                const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.map(pattern) ]) ];
+                if ( ex.length !== 0 ) { d.excludeMatches = ex; }
+            } else {
+                toAdd.splice(i, 1);
+            }
+            // ...and on each hostname switched back on inside a local region.
+            let n = 0;
+            for ( const r of local ) {
+                for ( const back of r.except ) {
+                    if ( covers(back) === false ) { continue; }
+                    const ex = [ ...new Set([ ...original.excludeMatches, ...localHosts.filter(h => isBelow(h, back)).map(pattern) ]) ];
+                    added.push({ ...d, id: `${d.id}-hybrid-${n++}`, matches: [ pattern(back) ], ...(ex.length ? { excludeMatches: ex } : { excludeMatches: undefined }) });
+                }
             }
         }
-        for ( const c of clones ) { if ( c.excludeMatches === undefined ) { delete c.excludeMatches; } toAdd.push(c); }
+        for ( const c of added ) { if ( c.excludeMatches === undefined ) { delete c.excludeMatches; } toAdd.push(c); }
     }
+    // Our own scripts: one registration per region, so that a hostname switched
+    // on again below a switched-off one is not lost to the latter's exclusion.
     const own = (id, regions, directive) => {
-        if ( regions.length === 0 ) { return; }
-        const matches = [ ...new Set(regions.map(r => pattern(r.host))) ];
-        const excludeMatches = [ ...new Set([ ...regions.flatMap(r => r.except).map(pattern), ...trustedPatterns ]) ];
-        toAdd.push({ id, matches, ...(excludeMatches.length ? { excludeMatches } : {}), ...directive });
+        clean(regions).forEach((r, i) => {
+            const excludeMatches = [ ...new Set([ ...r.except.map(pattern), ...trustedPatterns ]) ];
+            toAdd.push({ id: `${id}-${i}`, matches: [ pattern(r.host) ], ...(excludeMatches.length ? { excludeMatches } : {}), ...directive });
+        });
     };
-    own('hybrid-noscript', plan['no-scripting'] ?? [], { js: [ '/hybrid/cs/vapi-min.js', '/hybrid/cs/noscript-spoof.js' ], runAt: 'document_idle', allFrames: true });
-    own('hybrid-click-watch', plan['no-popups'] ?? [], { js: [ '/hybrid/cs/click-watch.js' ], runAt: 'document_start', allFrames: false });
+    // Top frame only: like uBlock Origin, the switch is decided by the site shown in the tab.
+    own('hybrid-noscript', plan['no-scripting'], { js: [ '/hybrid/cs/vapi-min.js', '/hybrid/cs/noscript-spoof.js' ], runAt: 'document_idle', allFrames: false });
+    own('hybrid-click-watch', plan['no-popups'], { js: [ '/hybrid/cs/click-watch.js' ], runAt: 'document_start', allFrames: false });
     return toAdd;
 }

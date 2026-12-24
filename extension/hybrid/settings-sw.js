@@ -31,7 +31,7 @@ export async function getUboSettings() {
 }
 
 export async function setUboSetting(name, value) {
-    if ( (name in DEFAULT_UBO_SETTINGS) === false ) { return false; }
+    if ( Object.hasOwn(DEFAULT_UBO_SETTINGS, name) === false ) { return false; }
     if ( typeof value !== typeof DEFAULT_UBO_SETTINGS[name] ) { return false; }
     const s = await getUboSettings();
     if ( s[name] === value ) { return true; }

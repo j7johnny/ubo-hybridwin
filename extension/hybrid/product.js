@@ -72,7 +72,8 @@ const STR = {
         noteHost: '網站（主機名稱）', noteText: '發生了什麼', noteAdd: '新增記錄', noteExport: '匯出記錄', noteClear: '清除記錄',
     },
 };
-const T = STR[chrome.i18n.getUILanguage()] ?? STR[chrome.i18n.getUILanguage().split('-')[0]] ?? STR.en;
+const zh = [ chrome.i18n.getMessage('@@ui_locale'), chrome.i18n.getUILanguage(), navigator.language ].some(l => /^zh/i.test(l ?? '')) || [ '關於', '关于' ].includes(chrome.i18n.getMessage('aboutPageName'));
+const T = zh ? STR['zh-TW'] : STR.en;
 const $ = id => document.getElementById(id);
 for ( const el of document.querySelectorAll('[data-p]') ) { el.textContent = T[el.dataset.p]; }
 for ( const el of document.querySelectorAll('[data-p-placeholder]') ) { el.placeholder = T[el.dataset.pPlaceholder]; }

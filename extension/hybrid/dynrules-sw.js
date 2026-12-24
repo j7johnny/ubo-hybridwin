@@ -25,6 +25,7 @@ const dnr = chrome.declarativeNetRequest;
 const KEY_TEXT = 'hybrid.dynrules.text';
 const KEY_SESSION = 'hybrid.dynrules.session';
 const KEY_PLAN = 'hybrid.switches.plan';
+const KEY_ENFORCED = 'hybrid.dynrules.enforced';   // session: { trusted } of the last enforce()
 const ours = rule => (rule.id >= DYNAMIC_ID_BASE && rule.id <= DYNAMIC_ID_END) || (rule.id >= SWITCH_ID_BASE && rule.id <= SWITCH_ID_END);
 const isSwitchLine = line => /^[a-z-]+:\s+\S+\s+\S+$/.test(line.trim());
 let chain = Promise.resolve();
@@ -49,7 +50,6 @@ function setFrom(text) {
 // measured in Chrome it does not always reach a page's earliest requests
 // (about 1 visit in 8 for a script on a trivial page). So the trusted
 // hostnames are excluded in the rules themselves.
-let trustedUsed = '';
 async function trustedHostnames() {
     const details = await getFilteringModeDetails();
     return [ ...(details.none ?? []) ].filter(h => h !== 'all-urls' && h !== '*').sort();
@@ -78,8 +78,8 @@ async function enforce(text) {
     const sw = compileSwitches(set.switches, { largeMediaKB: (await getUboSettings()).largeMediaSize });
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
     const trusted = await trustedHostnames();
-    trustedUsed = trusted.join(' ');
     await dnr.updateDynamicRules({ removeRuleIds, addRules: exemptTrusted([ ...compiled.rules, ...sw.rules ], trusted) });
+    await chrome.storage.session.set({ [KEY_ENFORCED]: { trusted: trusted.join(' ') } });
     const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
     if ( JSON.stringify(sw.plan) !== before ) {
         await chrome.storage.session.set({ [KEY_PLAN]: sw.plan });
@@ -155,7 +155,8 @@ const api = {
     // Called whenever uBO Lite's filtering modes may have changed: recompile if
     // the set of trusted sites is no longer the one the rules were built with.
     async trustedMayHaveChanged() {
-        if ( (await trustedHostnames()).join(' ') === trustedUsed ) { return false; }
+        const enforced = (await chrome.storage.session.get(KEY_ENFORCED))[KEY_ENFORCED];
+        if ( enforced !== undefined && (await trustedHostnames()).join(' ') === enforced.trusted ) { return false; }
         await serial(async ( ) => { await enforce((await readTexts()).session); });
         return true;
     },
@@ -171,20 +172,18 @@ chrome.runtime.onMessage.addListener((request, sender, callback) => {
     return true;
 });
 
-// A new browser session starts from the permanent rules: if what is enforced
-// was left over from session-only edits, put the permanent set back.
-chrome.runtime.onStartup.addListener(( ) => {
-    serial(async ( ) => {
-        const permanent = (await chrome.storage.local.get(KEY_TEXT))[KEY_TEXT] ?? '';
-        await chrome.storage.session.remove(KEY_SESSION);
-        await enforce(permanent);
-    });
-});
-
 // The size limit of the large-media switch is part of the compiled rules.
 onUboSettingChanged(name => {
     if ( name !== 'largeMediaSize' ) { return; }
     return serial(async ( ) => { await enforce((await readTexts()).session); });
+});
+
+// Session storage is empty after the browser starts and after the extension is
+// reloaded or updated, while the browser keeps dynamic rules. In both cases what
+// is enforced must become the permanent set again (the session set is gone).
+serial(async ( ) => {
+    const enforced = (await chrome.storage.session.get(KEY_ENFORCED))[KEY_ENFORCED];
+    if ( enforced === undefined ) { await enforce((await readTexts()).session); }
 });
 
 export { api as dynStore };

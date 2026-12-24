@@ -175,7 +175,9 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
             for ( const m of text.matchAll(/<(?:script|img|iframe)[^>]*\ssrc="([^"]+)"|<link[^>]*\shref="([^"]+)"/g) ) { refs.push(m[1] ?? m[2]); }
         } else if ( rel.endsWith('.js') ) {
             texts.push(text);
-            for ( const m of text.matchAll(/(?:^|\n)\s*(?:import|export)\s[^'"\n]*?from\s+['"]([^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|new Worker\(\s*['"]([^'"]+)['"]/g) ) { refs.push(m[1] ?? m[2] ?? m[3] ?? `/${m[4]}`); }   // a worker's address is relative to the document
+            // `from '…'` of import/export statements (which may span lines), bare
+            // `import '…'`, dynamic import() and worker scripts.
+            for ( const m of text.matchAll(/\bfrom\s+['"](\.{1,2}\/[^'"]+)['"]|(?:^|\n)\s*import\s+['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)|new Worker\(\s*['"]([^'"]+)['"]/g) ) { refs.push(m[1] ?? m[2] ?? m[3] ?? `/${m[4]}`); }   // a worker's address is relative to the document
         } else {
             for ( const m of text.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)|@import\s+['"]([^'"]+)['"]/g) ) { refs.push(m[1] ?? m[2]); }
         }
@@ -216,7 +218,7 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
     editPage('popup-fenix.html', html0 => {
         let html = html0;
         html = replaceOnce(html, '<link rel="stylesheet" href="css/popup-fenix.css">', '<link rel="stylesheet" href="css/popup-fenix.css">\n<link rel="stylesheet" href="hybrid-panel.css">', 'popup-fenix.html');
-        html = replaceOnce(html, '        <div id="moreOrLess" class="">', '        <div id="hybridMode"></div>\n        <div id="hybridTools"></div>\n        <div id="moreOrLess" class="">', 'popup-fenix.html');
+        html = replaceOnce(html, '        <div id="moreOrLess" class="">', '        <div id="hybridMode"><label><span>&nbsp;</span><select id="hybridModeSelect" disabled><option value="0">&nbsp;</option><option value="1">&nbsp;</option><option value="2">&nbsp;</option><option value="3">&nbsp;</option></select></label></div>\n        <div id="hybridTools"><button type="button" id="hybridCmpUbol" style="visibility:hidden">&nbsp;</button><button type="button" id="hybridCmpFirefox" style="visibility:hidden">&nbsp;</button><button type="button" id="hybridNote">&nbsp;</button><span class="hybridStatus"></span></div>\n        <div id="moreOrLess" class="">', 'popup-fenix.html');
         html = replaceOnce(html, '<script src="js/popup-fenix.js" type="module"></script>', '<script src="js/popup-fenix.js" type="module"></script>\n<script src="hybrid-panel.js" type="module"></script>\n<script src="../popup-extra.js" type="module"></script>', 'popup-fenix.html');
         return html;
     });

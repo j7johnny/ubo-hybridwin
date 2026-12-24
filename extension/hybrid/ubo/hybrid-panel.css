@@ -1,5 +1,7 @@
 /* uBO Hybrid: parts of uBlock Origin's panel that have no counterpart here. */
 #gotoReport, #unprocessedRequestWarning { display: none !important; }
+/* If the browser does not grow the popup to fit, let it scroll rather than cut the panel off. */
+:root body { overflow-y: auto; }
 #hybridMode { padding: 6px var(--popup-gap, 8px); font-size: var(--font-size-smaller, 13px); }
 #hybridMode label { display: flex; flex-direction: column; gap: 4px; }
 #hybridMode select { font: inherit; padding: 3px 4px; max-width: 100%; }

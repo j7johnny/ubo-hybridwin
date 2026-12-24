@@ -1,6 +1,6 @@
 // uBO Hybrid: one line at the top of a uBlock Origin dashboard pane saying how
 // the pane differs in this build. GPL-3.0-or-later.
-const zh = chrome.i18n.getUILanguage().startsWith('zh');
+const zh = [ chrome.i18n.getMessage('@@ui_locale'), chrome.i18n.getUILanguage(), navigator.language ].some(l => /^zh/i.test(l ?? '')) || [ '關於', '关于' ].includes(chrome.i18n.getMessage('aboutPageName'));
 const data = await chrome.runtime.sendMessage({ what: 'getOptionsPageData' }).catch(( ) => undefined);
 const userScripts = data?.supportsUserScripts === true;
 const NOTES = zh ? {

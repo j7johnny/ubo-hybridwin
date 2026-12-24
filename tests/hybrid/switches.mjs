@@ -168,9 +168,15 @@ try {
     v = await visit();
     check('cosmetic-filtering-returns-when-switch-off', v.cosmeticHidden === true);
 
-    // no-popups
+    // no-popups. First on a page that was already open when the switch is turned
+    // on: the link the user presses next must not be taken for a popup.
     await toggle('no-popups', true);
     await sleep(3500);
+    await page.click('#link');
+    await sleep(2500);
+    const early = context.pages().filter(p => p.url().startsWith('https://popup-target.test/'));
+    check('link-pressed-right-after-switching-on-is-not-a-popup', early.length === 1, context.pages().map(p => p.url()).join(' '));
+    for ( const p of early ) { await p.close(); }
     await visit();
     const pagesBefore = context.pages().length;
     await page.click('#opener');

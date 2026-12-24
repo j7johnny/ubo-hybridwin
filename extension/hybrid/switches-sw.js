@@ -19,17 +19,36 @@ import { dynStore } from './dynrules-sw.js';
 import { bump, hostnameOf } from './pagestore-sw.js';
 import { applyPlanToContentScripts, switchFromRuleId } from './switches.js';
 
+const isWeb = url => /^https?:\/\//.test(url ?? '');
+
 // Called by uBO Lite's registerContentScripts() with the directives it is about to register.
 globalThis.hybridContentScripts = async toAdd => {
-    const plan = await dynStore.plan();
-    const details = await getFilteringModeDetails();
-    applyPlanToContentScripts(toAdd, plan, [ ...(details.none ?? []) ]);
+    // Never let a failure here stop uBO Lite from registering its own scripts.
+    try {
+        const plan = await dynStore.plan();
+        const details = await getFilteringModeDetails();
+        applyPlanToContentScripts(toAdd, plan, [ ...(details.none ?? []) ]);
+    } catch (e) {
+        console.error('[hybrid switches] content scripts left as uBO Lite made them:', e);
+    }
     // uBO Lite registers its content scripts after every change of filtering mode,
     // which makes this the place to notice a change in the set of trusted sites.
     // Not awaited: recompiling may itself end in a registration.
     dynStore.trustedMayHaveChanged().catch(e => console.error('[hybrid switches]', e));
 };
-dynStore.onPlanChanged(( ) => registerContentScripts());
+dynStore.onPlanChanged(async plan => {
+    await registerContentScripts();
+    // Registered scripts only reach documents loaded from now on. The click
+    // watcher is also needed in pages that are already open, or the first link
+    // pressed after switching "no popups" on would be taken for a popup.
+    if ( (plan?.['no-popups'] ?? []).length === 0 ) { return; }
+    const { session } = await dynStore.sets();
+    for ( const tab of await chrome.tabs.query({}) ) {
+        if ( isWeb(tab.url) === false ) { continue; }
+        if ( session.switches.evaluateZ('no-popups', hostnameOf(tab.url)) !== true ) { continue; }
+        chrome.scripting.executeScript({ target: { tabId: tab.id }, files: [ '/hybrid/cs/click-watch.js' ] }).catch(( ) => {});
+    }
+});
 
 // ---- no-popups ---------------------------------------------------------------
 
@@ -50,13 +69,17 @@ async function judge(tabId, url) {
     if ( url === '' || url === 'about:blank' ) { return; }      // wait for where it really goes
     candidates.delete(tabId);
     if ( sameURL(url, lastClick.get(c.openerTabId)) ) { return; }
+    // A page of a trusted site is not a popup to close (upstream does the same).
+    if ( isWeb(url) && await getFilteringMode(hostnameOf(url)) === MODE_NONE ) { return; }
     await chrome.tabs.remove(tabId).catch(( ) => {});
     bump(c.openerTabId, 'popups');
 }
 
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async details => {
     const opener = await chrome.tabs.get(details.sourceTabId).catch(( ) => undefined);
-    const hostname = hostnameOf(opener?.url ?? '');
+    // Only pages of web sites have popups blocked; extension pages and the like do not.
+    if ( isWeb(opener?.url) === false ) { return; }
+    const hostname = hostnameOf(opener.url);
     if ( hostname === '' ) { return; }
     if ( await getFilteringMode(hostname) === MODE_NONE ) { return; }
     const { session } = await dynStore.sets();

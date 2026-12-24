@@ -12,11 +12,14 @@
 import publicSuffixList from './engine/lib/publicsuffixlist/publicsuffixlist.js';
 import { getFilteringModeDetails, setFilteringModeDetails } from '../js/mode-manager.js';
 import { registerContentScripts } from '../js/scripting-manager.js';
+import { registerUserScripts } from '../js/compiled-filters.js';
 import { dynStore } from './dynrules-sw.js';
 import { loadPSL } from './pagestore-sw.js';
 import { DEFAULT_UBO_SETTINGS, KEY_UBO_SETTINGS, getUboSettings, setUboSetting } from './settings-sw.js';
 
-const isHostname = s => /^(?:[a-z0-9_-]+\.)*[a-z0-9_-]+$/.test(s) && s.includes('.') || s === 'localhost';
+// Any plain hostname, single-label ones included (an intranet name). IPv6
+// literals are left out: uBO Lite cannot express them as match patterns.
+const isHostname = s => /^(?:[a-z0-9_-]+\.)*[a-z0-9_-]+$/.test(s);
 const toASCII = hn => { try { return new URL(`http://${hn}/`).hostname; } catch { return ''; } };
 
 const SETTING_TO_SWITCH = {
@@ -56,6 +59,7 @@ const handlers = {
                 if ( firewall.addFromRuleParts(parts) === false ) { switches.addFromRuleParts(parts); }
             }
         });
+        return handlers.getRules();    // the pane re-renders from this, as upstream
     },
 
     // ---- Trusted sites -------------------------------------------------------
@@ -74,7 +78,9 @@ const handlers = {
             // Only bare hostnames: no scheme, path, wildcard or regular expression.
             if ( line === '' || /^[\p{L}\p{N}_.-]+$/u.test(line) === false ) { continue; }
             const hn = toASCII(line);
-            if ( hn !== '' && isHostname(hn) ) { wanted.add(hn); }
+            // uBlock Origin's own directives for non-web schemes are not hostnames.
+            if ( hn === '' || isHostname(hn) === false || /-scheme$/.test(hn) || hn === 'behind-the-scene' ) { continue; }
+            wanted.add(hn);
         }
         const details = await getFilteringModeDetails();
         const keepAll = [ ...details.none ].filter(h => h === 'all-urls' || h === '*');
@@ -84,7 +90,7 @@ const handlers = {
             for ( const hn of wanted ) { details[key].delete(hn); }
         }
         await setFilteringModeDetails({ ...details, none });
-        await registerContentScripts();
+        await Promise.all([ registerContentScripts(), registerUserScripts() ]);
     },
 
     // ---- Settings -------------------------------------------------------------
@@ -164,9 +170,11 @@ const handlers = {
         report.switches = permanent.switches.toArray().length;
         report.unsupportedRules = r.unsupported.length + (typeof data.urlFilteringString === 'string' && data.urlFilteringString.trim() !== '' ? data.urlFilteringString.trim().split('\n').length : 0);
         const whitelist = Array.isArray(data.whitelist) ? data.whitelist.join('\n') : typeof data.netWhitelist === 'string' ? data.netWhitelist : '';
-        if ( data.hybrid?.filteringModes ) {
-            await setFilteringModeDetails(data.hybrid.filteringModes);
-            await registerContentScripts();
+        const modes = data.hybrid?.filteringModes;
+        const validModes = modes instanceof Object && [ 'none', 'basic', 'optimal', 'complete' ].every(k => Array.isArray(modes[k]) && modes[k].every(h => typeof h === 'string' && (h === 'all-urls' || isHostname(h))));
+        if ( validModes ) {
+            await setFilteringModeDetails({ none: new Set(modes.none), basic: new Set(modes.basic), optimal: new Set(modes.optimal), complete: new Set(modes.complete) });
+            await Promise.all([ registerContentScripts(), registerUserScripts() ]);
         } else {
             await handlers.setWhitelist({ whitelist });
         }
@@ -185,8 +193,11 @@ const handlers = {
     },
     async resetData() {
         await dynStore.setRules('');
-        await handlers.setWhitelist({ whitelist: '' });
-        await chrome.storage.local.remove([ KEY_UBO_SETTINGS, 'hybrid.popup.prevMode', 'hybrid.notes' ]);
+        // Every site back to the default mode (Complete in this build): no trusted
+        // sites, no per-site modes.
+        await setFilteringModeDetails({ none: new Set(), basic: new Set(), optimal: new Set(), complete: new Set([ 'all-urls' ]) });
+        await Promise.all([ registerContentScripts(), registerUserScripts() ]);
+        await chrome.storage.local.remove([ KEY_UBO_SETTINGS, 'hybrid.popup.prevMode', 'hybrid.notes', 'hybrid.ui.popup' ]);
         return { defaults: DEFAULT_UBO_SETTINGS };
     },
 
@@ -208,7 +219,7 @@ chrome.runtime.onMessage.addListener((request, sender, callback) => {
     if ( request?.what !== 'hybrid:uboPage' ) { return; }
     const own = chrome.runtime.getURL('').slice(0, -1);
     if ( sender.id !== chrome.runtime.id || sender.origin !== own ) { return; }
-    const fn = handlers[request.msg?.what];
+    const fn = Object.hasOwn(handlers, request.msg?.what ?? '') ? handlers[request.msg.what] : undefined;
     if ( typeof fn !== 'function' ) { console.warn('[hybrid dashboard] no handler for', request.channel, request.msg?.what); callback(undefined); return; }
     fn(request.msg).then(callback, e => { console.error('[hybrid dashboard]', request.msg.what, e); callback(undefined); });
     return true;

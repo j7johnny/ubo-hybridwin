@@ -28,10 +28,10 @@
 | 開關 | 原版做法 | 這裡的做法 | 差異 |
 |---|---|---|---|
 | no-remote-fonts | 擋掉該分頁的字型請求 | DNR `block`，`resourceTypes: font`，`topDomains` | 無已知差異 |
-| no-scripting | 擋掉 script 請求；文件加上 CSP `script-src http: https:`；把 `<noscript>` 內容顯示出來 | DNR `block` script ＋ `modifyHeaders` 附加同一個 CSP；上游的 `noscript-spoof.js` 以 content script 注入 | 無已知差異 |
+| no-scripting | 擋掉 script 請求；文件加上 CSP `script-src http: https:`；把 `<noscript>` 內容顯示出來 | DNR `block` script ＋ `modifyHeaders` 附加同一個 CSP；上游的 `noscript-spoof.js` 以 content script 注入 | `<noscript>` 只在頂層頁面顯示，子框架內不處理 |
 | no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length（門檻以樣式字串表示，可在設定頁調整） | 沒有「點擊後載入」 |
 | no-csp-reports | 擋掉 CSP 報告請求 | DNR `block`，`resourceTypes: csp_report` | 無已知差異（只在設定頁與規則文字中出現） |
-| no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 時，把 css-* 那幾個腳本排除該網站 | 重新整理頁面後生效（原版亦同） |
+| no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 時，把 css-* 那幾個腳本排除該網站 | 重新整理頁面後生效（原版亦同）；**不影響**由使用者指令碼送出的外觀規則（自訂靜態過濾規則、匯入與即時清單） |
 | no-popups | 分頁開出的新分頁，若不是使用者剛點的連結，關掉 | `webNavigation.onCreatedNavigationTarget` ＋ 記錄使用者點擊的連結 | 無已知差異；popunder 不處理 |
 
 規則 ID：開關用 5,100,000–5,199,999；優先權 1,950,000（高於動態過濾 1,900,000，低於信任網站 2,000,000），對應原版「開關先於動態過濾、信任網站一律不過濾」的順序。

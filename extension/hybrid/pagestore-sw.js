@@ -84,6 +84,7 @@ function record(details, blocked) {
 const FILTER = { urls: [ 'http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*' ] };
 chrome.webRequest.onBeforeRequest.addListener(details => {
     if ( details.type !== 'main_frame' || details.tabId < 0 || observing === false ) { return; }
+    if ( details.frameId !== 0 || details.documentLifecycle === 'prerender' ) { return; }
     ready.then(( ) => {
         pages.set(details.tabId, { url: details.url, hostname: hostnameOf(details.url), token: 1, counts: newCounts(), hosts: new Map(), extra: { fonts: 0, largeMedia: 0, popups: 0 } });
         scheduleSave();

@@ -50,13 +50,7 @@ self.vAPI ??= {};
                 return chrome.runtime.sendMessage({ what: 'hybrid:uboPage', channel, msg }).catch(( ) => undefined);
             }
             if ( channel !== 'popupPanel' ) { return undefined; }
-            const response = await background(msg);
-            // The power button: the background decides the mode, uBO Lite's
-            // own handler applies it (rules, content scripts, permissions).
-            if ( msg.what === 'toggleTrustedStatus' && response?.hostname ) {
-                await chrome.runtime.sendMessage({ what: 'setFilteringMode', hostname: response.hostname, level: response.level });
-            }
-            return response;
+            return background(msg);
         },
     };
 })();

@@ -117,7 +117,8 @@ try {
     check('storage-used-reported', local.storageUsed > 0 && local.cloudStorageSupported === false);
 
     // My rules: temporary and permanent sets, as the pane sends them.
-    await dashHandle({ what: 'modifyRuleset', permanent: false, toAdd: '* * 3p-frame block\nno-remote-fonts: dash-site.test true\nhttps://x.test/ * * block', toRemove: '' });
+    const reply = await dashHandle({ what: 'modifyRuleset', permanent: false, toAdd: '* * 3p-frame block\nno-remote-fonts: dash-site.test true\nhttps://x.test/ * * block', toRemove: '' });
+    check('my-rules-edit-replies-with-the-rules', Array.isArray(reply?.permanentRules) && reply.sessionRules.includes('* * 3p-frame block'));
     let rules = await dashHandle({ what: 'getRules' });
     check('my-rules-temporary-edit', rules.sessionRules.includes('* * 3p-frame block') && rules.sessionRules.includes('no-remote-fonts: dash-site.test true') && rules.permanentRules.includes('* * 3p-frame block') === false && typeof rules.pslSelfie !== 'undefined', JSON.stringify(rules.sessionRules));
     await dashHandle({ what: 'modifyRuleset', permanent: true, toAdd: '* * 3p-frame block', toRemove: '' });
@@ -128,9 +129,9 @@ try {
     await sw().then(w => w.evaluate(() => hybridDyn.setRules('')));
 
     // Trusted sites.
-    await dashHandle({ what: 'setWhitelist', whitelist: 'dash-site.test\nhttps://example.com/path*\n/regex.*/\n# comment\nSub.Example.ORG' });
+    await dashHandle({ what: 'setWhitelist', whitelist: 'dash-site.test\nhttps://example.com/path*\n/regex.*/\n# comment\nSub.Example.ORG\nintranet\nchrome-extension-scheme' });
     const wl = await dashHandle({ what: 'getWhitelist' });
-    check('trusted-sites-keeps-hostnames-only', JSON.stringify(wl.whitelist) === JSON.stringify([ 'dash-site.test', 'sub.example.org' ]), JSON.stringify(wl.whitelist));
+    check('trusted-sites-keeps-hostnames-only', JSON.stringify(wl.whitelist) === JSON.stringify([ 'dash-site.test', 'intranet', 'sub.example.org' ]), JSON.stringify(wl.whitelist));
     await sleep(2000);
     const mode = await sw().then(w => w.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).some(r => r.action.type === 'allowAllRequests' && (r.condition.requestDomains ?? []).includes('dash-site.test'))));
     check('trusted-site-gets-ubo-lite-allow-rule', mode === true);
@@ -153,6 +154,14 @@ try {
     await frame.evaluate(lists0 => hybridAdapter.handlers.applyFilterListSelection({ toSelect: lists0, toImport: '', toRemove: [] }), [ ...enabledBefore, 'user-filters' ]);
     await sleep(3000);
     check('list-selection-restored', (await sw().then(w => w.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()))).includes('easyprivacy'));
+
+    // "Apply changes" re-sends the generic-cosmetic option every time; a default mode below Optimal must survive that.
+    await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'setDefaultFilteringMode', level: 1 }));
+    await frame.evaluate(() => hybridAdapter.handlers.userSettings({ name: 'ignoreGenericCosmeticFilters', value: true }));
+    const kept1 = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }));
+    await frame.evaluate(() => hybridAdapter.handlers.userSettings({ name: 'ignoreGenericCosmeticFilters', value: false }));
+    const raised = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }));
+    check('lists-pane-option-does-not-change-mode-unasked', kept1 === 1 && raised === 3, `${kept1} ${raised}`);
 
     // An imported list: fetched and compiled by uBO Lite itself.
     await frame.evaluate(([ lists0, url ]) => hybridAdapter.handlers.applyFilterListSelection({ toSelect: lists0, toImport: url, toRemove: [] }), [ [ ...enabledBefore, 'user-filters' ], LIST_URL ]);
@@ -207,10 +216,40 @@ try {
     const matched = await frame.evaluate(names => hybridAdapter.matchLists(names), uboBackup.selectedFilterLists);
     check('ubo-list-names-mapped-to-rulesets', [ 'ublock-filters', 'easylist', 'easyprivacy', 'pgl', 'urlhaus-full', 'ublock-badware', 'chn-0' ].filter(id => existsRuleset(id)).every(id => matched.matched.includes(id)) && matched.unmatched.includes('no-such-list'), JSON.stringify(matched));
     check('theme-setting-applied-to-pages', await frame.evaluate(() => document.documentElement.classList.contains('dark')));
+    // The same through the pane's own path: user filters, picker filters and list selection too.
+    frame = await open('settings.html');
+    await frame.evaluate(data => hybridAdapter.handlers.restoreUserData({ userData: data, file: 'my-ublock-backup.txt' }), { ...uboBackup, hybrid: { userFiltersEnabled: false, pickerFilters: [ [ 'example.com', [ '.picked' ] ] ] } }).catch(() => {});
+    await sleep(6000);
+    frame = await open('1p-filters.html');
+    const uf = await frame.evaluate(() => hybridAdapter.handlers.readUserFilters());
+    const picked = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getAllCustomFilters' }));
+    check('restore-through-pane-keeps-user-filters-in-one-place', uf.content.includes('restored.other-site.test') && uf.enabled === false && JSON.stringify(picked).includes('.picked'), JSON.stringify({ uf, picked }).slice(0, 300));
+    frame = await open('settings.html');
+    await frame.evaluate(() => hybridAdapter.handlers.backupUserData().then(() => 0, () => 0));
+    await sleep(800);
+    await frame.evaluate(() => hybridAdapter.handlers.resetUserData()).catch(() => {});
+    await sleep(8000);
+    frame = await open('1p-filters.html');
+    const ufAfter = await frame.evaluate(() => hybridAdapter.handlers.readUserFilters());
+    const pickedAfter = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getAllCustomFilters' }));
+    const modeAfter = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getDefaultFilteringMode' }));
+    const rulesetsAfter = await sw().then(w => w.evaluate(() => chrome.declarativeNetRequest.getEnabledRulesets()));
+    check('reset-through-pane-covers-filters-lists-and-modes', ufAfter.content === '' && ufAfter.enabled === true && (pickedAfter ?? []).length === 0 && modeAfter === 3 && rulesetsAfter.includes('easylist') && rulesetsAfter.includes('ublock-filters'), JSON.stringify({ ufAfter, pickedAfter, modeAfter, n: rulesetsAfter.length }));
     await dashHandle({ what: 'resetData' });
     const afterReset = await state();
     check('reset-clears-rules-trusted-sites-and-settings', afterReset.text === '' && (await dashHandle({ what: 'getWhitelist' })).whitelist.length === 0 && (await dashHandle({ what: 'userSettings' })).uiTheme === 'auto');
     check('no-errors-during-the-whole-run', errors.length === 0, errors.join(' | '));
+
+    // Temporary rules must not outlive a reload of the extension (as after an update):
+    // the browser keeps dynamic rules, while the record of the session set is gone.
+    await dashHandle({ what: 'modifyRuleset', permanent: false, toAdd: '* * 3p-frame block\nno-remote-fonts: dash-site.test true', toRemove: '' });
+    const ours = ( ) => sw().then(w => w.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= 5100000 && r.id <= 6999999).length));
+    const beforeReload = await ours();
+    await sw().then(w => w.evaluate(() => { setTimeout(() => chrome.runtime.reload(), 100); }));
+    await sleep(8000);
+    let afterReload = -1;
+    for ( let i = 0; i < 20 && afterReload !== 0; i++ ) { try { afterReload = await ours(); } catch { /* worker restarting */ } await sleep(500); }
+    check('temporary-rules-do-not-outlive-an-extension-reload', beforeReload > 0 && afterReload === 0, `${beforeReload} -> ${afterReload}`);
 
     function existsRuleset(id) { return lists.available[id] !== undefined; }
 } catch (e) {

@@ -13,7 +13,24 @@
 self.hybridAdapter = (( ) => {
     const lite = msg => chrome.runtime.sendMessage(msg);
     const own = msg => chrome.runtime.sendMessage({ what: 'hybrid:uboPage', channel: 'dashboard', msg });
-    const zh = chrome.i18n.getUILanguage().startsWith('zh');
+    const zh = [ chrome.i18n.getMessage('@@ui_locale'), chrome.i18n.getUILanguage(), navigator.language ].some(l => /^zh/i.test(l ?? '')) || [ '關於', '关于' ].includes(chrome.i18n.getMessage('aboutPageName'));
+
+    // The user's own filters. The text is uBO Lite's "sandbox" of user filters,
+    // which it compiles itself: network filters become declarative rules,
+    // cosmetic filters and scriptlets become user scripts (those need the
+    // browser's "Allow User Scripts" switch for this extension). A copy is kept
+    // here so that switching the filters off does not lose them; everything
+    // that reads or writes them goes through these two functions.
+    const KEY_UF = 'hybrid.userFilters';
+    const readUF = async ( ) => {
+        const stored = (await chrome.storage.local.get(KEY_UF))[KEY_UF];
+        if ( stored ) { return stored; }
+        return { text: await lite({ what: 'getSandboxFilters' }) ?? '', enabled: true };
+    };
+    const writeUF = async uf => {
+        await chrome.storage.local.set({ [KEY_UF]: uf });
+        await lite({ what: 'setSandboxFilters', text: uf.enabled ? uf.text : '' });
+    };
 
     const handlers = {
         // ---- Settings ---------------------------------------------------------
@@ -28,8 +45,12 @@ self.hybridAdapter = (( ) => {
         },
         async backupUserData() {
             const data = await own({ what: 'backupData' });
-            data.userFilters = await lite({ what: 'getSandboxFilters' }) ?? '';
+            const uf = await readUF();
+            data.userFilters = uf.text;
             data.selectedFilterLists = (await lite({ what: 'getOptionsPageData' }))?.enabledRulesets ?? [];
+            data.hybrid.userFiltersEnabled = uf.enabled;
+            // Cosmetic filters made with the element picker: [ hostname, [ selectors ] ] pairs.
+            data.hybrid.pickerFilters = await lite({ what: 'getAllCustomFilters' }) ?? [];
             const d = new Date();
             const pad = n => String(n).padStart(2, '0');
             const filename = `hybrid-blocker-backup_${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}.txt`;
@@ -40,9 +61,11 @@ self.hybridAdapter = (( ) => {
             const data = msg.userData ?? {};
             const report = await own({ what: 'restoreData', userData: data, file: msg.file });
             if ( typeof data.userFilters === 'string' ) {
-                await lite({ what: 'setSandboxFilters', text: data.userFilters });
+                await writeUF({ text: data.userFilters, enabled: data.hybrid?.userFiltersEnabled !== false });
                 report.userFilterLines = data.userFilters.split('\n').filter(l => l.trim() !== '' && l.trim().startsWith('!') === false).length;
             }
+            const picker = Array.isArray(data.hybrid?.pickerFilters) ? data.hybrid.pickerFilters.filter(e => Array.isArray(e) && typeof e[0] === 'string' && Array.isArray(e[1]) && e[1].every(x => typeof x === 'string')) : [];
+            if ( picker.length !== 0 ) { await lite({ what: 'addManyCustomFilters', entries: picker }); }
             if ( Array.isArray(data.selectedFilterLists) ) {
                 const lists = await matchLists(data.selectedFilterLists);
                 if ( lists.matched.length !== 0 ) { await lite({ what: 'applyRulesets', enabledRulesets: lists.matched }); }
@@ -56,29 +79,26 @@ self.hybridAdapter = (( ) => {
                   `Not restored: ${report.unsupportedRules} unsupported rules, ${report.trustedSkipped} trusted-site entries that are not hostnames` + (report.listsNotAvailable?.length ? `, lists ${report.listsNotAvailable.join(' ')}` : '') + '.');
             location.reload();
         },
+        // Back to how the extension is when first installed: rules, switches,
+        // trusted sites and per-site modes, settings, user filters, filters made
+        // with the picker, imported lists, and the selection of built-in lists.
         async resetUserData() {
             await own({ what: 'resetData' });
+            await chrome.storage.local.remove(KEY_UF);
             await lite({ what: 'setSandboxFilters', text: '' });
+            for ( const [ hostname ] of (await lite({ what: 'getAllCustomFilters' })) ?? [] ) {
+                await lite({ what: 'removeAllCustomFilters', hostname });
+            }
+            const [ defaults, imported ] = await Promise.all([ lite({ what: 'getDefaultConfig' }), lite({ what: 'getImportedLists' }) ]);
+            const toRemove = (imported ?? []).map(l => l.id);
+            if ( Array.isArray(defaults?.rulesets) ) {
+                await lite({ what: 'applyRulesets', enabledRulesets: defaults.rulesets, ...(toRemove.length ? { toRemove } : {}) });
+            }
             location.reload();
         },
     };
 
     // ---- My filters --------------------------------------------------------
-    // The text is uBO Lite's "sandbox" of user filters, which it compiles
-    // itself: network filters become declarative rules, cosmetic filters and
-    // scriptlets become user scripts (those need the browser's "Allow User
-    // Scripts" switch for this extension). Kept here too, so that switching
-    // the filters off does not lose them.
-    const KEY_UF = 'hybrid.userFilters';
-    const readUF = async ( ) => {
-        const stored = (await chrome.storage.local.get(KEY_UF))[KEY_UF];
-        if ( stored ) { return stored; }
-        return { text: await lite({ what: 'getSandboxFilters' }) ?? '', enabled: true };
-    };
-    const writeUF = async uf => {
-        await chrome.storage.local.set({ [KEY_UF]: uf });
-        await lite({ what: 'setSandboxFilters', text: uf.enabled ? uf.text : '' });
-    };
     Object.assign(handlers, {
         async readUserFilters() {
             const uf = await readUF();
@@ -201,7 +221,10 @@ self.hybridAdapter = (( ) => {
             return;
         }
         if ( msg.name === 'ignoreGenericCosmeticFilters' && msg.value !== undefined ) {
-            await lite({ what: 'setDefaultFilteringMode', level: msg.value ? 2 : 3 });
+            // The pane sends this with every "Apply changes". Only a real change of
+            // the box counts, or a default mode below Optimal would be raised.
+            const mode = (await lite({ what: 'getOptionsPageData' }))?.defaultFilteringMode;
+            if ( (mode < 3) !== (msg.value === true) ) { await lite({ what: 'setDefaultFilteringMode', level: msg.value ? 2 : 3 }); }
             return;
         }
         if ( msg.name === 'parseCosmeticFilters' || msg.name === 'suspendUntilListsAreLoaded' ) { return; }

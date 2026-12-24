@@ -75,12 +75,14 @@ export function compileDynamicRules(text, DynamicHostRuleFiltering) {
         if ( parts.length >= 2 && parts[1].includes('/') ) { report.unsupported.push({ line, reason: 'URL rule' }); continue; }
         if ( engine.addFromRuleParts(parts) !== true ) { report.rejected.push(line); continue; }
         report.accepted += 1;
-        // Read the hostnames back from the engine: it normalises them (punycode).
     }
+    // toArray() gives hostnames in Unicode; the engine's cells and DNR both want
+    // the ASCII (punycode) form.
+    const toASCII = hn => { try { return new URL(`http://${hn}/`).hostname; } catch { return hn; } };
     for ( const rule of engine.toArray() ) {
         const [ src, dest ] = rule.split(/\s+/);
-        if ( src !== '*' ) { srcs.add(src); }
-        if ( dest !== '*' ) { dests.add(dest); }
+        if ( src !== '*' ) { srcs.add(toASCII(src)); }
+        if ( dest !== '*' ) { dests.add(toASCII(dest)); }
     }
 
     let id = DYNAMIC_ID_BASE;

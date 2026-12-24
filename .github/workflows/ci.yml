@@ -201,6 +201,7 @@ jobs:
       - run: npm run test:shadow
       - run: npm run test:entity
       - run: npm run test:reload
+      - run: npm run test:rules-unit
       - run: npm run test:dynrules
       - run: npm run test:dynrules-ext
       - run: npm run test:popup

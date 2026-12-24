@@ -12,7 +12,9 @@
     Observation only counts; it cannot block or modify anything.
 */
 
-import { MODE_NONE, getDefaultFilteringMode, getFilteringMode } from '../js/mode-manager.js';
+import { MODE_NONE, getDefaultFilteringMode, getFilteringMode, setFilteringMode } from '../js/mode-manager.js';
+import { registerContentScripts } from '../js/scripting-manager.js';
+import { registerUserScripts } from '../js/compiled-filters.js';
 import { dynStore } from './dynrules-sw.js';
 import { domainOf, hostnameOf, loadPSL, newCounts, pageTotals as totals, pages, pagesReady as ready, setObserving } from './pagestore-sw.js';
 import { SWITCH_NAMES } from './switches.js';
@@ -224,7 +226,11 @@ const handlers = {
             delete prev[hostname];
         }
         await chrome.storage.local.set({ [KEY_PREVMODE]: prev });
-        return { hostname, level };     // the panel page applies it through uBO Lite's own message
+        // As uBO Lite's own 'setFilteringMode' handler does; done here in one go so
+        // that closing the popup at the wrong moment cannot leave it half done.
+        const after = await setFilteringMode(hostname, level);
+        await Promise.all([ registerContentScripts(), registerUserScripts() ]);
+        return { hostname, level: after };
     },
 };
 
@@ -232,7 +238,7 @@ chrome.runtime.onMessage.addListener((request, sender, callback) => {
     if ( request?.what !== 'hybrid:popupPanel' ) { return; }
     const own = chrome.runtime.getURL('').slice(0, -1);
     if ( sender.id !== chrome.runtime.id || sender.origin !== own ) { return; }
-    const fn = handlers[request.msg?.what];
+    const fn = Object.hasOwn(handlers, request.msg?.what ?? '') ? handlers[request.msg.what] : undefined;
     if ( typeof fn !== 'function' ) { callback(undefined); return; }
     fn(request.msg).then(callback, e => { console.error('[hybrid popup]', request.msg.what, e); callback(undefined); });
     return true;
