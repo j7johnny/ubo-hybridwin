@@ -68,15 +68,19 @@
     "HYB-POPUP-01",
     "HYB-SWITCH-01",
     "HYB-DASH-01",
-    "HYB-UNIT-01"
+    "HYB-UNIT-01",
+    "HYB-LOG-01",
+    "HYB-CMD-01"
    ],
    "evidence": "docs/UI-PORT.md",
    "remaining": [
-    "uBlock Origin popup and dashboard pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
-    "large-media click-to-load missing (tried, see docs/UI-PORT.md)",
-    "no-cosmetic-filtering switch does not cover cosmetic filters delivered as user scripts",
+    "uBlock Origin popup, dashboard and logger pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
+    "large media: no per-element click-to-load; \"Temporarily allow large media elements\" in the context menu instead",
+    "context menu: no \"Subscribe to filter list\", \"View source\", \"Block element in frame\"; \"Block element…\" does not start from the element under the pointer",
+    "browser privacy settings (pre-fetching, hyperlink auditing) off by default, uBlock Origin has them on",
+    "hidden-element count not shown",
     "popup layout checked in a headed Chromium only, not on the user's Chrome",
-    "no support pane"
+    "no support pane, no cloud storage"
    ]
   },
   {
@@ -104,11 +108,14 @@
     "HYB-DYN-02",
     "HYB-POPUP-01",
     "HYB-SWITCH-01",
-    "HYB-DASH-01"
+    "HYB-DASH-01",
+    "HYB-UNIT-01",
+    "HYB-URL-01",
+    "HYB-CMD-01"
    ],
-   "evidence": "docs/PHASE3B-REPORT.md",
+   "evidence": "docs/UI-PORT.md",
    "remaining": [
-    "URL rules unsupported",
+    "URL rules: block and allow enforced; noop cannot be expressed in DNR and is reported, not enforced",
     "party decided by initiator frame, not tab"
    ]
   },

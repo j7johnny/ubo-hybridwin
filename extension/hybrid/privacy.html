@@ -60,6 +60,8 @@
 <li><code>webRequest</code>: used only to observe, by diagnostics, by the logger while it is open, and by the request counts of the uBlock Origin panel. This build cannot block or modify requests through it.</li>
 <li><code>webNavigation</code>: used only by entity-domain rules, with a filter limited to the listed names.</li>
 <li><code>declarativeNetRequestFeedback</code>: lets diagnostics see which built-in rule matched a request.</li>
+<li><code>privacy</code>: used only for two settings on the Settings pane, “Disable pre-fetching” and “Disable hyperlink auditing”. Both are off until you switch them on; the browser then shows the setting as controlled by this extension, and gets it back when you switch it off here or remove the extension.</li>
+<li><code>contextMenus</code>: the entries “Block element…” and “Temporarily allow large media elements” in the page’s context menu. The second one runs a few lines in that tab to load again the images and media that did not load; it reads nothing from the page.</li>
 <li><code>nativeMessaging</code>: lets the extension talk to the optional companion program. Without a registered companion it has no effect.</li>
 </ul>
 
@@ -70,6 +72,7 @@
 <li>「實體網域規則」預設開啟：只有在您前往名稱符合內建清單的網站時，擴充功能才會收到通知並為該網站加入對應規則；不儲存、不傳送任何導覽資訊，可在診斷頁關閉。</li>
 <li>記錄只保存在記憶體與瀏覽器的工作階段儲存區，關閉瀏覽器即清除。預設會移除網址中的查詢字串。</li>
 <li>只有在您按下「匯出」並自行分享檔案時，記錄才會離開瀏覽器。關閉診斷會清除記錄與引擎快照。</li>
+<li>瀏覽器設定（預設關閉）：設定頁的「停用預先擷取」「停用超連結稽核」開啟後，Chrome 會顯示該設定由本擴充功能控制；關閉或移除擴充功能時交還。右鍵選單的「暫時允許大型媒體元素」只會在該分頁重新載入未載入的圖片與影音，不讀取頁面內容。</li>
 <li>「記錄器」：只有記錄器頁面開著的時候才會觀察各分頁的請求（完整網址、類型、來源頁面、結果），資料只在記憶體中；頁面關閉後停止觀察並丟棄。</li>
 <li>常駐程式（選用）：擴充功能透過瀏覽器的 Native Messaging 與本機的常駐程式交換訊息，內容只有系統匣狀態文字、檢查／安裝更新、回到上一版，以及您按下對照按鈕時要開啟的頁面網址。常駐程式只為了檢查與下載新版而連線到 GitHub（預設每天檢查一次，可關閉），不傳送任何識別碼或瀏覽資料。</li>
 <li>問題記錄：您輸入的網站名稱與文字保存在本機，直到您匯出或清除。</li>

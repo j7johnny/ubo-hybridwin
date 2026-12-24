@@ -4,7 +4,7 @@
   "description": "Unofficial fork of uBlock Origin Lite with extra diagnostics. Not affiliated with or endorsed by uBlock Origin.",
   "author": "uBO Hybrid contributors; based on uBlock Origin Lite by Raymond Hill",
   "homepage": "https://github.com/j7johnny/ubo-hybridwin",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "manifestKey": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsOl9pEhwNkYx0upD5325mmlrUA75qlf93vtkI+cMqgkP/nJTG+jAUdlRrjG//fZfWj3z05WEmfTfN5jizfwiHoqXT3k0RamcFaxCLdhRpji7bXjP9coCGxW3a55JUTromwIN9GbvQE/iawEYC+IiRzmJFibP8Oz8X1umWRbcGHCj/93oprHIzcooC4N0Iby3CobFbE/cp/u9HgRbiEkkS2KD02P7gjYsCe4fASrTTBulOg9KxlaFgBBauvcHOcV/TEzwXN+0T/LbzOzouagFUbr9ea5kkERTr2bWMwmQN0a3aqtrMknMdBA5vJFVTWeVFHpj/yV3l684B6NTzdGBRwIDAQAB",
   "extensionId": "eljbgaibcchnjgnimeloonbehkieclmp",
   "keyNote": "Public key only. The private key was discarded after generation: it is not needed for unpacked installs, and nobody can pack a CRX claiming this ID."

@@ -29,9 +29,9 @@
 |---|---|---|---|
 | no-remote-fonts | 擋掉該分頁的字型請求 | DNR `block`，`resourceTypes: font`，`topDomains` | 無已知差異 |
 | no-scripting | 擋掉 script 請求；文件加上 CSP `script-src http: https:`；把 `<noscript>` 內容顯示出來 | DNR `block` script ＋ `modifyHeaders` 附加同一個 CSP；上游的 `noscript-spoof.js` 以 content script 注入 | `<noscript>` 只在頂層頁面顯示，子框架內不處理 |
-| no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length（門檻以樣式字串表示，可在設定頁調整） | 沒有「點擊後載入」 |
+| no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length（門檻以樣式字串表示，可在設定頁調整） | 沒有逐一「點擊後載入」；有右鍵選單的「暫時允許大型媒體元素」（0.5.5，見下） |
 | no-csp-reports | 擋掉 CSP 報告請求 | DNR `block`，`resourceTypes: csp_report` | 無已知差異（只在設定頁與規則文字中出現） |
-| no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 時，把 css-* 那幾個腳本排除該網站 | 重新整理頁面後生效（原版亦同）；**不影響**由使用者指令碼送出的外觀規則（自訂靜態過濾規則、匯入與即時清單） |
+| no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 與使用者指令碼時，把 css-* 那幾個腳本、以及 `<清單>-css-specific` 使用者指令碼排除該網站 | 重新整理頁面後生效（原版亦同）。0.5.5 起也涵蓋由使用者指令碼送出的外觀規則（自訂靜態過濾規則、匯入與即時清單） |
 | no-popups | 分頁開出的新分頁，若不是使用者剛點的連結，關掉 | `webNavigation.onCreatedNavigationTarget` ＋ 記錄使用者點擊的連結 | 無已知差異；popunder 不處理 |
 
 規則 ID：開關用 5,100,000–5,199,999；優先權 1,950,000（高於動態過濾 1,900,000，低於信任網站 2,000,000），對應原版「開關先於動態過濾、信任網站一律不過濾」的順序。
@@ -40,9 +40,9 @@
 
 `dashboard.html` 以 iframe 載入各分頁。各分頁的訊息與對應：
 
-- `dyna-rules`：`getRules` → 永久與暫時規則（防火牆＋開關）的字串陣列；`modifyRuleset` → 加入／移除規則。網址規則不支援。
+- `dyna-rules`：`getRules` → 永久與暫時規則（防火牆＋網址規則＋開關）的字串陣列；`modifyRuleset` → 加入／移除規則。網址規則 0.5.5 起支援 block 與 allow（見下）。
 - `whitelist`：`getWhitelist`／`setWhitelist` ↔ uBO Lite 的「不過濾」主機名稱。只支援主機名稱，其他形式（網址、正規表示式）回報為無效。
-- `settings`：`userSettings`／`getLocalData`／備份／還原／重設。沒有對應的項目隱藏（隱私類設定需要 `privacy` 權限；雲端同步）。uBO Lite 特有的設定（預設過濾模式、自動重新載入、嚴格封鎖）另放 Hybrid 分頁。
+- `settings`：`userSettings`／`getLocalData`／備份／還原／重設。沒有對應的項目隱藏（雲端同步、CNAME、被擋元素的佔位）。0.5.5 起有「停用預先擷取」「停用超連結稽核」「使用右鍵選單」（見下）。uBO Lite 特有的設定（預設過濾模式、自動重新載入、嚴格封鎖）另放 Hybrid 分頁。
 - `3p-filters`：`getLists` ↔ ruleset 清單；`applyFilterListSelection` ↔ 啟用／停用 ruleset；「立即更新」↔ 常駐程式的檢查更新。自訂清單匯入隱藏。
 - `about`：`getAppData`。
 - 另加「Hybrid」分頁：現有的 `hybrid/diag.html`（常駐程式、對照、問題記錄、診斷）。
@@ -81,3 +81,43 @@ uBO Lite 以一條高優先權的 allow-all 規則處理「不過濾」的網站
 - 工具列的盾牌按鈕（在記錄器內顯示該分頁的彈出面板）可用。
 
 測試：HYB-LOG-01（16 項）。
+
+## 0.5.5 補上的部分
+
+### 網址規則（dynamic URL filtering）
+
+格式與原版相同：`來源 網址 類型 動作`，例如 `* https://cdn.example.com/ads/ script block`。規則由上游的 `DynamicURLRuleFiltering` 物件保存，與防火牆規則、開關同在「我的規則」的文字裡（暫時／永久兩組）；備份檔用原版的欄位 `urlFilteringString`。
+
+原版的判定順序（`evaluateZ`）：來源越明確越優先；同一來源內，指定類型的規則先於 `*`；其中網址最長者勝。這個順序在編譯時變成 DNR 規則的優先權（1,910,000 起，高於防火牆規則、低於開關），因此瀏覽器挑到的是同一條規則。網址以 `urlFilter` 的 `|` 前綴比對（區分大小寫）；含有 `*`、`^`、`|` 的網址改用正規表示式。
+
+| 動作 | 這裡的做法 |
+|---|---|
+| block | DNR `block` |
+| allow | DNR `allow`（高於防火牆規則與清單規則，與原版「網址規則先判定、allow 即放行」一致） |
+| noop | **無法強制執行**。原版的意思是「動態規則到此為止，交給清單判定」；DNR 沒有「只否決某些規則」的動作。這類規則保留在文字裡，並在套用結果中列為不支援 |
+
+類型用瀏覽器的請求類型名稱（`script`、`image`、`stylesheet`、`xmlhttprequest`、`sub_frame`…，與原版相同）；`*` 不含主文件。
+
+驗證：HYB-UNIT-01 以固定亂數種子產生 300 組規則、對 9 萬多個（來源、網址、類型）組合比對上游物件與編譯後規則的判定，全部一致；HYB-URL-01（26 項）在瀏覽器裡以實際請求比對，並涵蓋 allow 壓過清單規則與防火牆規則、信任網站不受影響、Dashboard 分頁、記錄器對話框、備份還原。
+
+記錄器的詳細資料面板因此開放「網址規則」分頁（原版的對話框）：列出該請求網址的各層前綴，可按綠色／紅色設定暫時規則，鎖頭存為永久。noop 那一格隱藏。
+
+### 鍵盤快速鍵與右鍵選單
+
+與原版相同的指令（`commands.js`）：開啟記錄器、開啟 Dashboard、放寬封鎖模式、切換外觀過濾、切換 JavaScript；元素移除與元素選擇器沿用 uBO Lite 的兩個指令。都沒有預設按鍵，到 `chrome://extensions/shortcuts` 指定。
+
+「放寬封鎖模式」照原版的 profile（`11111 11010 11001 00001`）逐步放寬，只改暫時規則：把該網站的第三方／第三方腳本／第三方框架封鎖改成 noop、關掉 no-scripting，必要時重新載入分頁。
+
+右鍵選單（設定頁可關閉，預設開啟，與原版相同）：
+
+- 「封鎖元素…」：啟動 uBO Lite 的元素選擇器。原版會以滑鼠所在的元素為起點，這裡只是進入選擇模式。
+- 「暫時允許大型媒體元素」：只在該分頁有大型媒體被「大型媒體」開關擋下時出現。按下後，該分頁在載入下一份文件之前不再擋大型媒體，並重新載入剛才被擋的圖片與影音。做法：一條只針對該分頁的工作階段 `allow` 規則，條件同樣是回應標頭——這類規則在回應抵達時才判定，能否決的只有「大型媒體」那條規則；清單或防火牆擋下的請求在送出前就已被擋，不受影響（HYB-CMD-01 驗證）。
+- 原版另有「訂閱過濾清單」「檢視原始碼」「封鎖框架內的元素」，這裡沒有。
+
+### 瀏覽器隱私設定
+
+設定頁的「停用預先擷取」與「停用超連結稽核」（`chrome.privacy`）。**預設關閉**——原版預設開啟；本專案不在使用者沒有要求時更動瀏覽器設定。開啟後 Chrome 的設定頁會顯示該項目由擴充功能控制；在這裡關閉、重設、或移除擴充功能時交還給瀏覽器。還原原版 uBO 的備份時會照備份內的值套用。「防止 WebRTC 洩漏本機 IP」原版只在 Android 版 Firefox 提供，這裡同樣不顯示。
+
+新增權限：`privacy`、`contextMenus`。實測（Chromium 158）：以「載入未封裝項目」安裝的擴充功能在重新載入後取得新權限，不會被停用，也沒有提示。
+
+測試：HYB-CMD-01 21 項、HYB-URL-01 26 項、HYB-DASH-01 增為 43 項、HYB-SWITCH-01 增為 32 項、HYB-UNIT-01 增為 20 項。
