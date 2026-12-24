@@ -2,6 +2,7 @@
 // GPL-3.0-or-later.
 const STR = {
     en: {
+        loggerOpen: 'Open the logger', loggerHelp: 'uBlock Origin’s logger: every request of a tab, with the filter, rule or switch that stopped it. Requests are watched only while the logger is open. Cosmetic filters and scriptlets do not appear in it.',
         uiPopup: 'Toolbar popup: ', uiPopupUbo: 'uBlock Origin panel (counts, firewall)', uiPopupLite: 'uBO Lite panel (mode slider only)',
         uiPopupHelp: 'The uBlock Origin panel needs request counts, so the extension then watches which hosts each open tab contacts (kept in memory for the session, never sent). The uBO Lite panel does not.',
         liteTitle: 'Filtering mode and uBO Lite settings', liteDefaultMode: 'Default filtering mode: ', liteDashboard: 'Open uBO Lite’s own settings page',
@@ -37,6 +38,7 @@ const STR = {
         noteHost: 'site (hostname)', noteText: 'what happened', noteAdd: 'Add note', noteExport: 'Export notes', noteClear: 'Clear notes',
     },
     'zh-TW': {
+        loggerOpen: '開啟記錄器', loggerHelp: 'uBlock Origin 的記錄器：列出分頁的每個請求，以及擋下它的過濾規則、動態規則或開關。只有記錄器開著的時候才會觀察請求。外觀過濾與 scriptlet 不會出現在記錄器裡。',
         uiPopup: '工具列彈出視窗：', uiPopupUbo: 'uBlock Origin 面板（統計、防火牆）', uiPopupLite: 'uBO Lite 面板（只有模式拉條）',
         uiPopupHelp: 'uBlock Origin 面板需要請求統計，因此擴充功能會觀察每個分頁連線到哪些主機（只保存在本次工作階段的記憶體，不會傳送）。uBO Lite 面板則不需要。',
         liteTitle: '過濾模式與 uBO Lite 設定', liteDefaultMode: '預設過濾模式：', liteDashboard: '開啟 uBO Lite 原本的設定頁',

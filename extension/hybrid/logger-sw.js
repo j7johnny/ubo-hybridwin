@@ -58,7 +58,7 @@ function filterOf(entry, top, hostname, mode) {
         if ( sets !== null && sets.switches.evaluateZ(name, top) ) { return sets.switches.toLogData(); }
         return { source: 'switch', result: 1, raw: `${name}: ${top} true` };
     }
-    if ( sets !== null && top !== '' ) {
+    if ( sets !== null && top !== '' && entry.type !== 'main_frame' ) {
         const r = sets.firewall.evaluateCellZY(top, hostname, entry.type);
         if ( (r === 1 && stopped) || (r === 2 && stopped === false && own && rule.ruleId >= DYNAMIC_ID_MIN && rule.ruleId <= DYNAMIC_ID_MAX) ) {
             const data = sets.firewall.toLogData();

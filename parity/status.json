@@ -73,10 +73,10 @@
    "evidence": "docs/UI-PORT.md",
    "remaining": [
     "uBlock Origin popup and dashboard pages on this backend; controls without a counterpart are hidden (see docs/UI-PORT.md)",
-    "no logger, no support pane",
     "large-media click-to-load missing (tried, see docs/UI-PORT.md)",
     "no-cosmetic-filtering switch does not cover cosmetic filters delivered as user scripts",
-    "popup layout checked in a headed Chromium only, not on the user's Chrome"
+    "popup layout checked in a headed Chromium only, not on the user's Chrome",
+    "no support pane"
    ]
   },
   {
@@ -119,12 +119,13 @@
    "status": "partial",
    "tests": [
     "HYB-SHADOW-01",
-    "REAL-01"
+    "REAL-01",
+    "HYB-LOG-01"
    ],
-   "evidence": "docs/PHASE2-REPORT.md",
+   "evidence": "docs/UI-PORT.md",
    "remaining": [
-    "diagnostics log is not uBO's logger",
-    "static network block/allow only"
+    "uBlock Origin logger page, network requests only (no cosmetic filters, scriptlets, DOM inspector, URL rules)",
+    "filter text is the engine's verdict for the same request, not a report from the browser"
    ]
   },
   {

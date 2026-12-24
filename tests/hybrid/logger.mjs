@@ -150,6 +150,12 @@ try {
         check('create-static-filter-adds-to-my-filters', String(sandbox ?? '').includes('||made-in-logger.test^') && rule, `${String(sandbox).slice(0, 200)} rule=${rule}`);
         if ( arg('screenshot') ) { await logger.screenshot({ path: resolve(arg('screenshot')).replace(/\.png$/, '-static.png') }); }
     }
+    // The popup panel of the tab being watched, inside the logger.
+    await logger.click('#showpopup');
+    const frame = await logger.waitForFunction(() => { const f = document.querySelector('#popupContainer'); const t = f?.contentDocument?.querySelector('#hostname')?.textContent.replace(/\u00ad/g, '').trim() ?? ''; return t.includes('.') ? t : null; }, null, { timeout: 10000 }).then(h => h.jsonValue(), () => null);
+    check('popup-panel-opens-inside-the-logger', frame === 'log-site.test', String(frame));
+    if ( arg('screenshot') ) { await sleep(800); await logger.screenshot({ path: resolve(arg('screenshot')).replace(/\.png$/, '-popup.png') }); }
+    await logger.click('#showpopup');
     const placeholder = await logger.evaluate(() => document.querySelector('#filterInput input').placeholder);
     check('texts-are-translated', placeholder !== '' && placeholder !== 'logFilterPrompt', placeholder);
     check('logger-ran-without-errors', errors.length === 0, errors.join(' | '));
