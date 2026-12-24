@@ -9,6 +9,8 @@
 - 「實體網域規則」預設開啟：只在前往名稱符合內建清單的網站時收到導覽通知，並為該網站加入規則。加入的規則（含網站名稱，最多 500 個）保存在本機，關閉功能、更換清單或更新擴充功能時移除；不傳送。
 - 「我的規則（動態過濾）」的規則文字與編譯出的瀏覽器規則保存在本機的擴充功能儲存區，不傳送；套用空白內容即清除。
 - 診斷可匯出不含頁面位址的摘要（統計、造成差異的規則、請求主機名稱）。
-- 相較官方 uBO Lite 新增的權限：`webRequest`（僅觀察）、`declarativeNetRequestFeedback`、`webNavigation`（僅限上述名稱的篩選器）。
+- 常駐程式（選用，Windows）：與擴充功能只交換系統匣狀態、更新指令、對照頁面網址。只為檢查與下載新版連線到 `api.github.com`、`github.com`（預設每天一次，可關閉；GitHub 會看到 IP 位址）。記錄檔不含頁面位址。
+- 問題記錄保存在本機，直到使用者匯出或清除。
+- 相較官方 uBO Lite 新增的權限：`webRequest`（僅觀察）、`declarativeNetRequestFeedback`、`webNavigation`（僅限上述名稱的篩選器）、`nativeMessaging`（僅用於選用的常駐程式）。
 
 測試佐證見 `docs/PHASE2-REPORT.md` 第 3、6 節。

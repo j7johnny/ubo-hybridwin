@@ -6,7 +6,7 @@
 // Usage: node tests/product/companion.mjs --mode <m> [--ext <dir>] [--package <dir>] --out <json>
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,15 +36,24 @@ rmSync(profile, { recursive: true, force: true });
 let extDir;
 let server = null;
 let pkg = null;
+// Plain recursive copy. (fs.cpSync ends the process without a message when a
+// path holds non-ASCII characters on Windows with the Node version in CI.)
+const cpSync = (from, to) => {
+    mkdirSync(to, { recursive: true });
+    for ( const name of readdirSync(from) ) {
+        const a = `${from}/${name}`, b = `${to}/${name}`;
+        if ( statSync(a).isDirectory() ) { cpSync(a, b); } else { copyFileSync(a, b); }
+    }
+};
 const bump = v => { const p = v.split('.').map(Number); p[p.length - 1] += 1; return p.join('.'); };
 
 if ( mode === 'standin' ) {
     rmSync(work, { recursive: true, force: true });
     mkdirSync(work, { recursive: true });
     extDir = `${work}/extension`;
-    cpSync(resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`), extDir, { recursive: true });
+    cpSync(resolve(arg('ext') ?? process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`), extDir);
     // The "update": the same extension with the next version number and a marker file.
-    cpSync(extDir, `${work}/next`, { recursive: true });
+    cpSync(extDir, `${work}/next`);
     const m = JSON.parse(readFileSync(`${work}/next/manifest.json`, 'utf8'));
     m.version = bump(m.version);
     writeFileSync(`${work}/next/manifest.json`, JSON.stringify(m, null, 2));
@@ -61,7 +70,7 @@ if ( mode === 'standin' ) {
     // Loopback update feed: the packaged extension with the next version number.
     rmSync(work, { recursive: true, force: true });
     mkdirSync(`${work}/next`, { recursive: true });
-    cpSync(extDir, `${work}/next`, { recursive: true });
+    cpSync(extDir, `${work}/next`);
     const m = JSON.parse(readFileSync(`${work}/next/manifest.json`, 'utf8'));
     report.packagedVersion = m.version;
     m.version = bump(m.version);

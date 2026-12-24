@@ -38,11 +38,20 @@
 <h2>My rules (dynamic filtering)</h2>
 <p>Rules you type on the settings page are stored as text in the extension’s local storage on this device, together with the browser rules compiled from them. They are not sent anywhere. Applying an empty text removes them.</p>
 
+<h2>Companion program (optional, Windows)</h2>
+<p>If you registered the companion program that comes with the Windows package, the browser starts it when the extension loads and the two exchange messages through the browser’s Native Messaging channel on this device. The extension tells it: the status text for the notification-area icon, “check for an update”, “install the update”, “go back to the previous version”, and, when you press a compare button, the address of the page to open in the comparison browser. Nothing else about your browsing is passed to it.</p>
+<p>The companion contacts <code>api.github.com</code> and <code>github.com</code> to look for and download new versions of this extension: once a day if the daily check is on (it is by default and can be switched off on the settings page), and whenever you press “Check now”. GitHub sees your IP address, as it would if you opened the releases page yourself. No identifier and no browsing information is sent. Its log file (<code>data\companion.log</code> in the package folder) records start, stop, update checks and errors, not page addresses.</p>
+<p>The comparison browsers use their own profiles inside the package folder; what happens in them is governed by those browsers and the official extensions you add there.</p>
+
+<h2>Problem notes</h2>
+<p>Notes you add (a site name and your text) are kept in the extension’s local storage on this device until you export or clear them.</p>
+
 <h2>Permissions added by this build</h2>
 <ul>
 <li><code>webRequest</code>: used only by diagnostics, and only to observe. This build cannot block or modify requests through it.</li>
 <li><code>webNavigation</code>: used only by entity-domain rules, with a filter limited to the listed names.</li>
 <li><code>declarativeNetRequestFeedback</code>: lets diagnostics see which built-in rule matched a request.</li>
+<li><code>nativeMessaging</code>: lets the extension talk to the optional companion program. Without a registered companion it has no effect.</li>
 </ul>
 
 <h2>繁體中文摘要</h2>
@@ -52,6 +61,8 @@
 <li>「實體網域規則」預設開啟：只有在您前往名稱符合內建清單的網站時，擴充功能才會收到通知並為該網站加入對應規則；不儲存、不傳送任何導覽資訊，可在診斷頁關閉。</li>
 <li>記錄只保存在記憶體與瀏覽器的工作階段儲存區，關閉瀏覽器即清除。預設會移除網址中的查詢字串。</li>
 <li>只有在您按下「匯出」並自行分享檔案時，記錄才會離開瀏覽器。關閉診斷會清除記錄與引擎快照。</li>
+<li>常駐程式（選用）：擴充功能透過瀏覽器的 Native Messaging 與本機的常駐程式交換訊息，內容只有系統匣狀態文字、檢查／安裝更新、回到上一版，以及您按下對照按鈕時要開啟的頁面網址。常駐程式只為了檢查與下載新版而連線到 GitHub（預設每天檢查一次，可關閉），不傳送任何識別碼或瀏覽資料。</li>
+<li>問題記錄：您輸入的網站名稱與文字保存在本機，直到您匯出或清除。</li>
 </ul>
 <p><a href="https://github.com/j7johnny/ubo-hybridwin">Source code and issue tracker</a></p>
 </body>
