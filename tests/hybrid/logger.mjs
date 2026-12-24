@@ -111,6 +111,25 @@ try {
     const found = Object.values(lists ?? {})[0] ?? [];
     check('filter-is-found-in-a-list', found.length >= 1 && typeof found[0].title === 'string' && found[0].title !== '', JSON.stringify(lists));
     report.listsForFilter = found.map(x => x.title);
+    // The page links each list to a viewer by that name, and each address to a
+    // code viewer: the first is this build's page about the list, the second
+    // opens the address itself. Requests of no tab are in the tab list.
+    {
+        const viewer = await context.newPage();
+        await viewer.goto(`${logger.url().split("/hybrid/")[0]}/hybrid/ubo/asset-viewer.html?url=${encodeURIComponent(found[0]?.assetKey ?? '')}`).catch(() => {});
+        await viewer.waitForFunction(() => document.querySelector('#name')?.textContent !== '', null, { timeout: 5000 }).catch(() => {});
+        const shown = await viewer.evaluate(() => ({ name: document.querySelector('#name')?.textContent, facts: document.querySelectorAll('#facts dt').length })).catch(e => ({ error: String(e) }));
+        await viewer.close();
+        check('list-link-opens-a-page-about-the-list', shown.name === found[0]?.title && shown.facts >= 2, JSON.stringify(shown));
+        const waiting = context.waitForEvent('page', { timeout: 6000 }).catch(() => null);
+        await (await sw()).evaluate(u => hybridLogger.handle({ what: 'gotoURL', details: { url: `code-viewer.html?url=${encodeURIComponent(u)}`, select: true } }), `${SITE}logged-source.js`);
+        const src = await waiting;
+        const srcUrl = src?.url() ?? '';
+        await src?.close();
+        const all = await (await sw()).evaluate(() => hybridLogger.handle({ what: 'readAll', ownerId: hybridLogger.state().ownerId, tabIdsToken: '' }));
+        check('source-link-opens-the-address-and-tabless-is-listed', srcUrl.includes('/logged-source.js') && all.tabIds?.some(t => t[0] === -1), JSON.stringify({ srcUrl, tabless: all.tabIds?.filter(t => t[0] < 0) }));
+        await logger.bringToFront().catch(() => {});
+    }
 
     // A dynamic rule and a switch, worded as uBlock Origin words them.
     await (await sw()).evaluate(() => hybridDyn.setRules('log-site.test cdn.other-site.test * block\nno-remote-fonts: log-site.test true'));

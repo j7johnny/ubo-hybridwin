@@ -14,7 +14,7 @@
     offered by upstream only on Firefox for Android; not here either.
 */
 
-import { getUboSettings, onUboSettingChanged } from './settings-sw.js';
+import { getUboSettings, onUboSettingChanged, setUboSetting } from './settings-sw.js';
 
 const TARGETS = {
     prefetchingDisabled: ( ) => chrome.privacy?.network?.networkPredictionEnabled,
@@ -54,9 +54,26 @@ export async function browserSettingsState() {
     return out;
 }
 
-onUboSettingChanged((name, value) => {
-    if ( Object.hasOwn(TARGETS, name) ) { return apply(name, value === true); }
+// The stored settings say what the browser really has: a setting that could
+// not be made (the browser's policy or another extension decides it), or that
+// another extension took over since, reads as off, and can be asked for again.
+export async function reconcileBrowserSettings() {
+    const s = await getUboSettings();
+    for ( const [ name, target ] of Object.entries(TARGETS) ) {
+        if ( s[name] !== true ) { continue; }
+        const pref = target();
+        const current = pref === undefined ? undefined : await pref.get({}).catch(( ) => undefined);
+        if ( current?.levelOfControl === 'controlled_by_this_extension' && current.value === false ) { continue; }
+        await setUboSetting(name, false);
+    }
+}
+
+onUboSettingChanged(async (name, value) => {
+    if ( Object.hasOwn(TARGETS, name) === false ) { return; }
+    const done = await apply(name, value === true).catch(e => { console.error('[hybrid privacy]', name, e); return false; });
+    // Not awaited: this runs inside the write that is being reported.
+    if ( done === false && value === true ) { setUboSetting(name, false); }
 });
 
 // For automated tests.
-globalThis.hybridPrivacy = { state: browserSettingsState, apply: applyBrowserSettings };
+globalThis.hybridPrivacy = { state: browserSettingsState, apply: applyBrowserSettings, reconcile: reconcileBrowserSettings };

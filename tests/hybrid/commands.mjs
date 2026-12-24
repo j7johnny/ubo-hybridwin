@@ -153,6 +153,20 @@ try {
     const tid = await tabId();
     const loggerUrl = await opened('launch-logger');
     check('launch-logger-opens-the-logger-on-the-tab', loggerUrl.endsWith(`/hybrid/ubo/logger-ui.html#_+${tid}`), loggerUrl);
+    // One logger: asking again goes to the one that is open, on the tab asked for.
+    {
+        const waiting = context.waitForEvent('page', { timeout: 8000 }).catch(() => null);
+        await run('launch-logger');
+        const first = await waiting;
+        await page.bringToFront();
+        await run('launch-logger');
+        await sleep(800);
+        const loggers = context.pages().filter(p => p.url().includes('/hybrid/ubo/logger-ui.html'));
+        const front = await (await sw()).evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.url ?? '');
+        check('a-second-request-reuses-the-open-logger', loggers.length === 1 && front.includes('/hybrid/ubo/logger-ui.html'), JSON.stringify({ n: loggers.length, front }));
+        await first?.close();
+        await page.bringToFront();
+    }
     const dashUrl = await opened('open-dashboard');
     check('open-dashboard-opens-the-dashboard', dashUrl.endsWith('/hybrid/ubo/dashboard.html'), dashUrl);
     await page.bringToFront();
@@ -164,11 +178,31 @@ try {
     await sleep(800);
     const before = { images: v.images, shown: v.shown };
     check('large-media-blocked-first', v.images[900] === true && v.images[200000] === false, JSON.stringify(before));
+    // The count the menu entry goes by, kept apart from the popup's statistics:
+    // it is there with the uBO Lite popup selected too.
+    const stoppedOf = async ( ) => (await sw()).evaluate(async t => (await hybridCommands.stoppedByTab())[t] ?? 0, await tabId());
+    const stoppedUbo = await stoppedOf();
+    await (await sw()).evaluate(() => hybridPopup.setPopupChoice('lite'));
+    v = await visit();
+    await sleep(800);
+    const stoppedLite = await stoppedOf();
+    await (await sw()).evaluate(() => hybridPopup.setPopupChoice('ubo'));
+    check('stopped-media-counted-whichever-popup-is-used', stoppedUbo >= 1 && stoppedLite >= 1, JSON.stringify({ stoppedUbo, stoppedLite }));
     const reloadedCount = await (await sw()).evaluate(t => hybridCommands.allowLargeMedia(t), await tabId());
     await sleep(2500);
     v = { ...await read() };
     report.tempAllow = { before, after: { images: v.images, shown: v.shown }, reloadedCount, allowedTabs: await (await sw()).evaluate(() => hybridCommands.allowedTabs()) };
     check('temporarily-allow-loads-the-blocked-media', v.images[200000] === true && v.shown[200000] === true && reloadedCount >= 1, JSON.stringify(report.tempAllow));
+    // Two tabs with an allowance have a rule each, whatever their ids.
+    {
+        const ids = await (await sw()).evaluate(async t => {
+            await hybridCommands.allowLargeMedia(t + 10000).catch(() => {});
+            const rules = (await chrome.declarativeNetRequest.getSessionRules()).filter(r => r.id >= 5190000 && r.id < 5200000);
+            await hybridCommands.endAllowance(t + 10000);
+            return rules.map(r => [ r.id, r.condition.tabIds[0] ]);
+        }, await tabId());
+        check('each-allowed-tab-has-its-own-rule', ids.length === 2 && ids[0][0] !== ids[1][0], JSON.stringify(ids));
+    }
     // Until the tab shows another document.
     v = await visit();
     await sleep(600);

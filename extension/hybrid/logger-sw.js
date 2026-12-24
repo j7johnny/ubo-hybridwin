@@ -134,7 +134,8 @@ const handlers = {
         buffer = [];
         const settings = await getUboSettings();
         const tabs = (await chrome.tabs.query({})).filter(t => isWeb(t.url));
-        const tabIds = tabs.map(t => [ t.id, t.title || t.url ]);
+        // As upstream, the list has an entry for requests that belong to no tab.
+        const tabIds = [ ...tabs.map(t => [ t.id, t.title || t.url ]), [ -1, chrome.i18n.getMessage('logBehindTheScene') || 'Tabless' ] ];
         const token = JSON.stringify(tabIds);
         // As upstream: the tab in front, unless that is one of the extension's own pages
         // (the logger itself), in which case the page keeps the tab it was showing.
@@ -209,7 +210,11 @@ const handlers = {
     },
     async launchElementPicker() {},
     async gotoURL(request) {
-        const url = String(request.details?.url ?? '');
+        let url = String(request.details?.url ?? '');
+        // Upstream shows the source of scripts, style sheets and documents in its
+        // code viewer, which is not part of this build: open the address itself.
+        const viewer = /^code-viewer\.html\?url=([^&]+)/.exec(url);
+        if ( viewer !== null ) { try { url = decodeURIComponent(viewer[1]); } catch { return; } }
         if ( /^https?:\/\//.test(url) ) { await chrome.tabs.create({ url }); }
     },
 };
@@ -225,4 +230,16 @@ chrome.runtime.onMessage.addListener((request, sender, callback) => {
 });
 
 // For automated tests.
+// One logger at a time (a second page would be told the first one owns the
+// data): like upstream, opening the logger goes to the one that is open.
+export async function openLogger(tabId) {
+    const base = chrome.runtime.getURL('hybrid/ubo/logger-ui.html');
+    const url = `${base}${Number.isInteger(tabId) ? `#_+${tabId}` : ''}`;
+    const existing = (await chrome.tabs.query({})).find(t => typeof t.url === 'string' && t.url.split('#')[0] === base);
+    if ( existing === undefined ) { return chrome.tabs.create({ url }); }
+    await chrome.tabs.update(existing.id, existing.url === url ? { active: true } : { active: true, url });
+    await chrome.windows.update(existing.windowId, { focused: true }).catch(( ) => {});
+    return existing;
+}
+
 globalThis.hybridLogger = { handle: (msg, sender) => handlers[msg.what](msg, sender), state: ( ) => ({ ownerId, buffered: buffer.length, received }) };

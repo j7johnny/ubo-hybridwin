@@ -88,7 +88,6 @@ chrome.webRequest.onBeforeRequest.addListener(details => {
     ready.then(( ) => {
         pages.set(details.tabId, { url: details.url, hostname: hostnameOf(details.url), token: 1, counts: newCounts(), hosts: new Map(), extra: { fonts: 0, largeMedia: 0, popups: 0 } });
         scheduleSave();
-        tellExtra(details.tabId, 'reset');
     });
 }, FILTER);
 chrome.webRequest.onCompleted.addListener(details => { ready.then(( ) => record(details, false)); }, FILTER);
@@ -103,16 +102,12 @@ chrome.tabs.onRemoved.addListener(tabId => { ready.then(( ) => { if ( pages.dele
 
 
 // Counters that other modules add to (switches): 'largeMedia', 'popups'.
-const extraListeners = new Set();
-const onExtraChanged = fn => { extraListeners.add(fn); };
-const tellExtra = (tabId, name) => { for ( const fn of extraListeners ) { try { fn(tabId, name); } catch (e) { console.error('[hybrid pages]', e); } } };
 function bump(tabId, name) {
     if ( tabId < 0 || observing === false ) { return; }
     const p = pageFor(tabId);
     p.extra[name] = (p.extra[name] ?? 0) + 1;
     p.token += 1;
     scheduleSave();
-    tellExtra(tabId, name);
 }
 
 function setObserving(on) {
@@ -120,4 +115,4 @@ function setObserving(on) {
     if ( on === false && pages.size !== 0 ) { pages.clear(); chrome.storage.session.remove(KEY_PAGES); }
 }
 
-export { bump, domainOf, hostnameOf, loadPSL, newCounts, onExtraChanged, pages, ready as pagesReady, setObserving, totals as pageTotals };
+export { bump, domainOf, hostnameOf, loadPSL, newCounts, pages, ready as pagesReady, setObserving, totals as pageTotals };

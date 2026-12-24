@@ -74,9 +74,11 @@ self.hybridAdapter = (( ) => {
             }
             window.alert(zh
                 ? `已還原：動態規則 ${report.rules} 條、開關 ${report.switches} 個、信任的網站 ${report.trusted} 個、自訂過濾規則 ${report.userFilterLines ?? 0} 行、清單 ${report.lists ?? 0} 個。\n` +
-                  `未能還原：${report.unsupportedRules} 條不支援的規則、${report.trustedSkipped} 個非主機名稱的信任項目` + (report.listsNotAvailable?.length ? `、清單 ${report.listsNotAvailable.join(' ')}` : '') + '。'
+                  `未能還原：${report.unsupportedRules} 條不支援的規則、${report.trustedSkipped} 個非主機名稱的信任項目` + (report.listsNotAvailable?.length ? `、清單 ${report.listsNotAvailable.join(' ')}` : '') + '。' +
+                  (report.browserSettingsLeft?.length ? '\n備份中的「停用預先擷取」／「停用超連結稽核」沒有套用：這兩項會更動瀏覽器的設定，需要的話請在設定頁自行開啟。' : '')
                 : `Restored: ${report.rules} dynamic rules, ${report.switches} switches, ${report.trusted} trusted sites, ${report.userFilterLines ?? 0} lines of user filters, ${report.lists ?? 0} lists.\n` +
-                  `Not restored: ${report.unsupportedRules} unsupported rules, ${report.trustedSkipped} trusted-site entries that are not hostnames` + (report.listsNotAvailable?.length ? `, lists ${report.listsNotAvailable.join(' ')}` : '') + '.');
+                  `Not restored: ${report.unsupportedRules} unsupported rules, ${report.trustedSkipped} trusted-site entries that are not hostnames` + (report.listsNotAvailable?.length ? `, lists ${report.listsNotAvailable.join(' ')}` : '') + '.' +
+                  (report.browserSettingsLeft?.length ? '\n“Disable pre-fetching” / “Disable hyperlink auditing” from the backup were not applied: they change settings of the browser. Switch them on in the Settings pane if you want them.' : ''));
             location.reload();
         },
         // Back to how the extension is when first installed: rules, switches,

@@ -26,5 +26,8 @@
 | （尚未發生）| 0.5.3 起，使用者執行 `install.cmd` 時，若 `HKCU\Software\Google`、`…\Google\Chrome`、`…\NativeMessagingHosts` 任一層原本不存在，會一併建立並記在 `data\install-record.json`；`uninstall.cmd` 會刪除其中已空的那幾層。使用者開啟「即時清單」後，擴充功能會每 12 小時連到 `ublockorigin.github.io` | 使用者主機：HKCU（僅上述路徑）；對外連線一個主機 | 同左 | Native Messaging 提案已核准；即時清單由使用者自行在設定頁開啟 | `uninstall.cmd`；關閉即時清單 | `verify-clean.cmd` |
 | 2026-12-24 | 發布 prerelease `hybrid-0.5.3`（run 51665657782；前一次 51663402850 因測試逾時未發布） | GitHub Release（公開）、runner | 同左 | D29 | 在 GitHub 刪除該 Release 與標籤 | 發布後的真實更新來源測試通過（`product.updateReal` 7/7） |
 | 2026-12-24 | 分支 `claude/logger`、`claude/ui-more`；GitHub Actions 多次執行。Windows runner 上嘗試暫時移開 `HKCU\Software\Google\Chrome\NativeMessagingHosts` 以測試上層機碼的建立與移除：系統拒絕（Access is denied），機碼未被更動 | 拋棄式 runner | 無變更 | 屬 CI 測試範圍 | runner 結束即消失 | 步驟輸出 `parentKeyNotSetAside`；該路徑在 CI 未涵蓋 |
+| 2026-12-24 | 發布 prerelease `hybrid-0.5.4`（run 51673264206） | GitHub Release（公開）、runner | 同左 | D29 | 在 GitHub 刪除該 Release 與標籤 | 發布後的真實更新來源測試通過（7/7），解除安裝後乾淨 |
+| （尚未發生）0.5.5 起，使用者在設定頁開啟「停用預先擷取」或「停用超連結稽核」時 | Chrome 的對應設定改由本擴充功能控制（值為關閉） | 使用者的 Chrome 設定檔 | Chrome 偏好設定兩項；只在使用者自己開啟時 | 由使用者在設定頁操作；預設關閉（D36） | 在設定頁關閉、按重設、或移除擴充功能，Chrome 即恢復自己的值 | HYB-DASH-01：開啟後 `controlled_by_this_extension`，關閉／重設後交還 |
+| （尚未發生）0.5.5 起 | 擴充功能新增 `privacy`、`contextMenus` 權限；網頁右鍵選單多出本擴充功能的項目 | 使用者的 Chrome 設定檔（擴充功能本身） | 擴充功能權限 | 隨 0.5.5 更新（D29） | 設定頁可關閉右鍵選單；回到上一個版本即移除權限 | Chromium 158 實測更新後維持啟用；使用者的 Chrome 未驗證 |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。

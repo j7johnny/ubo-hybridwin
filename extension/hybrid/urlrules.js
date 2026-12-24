@@ -54,13 +54,15 @@ export function compileUrlRules(engine) {
         if ( e.action === 3 ) { skip('a noop URL rule cannot be enforced by the browser\'s rules'); continue; }
         if ( e.type !== '*' && KNOWN.has(e.type) === false ) { skip('not a request type of this browser'); continue; }
         if ( /[^\x21-\x7e]/.test(e.url) ) { skip('the URL has characters a request address never has'); continue; }
+        const context = e.hn === '*' ? '*' : toASCII(e.hn);
+        if ( context !== '*' && /^[a-z0-9_.-]+$/.test(context) === false ) { skip('the context is not a hostname'); continue; }
         if ( rankOf.get(e.url.length) >= LENGTH_RANKS || id > URL_ID_END ) { skip('too many URL rules'); continue; }
         const depth = e.hn === '*' ? 0 : Math.min(e.hn.split('.').length, MAX_DEPTH);
         const condition = { resourceTypes: e.type === '*' ? URL_RULE_TYPES.slice() : [ e.type ], isUrlFilterCaseSensitive: true };
         // `*`, `^` and `|` mean something in a urlFilter and cannot be escaped there.
         if ( /[*^|]/.test(e.url) ) { condition.regexFilter = `^${escapeRegex(e.url)}`; }
         else { condition.urlFilter = `|${e.url}`; }
-        if ( e.hn !== '*' ) { condition.topDomains = [ toASCII(e.hn) ]; }
+        if ( context !== '*' ) { condition.topDomains = [ context ]; }
         report.rules.push({
             id: id++,
             priority: URL_PRIORITY_BASE + (depth * 2 + (e.type !== '*' ? 1 : 0)) * LENGTH_RANKS + rankOf.get(e.url.length),

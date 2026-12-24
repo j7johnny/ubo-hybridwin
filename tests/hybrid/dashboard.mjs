@@ -229,8 +229,24 @@ try {
     check('restore-ubo-backup-trusted-sites', JSON.stringify((await dashHandle({ what: 'getWhitelist' })).whitelist) === JSON.stringify([ 'example.net' ]) && restored.trustedSkipped === 3);
     const us = await dashHandle({ what: 'userSettings' });
     const p3 = await privacy();
-    check('restore-ubo-backup-settings', us.uiTheme === 'dark' && us.colorBlindFriendly === true && us.largeMediaSize === 75 && us.noCSPReports === true && us.prefetchingDisabled === true && us.contextMenuEnabled === false &&
-        p3.prefetchingDisabled === 'controlled_by_this_extension:false', JSON.stringify({ us, p3 }));
+    check('restore-ubo-backup-settings', us.uiTheme === 'dark' && us.colorBlindFriendly === true && us.largeMediaSize === 75 && us.noCSPReports === true && us.contextMenuEnabled === false, JSON.stringify({ us }));
+    // uBlock Origin's backups say "on" for the two browser settings unless the
+    // user switched them off there: restoring one leaves the browser as it is
+    // and says so. (Hyperlink auditing was switched on in the pane, above.)
+    check('restore-ubo-backup-leaves-browser-settings', us.prefetchingDisabled === false && p3.prefetchingDisabled.startsWith('controllable_by_this_extension:') &&
+        us.hyperlinkAuditingDisabled === true && JSON.stringify(restored.browserSettingsLeft) === JSON.stringify([ 'prefetchingDisabled' ]), JSON.stringify({ us, p3, left: restored.browserSettingsLeft }));
+    // A backup made here carries them.
+    {
+        const own = await dashHandle({ what: 'backupData' });
+        own.userSettings.prefetchingDisabled = true;
+        const r = await dashHandle({ what: 'restoreData', userData: own, file: 'own.txt' });
+        const p = await privacy();
+        check('restore-own-backup-applies-browser-settings', p.prefetchingDisabled === 'controlled_by_this_extension:false' && r.browserSettingsLeft.length === 0 && (await dashHandle({ what: 'userSettings' })).prefetchingDisabled === true, JSON.stringify({ p, r }));
+        // Something else took the setting over (here: cleared behind the extension's back): the pane shows it as off again.
+        await (await sw()).evaluate(() => chrome.privacy.network.networkPredictionEnabled.clear({ scope: 'regular' }));
+        const shown = (await dashHandle({ what: 'userSettings' })).prefetchingDisabled;
+        check('browser-setting-not-in-force-reads-as-off', shown === false, String(shown));
+    }
     frame = await open('settings.html');
     const matched = await frame.evaluate(names => hybridAdapter.matchLists(names), uboBackup.selectedFilterLists);
     check('ubo-list-names-mapped-to-rulesets', [ 'ublock-filters', 'easylist', 'easyprivacy', 'pgl', 'urlhaus-full', 'ublock-badware', 'chn-0' ].filter(id => existsRuleset(id)).every(id => matched.matched.includes(id)) && matched.unmatched.includes('no-such-list'), JSON.stringify(matched));

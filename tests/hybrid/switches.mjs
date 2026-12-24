@@ -193,6 +193,14 @@ try {
     await sleep(3500);
     v = await visit();
     check('cosmetic-filtering-returns-when-switch-off', v.cosmeticHidden === true && v.mineHidden === true, JSON.stringify({ cos: v.cosmeticHidden, mine: v.mineHidden }));
+    // A switch set for the session only, then what a restart of the browser
+    // leaves: session storage empty, the user scripts still registered as they were.
+    await toggle('no-cosmetic-filtering', true);
+    await sleep(3500);
+    await (await sw()).evaluate(async () => { await chrome.storage.session.clear(); await hybridDyn.trustedMayHaveChanged(); });
+    await sleep(4500);
+    v = await visit();
+    check('session-only-switch-is-gone-from-user-scripts-in-a-new-session', v.cosmeticHidden === true && v.mineHidden === true, JSON.stringify({ cos: v.cosmeticHidden, mine: v.mineHidden, scripts: await (await sw()).evaluate(() => hybridSwitches.userScripts()) }));
 
     // no-popups. First on a page that was already open when the switch is turned
     // on: the link the user presses next must not be taken for a popup.

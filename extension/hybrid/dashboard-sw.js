@@ -15,7 +15,7 @@ import { registerContentScripts } from '../js/scripting-manager.js';
 import { registerUserScripts } from '../js/compiled-filters.js';
 import { dynStore } from './dynrules-sw.js';
 import { loadPSL } from './pagestore-sw.js';
-import { applyBrowserSettings } from './privacy-sw.js';
+import { applyBrowserSettings, reconcileBrowserSettings } from './privacy-sw.js';
 import { DEFAULT_UBO_SETTINGS, KEY_UBO_SETTINGS, getUboSettings, setUboSetting } from './settings-sw.js';
 
 // Any plain hostname, single-label ones included (an intranet name). IPv6
@@ -108,6 +108,7 @@ const handlers = {
                 await setUboSetting(request.name, request.value);
             }
         }
+        await reconcileBrowserSettings();
         const s = await getUboSettings();
         const { permanent } = await dynStore.sets();
         const out = {
@@ -185,8 +186,22 @@ const handlers = {
         report.trusted = (await handlers.getWhitelist()).whitelist.length;
         report.trustedSkipped = whitelist.split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(l => l !== '').length - report.trusted;
         const us = data.userSettings ?? {};
-        for ( const name of [ 'advancedUserEnabled', 'colorBlindFriendly', 'tooltipsDisabled', 'uiTheme', 'uiAccentCustom', 'uiAccentCustom0', 'largeMediaSize', 'contextMenuEnabled', 'prefetchingDisabled', 'hyperlinkAuditingDisabled' ] ) {
+        for ( const name of [ 'advancedUserEnabled', 'colorBlindFriendly', 'tooltipsDisabled', 'uiTheme', 'uiAccentCustom', 'uiAccentCustom0', 'largeMediaSize', 'contextMenuEnabled' ] ) {
             if ( us[name] !== undefined && await setUboSetting(name, us[name]) ) { report.settings += 1; }
+        }
+        // The two settings that change the browser: taken from a backup this
+        // build made. uBlock Origin has them on unless the user switched them
+        // off, so its backups nearly always say "on"; restoring one does not
+        // change the browser, and the report says so.
+        const fromThisBuild = data.hybrid instanceof Object;
+        report.browserSettingsLeft = [];
+        for ( const name of [ 'prefetchingDisabled', 'hyperlinkAuditingDisabled' ] ) {
+            if ( typeof us[name] !== 'boolean' ) { continue; }
+            if ( fromThisBuild ) {
+                if ( await setUboSetting(name, us[name]) ) { report.settings += 1; }
+            } else if ( us[name] === true && (await getUboSettings())[name] !== true ) {
+                report.browserSettingsLeft.push(name);
+            }
         }
         for ( const name of [ 'popupPanelSections', 'firewallPaneMinimized' ] ) {
             if ( data.hybrid?.[name] !== undefined ) { await setUboSetting(name, data.hybrid[name]); }

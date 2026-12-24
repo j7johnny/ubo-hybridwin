@@ -17,9 +17,10 @@
 
 import { MODE_NONE, getFilteringMode } from '../js/mode-manager.js';
 import { dynStore } from './dynrules-sw.js';
-import { hostnameOf, onExtraChanged, pages, pagesReady } from './pagestore-sw.js';
+import { openLogger } from './logger-sw.js';
+import { hostnameOf } from './pagestore-sw.js';
 import { getUboSettings, onUboSettingChanged } from './settings-sw.js';
-import { SWITCH_PRIORITY } from './switches.js';
+import { SWITCH_PRIORITY, switchFromRuleId } from './switches.js';
 
 const isWeb = url => /^https?:\/\//.test(url ?? '');
 const own = path => chrome.runtime.getURL(path);
@@ -82,7 +83,7 @@ export async function runCommand(command, tab) {
     if ( tab === undefined ) { return false; }
     switch ( command ) {
     case 'launch-logger':
-        await chrome.tabs.create({ url: own(`hybrid/ubo/logger-ui.html${isWeb(tab.url) ? `#_+${tab.id}` : ''}`) });
+        await openLogger(isWeb(tab.url) ? tab.id : undefined);
         return true;
     case 'relax-blocking-mode':
         return isWeb(tab.url) && relaxBlockingMode(tab);
@@ -103,24 +104,58 @@ chrome.commands?.onCommand.addListener((command, tab) => {
 
 // ---- temporarily allow large media ---------------------------------------------
 
+// How much large media the switch stopped in each tab's current document. Kept
+// here, not in the page store: that one is empty while the uBO Lite popup is
+// the one in use, and the menu entry must work then too.
+const KEY_LARGE_MEDIA = 'hybrid.largeMediaByTab';
+let stopped = null;                  // Map(tabId -> count)
+let stoppedSave = null;
+async function stoppedByTab() {
+    if ( stopped === null ) {
+        const stored = (await chrome.storage.session.get(KEY_LARGE_MEDIA))[KEY_LARGE_MEDIA] ?? {};
+        stopped ??= new Map(Object.entries(stored).map(([ id, n ]) => [ Number(id), n ]));
+    }
+    return stopped;
+}
+function saveStopped() {
+    if ( stoppedSave !== null ) { return; }
+    stoppedSave = setTimeout(( ) => {
+        stoppedSave = null;
+        if ( stopped !== null ) { chrome.storage.session.set({ [KEY_LARGE_MEDIA]: Object.fromEntries(stopped) }); }
+    }, 300);
+}
+async function setStopped(tabId, n) {
+    const map = await stoppedByTab();
+    if ( (map.get(tabId) ?? 0) === n ) { return; }
+    if ( n === 0 ) { map.delete(tabId); } else { map.set(tabId, n); }
+    saveStopped();
+    updateMenu(tabId);
+}
+// Available to unpacked extensions, which is how this build is installed.
+chrome.declarativeNetRequest.onRuleMatchedDebug?.addListener(info => {
+    if ( info.rule.rulesetId !== '_dynamic' || info.request.tabId < 0 ) { return; }
+    if ( switchFromRuleId(info.rule.ruleId) !== 'no-large-media' ) { return; }
+    stoppedByTab().then(map => setStopped(info.request.tabId, (map.get(info.request.tabId) ?? 0) + 1));
+});
+
 // Session rules, one per tab, in a range of their own. Rules that look at
 // response headers are judged when the response arrives, where the only rule
 // they can overrule is the "no large media" switch itself: what the lists or
 // the firewall stop was already stopped before the request left.
 const ALLOW_ID_BASE = 5190000;
 const ALLOW_ID_SPAN = 10000;
-const allowId = tabId => ALLOW_ID_BASE + (tabId % ALLOW_ID_SPAN);
 
-// The tabs with an allowance: read once from the rules themselves (which outlive
-// the service worker), then kept here.
-let allowed = null;
-async function allowedTabs() {
+// The tabs with an allowance and the rule each has: read once from the rules
+// themselves (which outlive the service worker), then kept here.
+let allowed = null;                  // Map(tabId -> ruleId)
+async function allowances() {
     if ( allowed === null ) {
         const rules = await chrome.declarativeNetRequest.getSessionRules();
-        allowed ??= new Set(rules.filter(r => r.id >= ALLOW_ID_BASE && r.id < ALLOW_ID_BASE + ALLOW_ID_SPAN).map(r => r.condition.tabIds?.[0]));
+        allowed ??= new Map(rules.filter(r => r.id >= ALLOW_ID_BASE && r.id < ALLOW_ID_BASE + ALLOW_ID_SPAN && Number.isInteger(r.condition.tabIds?.[0])).map(r => [ r.condition.tabIds[0], r.id ]));
     }
-    return [ ...allowed ];
+    return allowed;
 }
+const allowedTabs = async ( ) => [ ...(await allowances()).keys() ];
 
 // Runs in every frame of the tab: fetch again what did not load.
 function reloadMedia() {
@@ -140,36 +175,47 @@ function reloadMedia() {
 }
 
 export async function temporarilyAllowLargeMedia(tabId) {
-    await allowedTabs();
-    allowed.add(tabId);
+    const map = await allowances();
+    let id = map.get(tabId);
+    if ( id === undefined ) {
+        const used = new Set(map.values());
+        for ( id = ALLOW_ID_BASE; used.has(id); id++ );
+        if ( id >= ALLOW_ID_BASE + ALLOW_ID_SPAN ) { return 0; }
+        map.set(tabId, id);
+    }
     await chrome.declarativeNetRequest.updateSessionRules({
-        removeRuleIds: [ allowId(tabId) ],
+        removeRuleIds: [ id ],
         addRules: [ {
-            id: allowId(tabId), priority: SWITCH_PRIORITY + 1, action: { type: 'allow' },
+            id, priority: SWITCH_PRIORITY + 1, action: { type: 'allow' },
             condition: { tabIds: [ tabId ], resourceTypes: [ 'image', 'media' ], responseHeaders: [ { header: 'content-length' } ] },
         } ],
     });
-    await pagesReady;
-    const p = pages.get(tabId);
-    if ( p !== undefined ) { p.extra.largeMedia = 0; p.token += 1; }
-    updateMenu(tabId);
+    await setStopped(tabId, 0);
     const results = await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: reloadMedia }).catch(( ) => []);
     return results.reduce((n, r) => n + (r.result ?? 0), 0);
 }
 
 async function endAllowance(tabId) {
-    if ( (await allowedTabs()).includes(tabId) === false ) { return; }
-    allowed.delete(tabId);
-    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ allowId(tabId) ] }).catch(( ) => {});
+    const map = await allowances();
+    const id = map.get(tabId);
+    if ( id === undefined ) { return; }
+    map.delete(tabId);
+    await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [ id ] }).catch(( ) => {});
 }
-// As upstream: the allowance lasts until the tab loads another document. Ended
-// when the navigation starts, so that the rule is gone before the new
-// document's first responses arrive.
+// As upstream: the allowance, and the count, last until the tab loads another
+// document. Ended when the navigation starts, so that the rule is gone before
+// the new document's first responses arrive; and when a document that was
+// loaded ahead of time (prerendered) takes the tab over, which starts no navigation.
 chrome.webNavigation.onBeforeNavigate.addListener(details => {
     if ( details.frameId !== 0 || details.tabId < 0 || details.documentLifecycle === 'prerender' ) { return; }
     endAllowance(details.tabId);
+    setStopped(details.tabId, 0);
 });
-chrome.tabs.onRemoved.addListener(tabId => { endAllowance(tabId); });
+chrome.webNavigation.onCommitted.addListener(details => {
+    if ( details.frameId !== 0 || details.tabId < 0 || details.documentLifecycle !== 'active' ) { return; }
+    endAllowance(details.tabId);
+});
+chrome.tabs.onRemoved.addListener(tabId => { endAllowance(tabId); setStopped(tabId, 0); });
 
 // ---- context menu ----------------------------------------------------------------
 
@@ -198,8 +244,7 @@ async function updateMenu(tabId) {
     if ( chrome.contextMenus === undefined ) { return; }
     const [ tab ] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
     if ( tab === undefined || tab.id !== tabId ) { return; }
-    await pagesReady;
-    const visible = (pages.get(tabId)?.extra.largeMedia ?? 0) !== 0;
+    const visible = ((await stoppedByTab()).get(tabId) ?? 0) !== 0;
     await chrome.contextMenus.update(MENU_MEDIA, { visible }).catch(( ) => {});
 }
 
@@ -218,7 +263,6 @@ chrome.tabs.onActivated.addListener(info => { updateMenu(info.tabId); });
 chrome.windows?.onFocusChanged.addListener(( ) => {
     chrome.tabs.query({ active: true, lastFocusedWindow: true }).then(([ tab ]) => { if ( tab !== undefined ) { updateMenu(tab.id); } });
 });
-onExtraChanged((tabId, name) => { if ( name === 'largeMedia' || name === 'reset' ) { updateMenu(tabId); } });
 onUboSettingChanged(name => { if ( name === 'contextMenuEnabled' ) { return buildMenu(); } });
 
 // Menu entries last for the life of the installed copy; they are made again when
@@ -232,6 +276,8 @@ globalThis.hybridCommands = {
     blockingModeOf,
     allowLargeMedia: tabId => temporarilyAllowLargeMedia(tabId),
     allowedTabs,
+    endAllowance,
+    stoppedByTab: async ( ) => Object.fromEntries(await stoppedByTab()),
     buildMenu,
     menuClick: (menuItemId, tabId) => chrome.tabs.get(tabId).then(tab => {
         if ( menuItemId === MENU_MEDIA ) { return temporarilyAllowLargeMedia(tab.id); }

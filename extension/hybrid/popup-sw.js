@@ -19,6 +19,7 @@ import { dynStore } from './dynrules-sw.js';
 import { domainOf, hostnameOf, loadPSL, newCounts, pageTotals as totals, pages, pagesReady as ready, setObserving } from './pagestore-sw.js';
 import { SWITCH_NAMES } from './switches.js';
 import { getUboSettings, setUboSetting } from './settings-sw.js';
+import { openLogger } from './logger-sw.js';
 
 const KEY_PREVMODE = 'hybrid.popup.prevMode';
 const FIREWALL_TYPES = [ '*', 'image', '3p', 'inline-script', '1p-script', '3p-script', '3p-frame' ];
@@ -176,6 +177,11 @@ const handlers = {
     },
     async gotoURL(request) {
         const target = String(request.details?.url ?? '');
+        if ( target.startsWith('logger-ui.html') ) {
+            const id = /#_\+(\d+)$/.exec(target)?.[1];
+            await openLogger(id !== undefined ? Number(id) : undefined);
+            return;
+        }
         const url = target.startsWith('logger-ui.html') ? chrome.runtime.getURL(`hybrid/ubo/${target}`)
             : target.startsWith('dashboard.html') ? chrome.runtime.getURL(`hybrid/ubo/${target}`)
             : /^https:\/\//.test(target) ? target

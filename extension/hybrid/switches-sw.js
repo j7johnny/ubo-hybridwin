@@ -39,19 +39,25 @@ globalThis.hybridContentScripts = async toAdd => {
 };
 // Called by uBO Lite's registerUserScripts() with the user scripts it is about to register
 // (the cosmetic filters and scriptlets of "My filters" and of imported lists).
+// User scripts outlive the browser session, the session rules do not: what they
+// were last registered with is remembered where it outlives the session too.
+const KEY_USER_SCRIPTS_PLAN = 'hybrid.switches.userScriptsPlan';
+const cosmeticPart = plan => JSON.stringify(plan?.['no-cosmetic-filtering'] ?? []);
 globalThis.hybridUserScripts = async toAdd => {
     try {
-        applyPlanToUserScripts(toAdd, await dynStore.plan());
+        const plan = await dynStore.plan();
+        applyPlanToUserScripts(toAdd, plan);
+        await chrome.storage.local.set({ [KEY_USER_SCRIPTS_PLAN]: cosmeticPart(plan) });
     } catch (e) {
         console.error('[hybrid switches] user scripts left as uBO Lite made them:', e);
     }
 };
-dynStore.onPlanChanged(async (plan, before) => {
+dynStore.onPlanChanged(async plan => {
     await registerContentScripts();
     // The user scripts carry code that can be megabytes: register them again only
-    // when the one switch that concerns them changed.
-    const part = p => JSON.stringify(p?.['no-cosmetic-filtering'] ?? []);
-    if ( part(plan) !== part(before) ) {
+    // when the one switch that concerns them is not as it was when they were registered.
+    const registeredWith = (await chrome.storage.local.get(KEY_USER_SCRIPTS_PLAN))[KEY_USER_SCRIPTS_PLAN] ?? '[]';
+    if ( cosmeticPart(plan) !== registeredWith ) {
         await registerUserScripts().catch(e => console.error('[hybrid switches]', e));
     }
     // Registered scripts only reach documents loaded from now on. The click
