@@ -271,4 +271,5 @@
 - 記錄器補上外觀規則：列出頁面上實際符合的外觀規則並可查出自哪份清單（限制見 `docs/UI-PORT.md`）。HYB-LOG-01 增為 21 項。
 - 第四次獨立審查（針對第三次審查後的修正與之後新增的程式）：8 項功能性缺陷，沒有安全問題；全部修正，清單見 `docs/UI-PORT.md`。其中一項是我寫的修正本身不夠（「暫時允許」改為在瀏覽開始時結束後，下載連結也會結束它）；現在的做法是瀏覽開始時先拿掉規則，瀏覽沒有換頁就放回去。
 - 0.5.5 本機最終結果（Chromium 158）：HYB-UNIT-01 20、HYB-SWITCH-01 33、HYB-CMD-01 25、HYB-URL-01 26、HYB-LOG-01 21、HYB-DASH-01 46、HYB-POPUP-01 26、HYB-LIVE-01 14、HYB-DYN-01 12、HYB-DYN-02 14、Shadow 23、Entity 14、Smoke 16。
+- 0.5.5 的 CI（run 51685955870，最終提交，全部工作通過）：Windows runner 的 Google Chrome 159.0.8154.59 與 Linux runner 的 Google Chrome 158 結果相同——HYB-CMD-01 25/25、HYB-DASH-01 46/46、HYB-LOG-01 21/21、HYB-POPUP-01 26/26（Linux 有畫面 27/27）、HYB-SWITCH-01 33/33、HYB-URL-01 26/26、HYB-LIVE-01 14/14、HYB-DYN-01 12/12、HYB-DYN-02 14/14、Entity 14/14、Shadow 23/23、Smoke 16/16。Windows 套件工作：安裝、使用、更新、解除安裝後乾淨（`clean=True`）。
 
