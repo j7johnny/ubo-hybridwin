@@ -33,6 +33,11 @@ cpSync(companion, join(pkg, 'companion', 'UboHybridCompanion.exe'));
 cpSync(join(root, 'native/companion/Companion.cs'), join(pkg, 'companion', 'src', 'Companion.cs'));
 cpSync(join(root, 'native/companion/build.ps1'), join(pkg, 'companion', 'src', 'build.ps1'));
 cpSync(join(root, 'LICENSE'), join(pkg, 'LICENSE.txt'));
+// README.txt: UTF-8 with BOM and CRLF, so that Notepad shows it correctly.
+const limits = readFileSync(join(root, 'hybrid/known-limits.zh-TW.txt'), 'utf8').trim();
+const readme = readFileSync(join(root, 'hybrid/README.package.zh-TW.txt'), 'utf8').replace('@KNOWN_LIMITS@', limits);
+if ( readme.includes('@') && /@[A-Z_]+@/.test(readme) ) { throw new Error('README template has an unfilled placeholder'); }
+writeFileSync(join(pkg, 'README.txt'), '\ufeff' + readme.replace(/\r?\n/g, '\r\n'));
 cpSync(join(ext, 'LIST-LICENSES.md'), join(pkg, 'LIST-LICENSES.md'));
 
 const version = {
