@@ -7,7 +7,8 @@ const L = zh
 const box = document.getElementById('hybridTools');
 const status = document.createElement('span');
 status.className = 'hybridStatus';
-const tab = (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
+const wantedTab = parseInt(new URLSearchParams(location.search).get('tabId') ?? '', 10);
+const tab = Number.isNaN(wantedTab) ? (await chrome.tabs.query({ active: true, currentWindow: true }))[0] : await chrome.tabs.get(wantedTab).catch(( ) => undefined);
 const url = /^https?:\/\//.test(tab?.url ?? '') ? tab.url : '';
 const button = (label, onClick) => {
     const b = document.createElement('button');

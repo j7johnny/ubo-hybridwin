@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -128,6 +128,63 @@ edit('popup.html', t => replaceOnce(replaceOnce(t,
     '<script src="js/popup.js" type="module"></script>\n<script src="hybrid/popup-extra.js" type="module"></script>',
     'popup.html'));
 edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybridTools { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; font-size: 12px; }\n#hybridTools button { font: inherit; padding: 3px 8px; border: 1px solid var(--border-2, #8884); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }\n#hybridTools .hybridStatus { flex-basis: 100%; opacity: 0.8; }\n`);
+// 7. uBlock Origin's own popup panel, unmodified, on this extension's backend.
+//    Files are copied from the pinned upstream source; only the HTML is edited
+//    (anchored) to load our messaging shim in place of vapi-client.js.
+{
+    const ubo = resolve(process.env.UBH_UPSTREAM ?? `${root}/.work/upstream/uBlock`);
+    const dest = `${out}/hybrid/ubo`;
+    const copy = (from, to) => { mkdirSync(dirname(`${dest}/${to}`), { recursive: true }); cpSync(`${ubo}/${from}`, `${dest}/${to}`, { recursive: true }); };
+    for ( const f of [ 'css/themes/default.css', 'css/common.css', 'css/fa-icons.css', 'css/popup-fenix.css', 'css/fonts',
+        'js/fa-icons.js', 'js/theme.js', 'js/i18n.js', 'js/dom.js', 'js/popup-fenix.js', 'lib/punycode.js', 'lib/hsluv/hsluv-0.1.0.min.js' ] ) {
+        copy(`src/${f}`, f);
+    }
+    copy('platform/common/vapi.js', 'js/vapi.js');
+    copy('platform/common/vapi-common.js', 'js/vapi-common.js');
+    let html = readFileSync(`${ubo}/src/popup-fenix.html`, 'utf8');
+    html = replaceOnce(html, '<script src="js/vapi-client.js"></script>', '<script src="hybrid-shim.js"></script>', 'popup-fenix.html');
+    html = replaceOnce(html, '<link rel="stylesheet" href="css/popup-fenix.css">', '<link rel="stylesheet" href="css/popup-fenix.css">\n<link rel="stylesheet" href="hybrid-panel.css">', 'popup-fenix.html');
+    html = replaceOnce(html, '<link rel="icon" type="image/png" href="img/icon_64.png">', '<link rel="icon" type="image/png" href="../../img/icon_64.png">', 'popup-fenix.html');
+    html = replaceOnce(html, '        <div id="moreOrLess" class="">', '        <div id="hybridMode"></div>\n        <div id="hybridTools"></div>\n        <div id="moreOrLess" class="">', 'popup-fenix.html');
+    html = replaceOnce(html, '<script src="js/popup-fenix.js" type="module"></script>', '<script src="js/popup-fenix.js" type="module"></script>\n<script src="hybrid-panel.js" type="module"></script>\n<script src="../popup-extra.js" type="module"></script>', 'popup-fenix.html');
+    writeFileSync(`${dest}/popup-fenix.html`, html);
+
+    // The panel's texts: take from uBlock Origin's locales the messages the
+    // panel uses and this package does not already have.
+    const used = new Set();
+    for ( const f of [ `${ubo}/src/popup-fenix.html`, `${ubo}/src/js/popup-fenix.js` ] ) {
+        const text = readFileSync(f, 'utf8');
+        for ( const m of text.matchAll(/data-i18n(?:-title)?="([A-Za-z0-9_]+)"|i18n\$\(\s*'([A-Za-z0-9_]+)'/g) ) { used.add(m[1] ?? m[2]); }
+    }
+    for ( const name of [ 'popupBlockedRequestPrompt', 'popupBlockedOnThisPagePrompt', 'popupBlockedStats', 'popupBlockedSinceInstallPrompt', 'popupOr', 'popupPowerSwitchInfo1', 'popupPowerSwitchInfo2', 'loggerRowFiltererBuiltinNot' ] ) { used.add(name); }
+    const en = JSON.parse(readFileSync(`${ubo}/src/_locales/en/messages.json`, 'utf8'));
+    for ( const k of Object.keys(en) ) { if ( /^popup/.test(k) ) { used.add(k); } }
+    let added = 0, kept = 0;
+    for ( const loc of readdirSync(`${out}/_locales`) ) {
+        const target = `${out}/_locales/${loc}/messages.json`;
+        const mine = JSON.parse(readFileSync(target, 'utf8'));
+        const theirsFile = `${ubo}/src/_locales/${loc}/messages.json`;
+        const theirs = existsSync(theirsFile) ? JSON.parse(readFileSync(theirsFile, 'utf8')) : {};
+        for ( const k of used ) {
+            if ( mine[k] !== undefined ) { kept += 1; continue; }
+            const entry = theirs[k] ?? en[k];
+            if ( entry === undefined ) { continue; }
+            mine[k] = { message: entry.message.replace(/uBlock₀|uBlock Origin|uBO/g, brand.shortName) };
+            added += 1;
+        }
+        writeFileSync(target, JSON.stringify(mine, null, 2) + '\n');
+    }
+    edit('manifest.json', t => {
+        const m = JSON.parse(t);
+        if ( m.action?.default_popup !== 'popup.html' ) { throw new Error('transform: unexpected action.default_popup'); }
+        m.action.default_popup = 'hybrid/ubo/popup-fenix.html';
+        return JSON.stringify(m, null, 2) + '\n';
+    });
+    for ( const f of [ 'hybrid/ubo/js/popup-fenix.js', 'hybrid/ubo/hybrid-shim.js', 'hybrid/popup-sw.js' ] ) {
+        if ( existsSync(`${out}/${f}`) === false ) { throw new Error(`transform: missing ${f}`); }
+    }
+    log.push(`popup: uBlock Origin's panel (src/popup-fenix.*) on Hybrid's backend; ${used.size} message names, ${added} strings added, ${kept} already present`);
+}
 log.push('hybrid/ modules added; background.js imports hybrid/diag-sw.js and hybrid/entity-sw.js; privacy link and diagnostics link in About');
 
 // 7. Default filtering mode: Complete, so that generic cosmetic filters apply

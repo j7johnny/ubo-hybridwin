@@ -114,3 +114,13 @@ D12 的做法沿用，但資料來源改為 D16 的原始快照，並使用上�
 
 ## D27 上游版本基準可由工具推進（2026-12-24）
 `tools/refresh-pins.mjs` 把 `upstream.lock.json` 的 commit 推進到上游目前的 HEAD。是否採用新基準，由完整測試套件是否通過決定；發布只在同一次 CI 執行的所有 job 通過後進行。
+
+## D28 彈出視窗直接使用 uBlock Origin 原版的面板（2026-12-24）
+使用者表示功能已較接近原版而非 Lite，希望介面多借鏡原版。做法不是仿製，而是把上游 `src/popup-fenix.html`、`popup-fenix.js`、相關樣式與字型**原封不動**複製進套件（建置時由釘選的上游取得），只把 `vapi-client.js` 換成本專案的 `hybrid-shim.js`；背景端由 `hybrid/popup-sw.js` 以原版背景的資料格式回應面板的訊息。面板的文字取自 uBlock Origin 的語系檔。
+
+- 統計與網域清單：以 `webRequest` 被動觀察各分頁的請求（只計數，不能攔截）。這改變了「`webRequest` 只在診斷開啟時使用」的先前說法，已寫入隱私說明；改用 uBO Lite 面板即關閉。
+- 防火牆面板：與原版相同，分暫時（工作階段）與永久兩組規則，皆由上游的 `DynamicHostRuleFiltering` 物件保存與比較；實際執行的是由暫時規則編譯出的 DNR 動態規則（D18）。
+- 電源按鈕：對應 uBO Lite 的「不過濾」；再按一次回到先前的模式。
+- 保留 uBO Lite 的四段過濾模式（面板內的下拉選單），因為指令碼與元素隱藏的層級仍由它決定。
+- 「每個網站的開關」那一列尚未實作，以樣式隱藏。Dashboard 仍是 uBO Lite 的。
+- 可在設定頁切回 uBO Lite 的面板。

@@ -1,0 +1,8 @@
+/* uBO Hybrid: parts of uBlock Origin's panel that have no counterpart here. */
+#extraTools, #gotoReport, #unprocessedRequestWarning { display: none !important; }
+#hybridMode { padding: 6px var(--popup-gap, 8px); font-size: var(--font-size-smaller, 13px); }
+#hybridMode label { display: flex; flex-direction: column; gap: 4px; }
+#hybridMode select { font: inherit; padding: 3px 4px; max-width: 100%; }
+#hybridTools { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px var(--popup-gap, 8px) 8px; font-size: 12px; }
+#hybridTools button { font: inherit; padding: 3px 8px; border: 1px solid var(--border-2, #8884); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+#hybridTools .hybridStatus { flex-basis: 100%; opacity: 0.8; }

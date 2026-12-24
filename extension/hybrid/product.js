@@ -2,6 +2,8 @@
 // GPL-3.0-or-later.
 const STR = {
     en: {
+        uiPopup: 'Toolbar popup: ', uiPopupUbo: 'uBlock Origin panel (counts, firewall)', uiPopupLite: 'uBO Lite panel (mode slider only)',
+        uiPopupHelp: 'The uBlock Origin panel needs request counts, so the extension then watches which hosts each open tab contacts (kept in memory for the session, never sent). The uBO Lite panel does not.',
         compTitle: 'Companion program and updates',
         compEnabled: 'Use the companion program (notification-area icon, updates, comparison browsers)',
         compAuto: 'Check for a newer version once a day (contacts GitHub; nothing is installed automatically)',
@@ -25,6 +27,8 @@ const STR = {
         noteHost: 'site (hostname)', noteText: 'what happened', noteAdd: 'Add note', noteExport: 'Export notes', noteClear: 'Clear notes',
     },
     'zh-TW': {
+        uiPopup: '工具列彈出視窗：', uiPopupUbo: 'uBlock Origin 面板（統計、防火牆）', uiPopupLite: 'uBO Lite 面板（只有模式拉條）',
+        uiPopupHelp: 'uBlock Origin 面板需要請求統計，因此擴充功能會觀察每個分頁連線到哪些主機（只保存在本次工作階段的記憶體，不會傳送）。uBO Lite 面板則不需要。',
         compTitle: '常駐程式與更新',
         compEnabled: '使用常駐程式（系統匣圖示、更新、對照瀏覽器）',
         compAuto: '每天檢查一次是否有新版（會連線到 GitHub；不會自動安裝）',
@@ -124,6 +128,9 @@ $('noteExport').addEventListener('click', async ( ) => {
     URL.revokeObjectURL(a.href);
 });
 $('noteClear').addEventListener('click', async ( ) => { await chrome.storage.local.remove(NOTES); renderNotes(); });
+
+chrome.runtime.sendMessage({ what: 'hybrid:ui:getPopup' }).then(choice => { if ( choice ) { $('uiPopup').value = choice; } });
+$('uiPopup').addEventListener('change', ev => chrome.runtime.sendMessage({ what: 'hybrid:ui:setPopup', arg: ev.target.value }));
 
 // Deep links from the popup: #note=<hostname>, #compare=<url>
 const hash = new URLSearchParams(location.hash.slice(1));

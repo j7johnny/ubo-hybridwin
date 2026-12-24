@@ -28,7 +28,8 @@
     "test:realsites-compare": "node tests/realsites/compare-groups.mjs --ubol .work/upstream/uBOL-home/chromium --out reports/realsites-compare.json",
     "test:product": "node tests/product/companion.mjs --mode standin --out reports/product-companion.json",
     "test:removal": "node tests/product/removal.mjs --out reports/product-removal.json",
-    "test:youtube-summary": "node tests/youtube/summarize.mjs --dir reports/youtube --out reports/youtube/summary.json"
+    "test:youtube-summary": "node tests/youtube/summarize.mjs --dir reports/youtube --out reports/youtube/summary.json",
+    "test:popup": "node tests/hybrid/popup.mjs --out reports/hybrid-popup.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",
