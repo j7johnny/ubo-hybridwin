@@ -528,13 +528,19 @@ jobs:
           $parentPath = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts'
           $keyPath = "$parentPath\io.github.j7johnny.ubo_hybrid"
           $run = { param($name, $more) & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\${name}.ps1" @more }
-          # On this runner the parent key may already exist. If it is empty, take it away for
-          # this step (and put it back at the end), so that creating and removing it is exercised.
+          # This runner already has the parent key, with other programs' entries in it. Set it
+          # aside for this step and put it back at the end (the machine is discarded afterwards
+          # anyway), so that creating the key and removing it again is exercised.
           $parentOnRunner = Test-Path $parentPath
           $tookAway = $false
+          $saved = Join-Path $env:RUNNER_TEMP 'native-messaging-hosts.reg'
           if ($parentOnRunner) {
-            $k = Get-Item -LiteralPath $parentPath
-            if ($k.SubKeyCount -eq 0 -and $k.ValueCount -eq 0) { Remove-Item -LiteralPath $parentPath -Force; $tookAway = $true }
+            $names = @((Get-ChildItem -LiteralPath $parentPath).PSChildName) -join ','
+            Write-Host "SUMMARY product.parentKeyContents: $names"
+            reg export 'HKCU\Software\Google\Chrome\NativeMessagingHosts' $saved /y | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'could not save the existing key' }
+            Remove-Item -LiteralPath $parentPath -Recurse -Force
+            $tookAway = $true
           }
           $parentBefore = Test-Path $parentPath
           Write-Host "SUMMARY product.parentKeyOnRunner: present=$parentOnRunner removedForThisStep=$tookAway"
@@ -566,7 +572,10 @@ jobs:
           $survived = Test-Path -LiteralPath (Join-Path $outside 'keep.txt')
           Write-Host "SUMMARY product.staleAndLink: owner=$($v2.footprint.registryOwner) clean=$($end.clean) left=$($end.left -join ',') keyPresent=$(Test-Path $keyPath) parentPresent=$(Test-Path $parentPath) parentBefore=$parentBefore linkTargetSurvived=$survived dataPresent=$(Test-Path -LiteralPath "$env:PKG\data")"
           if ($v2.footprint.registryOwner -ne 'stale' -or -not $end.clean -or (Test-Path $keyPath) -or (Test-Path $parentPath) -ne $parentBefore -or -not $survived) { throw 'the second round left something behind or removed too much' }
-          if ($tookAway -and -not (Test-Path $parentPath)) { New-Item -Path $parentPath -Force | Out-Null }
+          if ($tookAway) {
+            reg import $saved 2>&1 | Out-Null
+            Write-Host "SUMMARY product.parentKeyRestored: present=$(Test-Path $parentPath)"
+          }
           exit 0
       - name: Probe - do the scripts run from a folder with brackets in its name (information only)
         continue-on-error: true
