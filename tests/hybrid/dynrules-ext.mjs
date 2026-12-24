@@ -68,8 +68,9 @@ try {
     seen = await visit();
     check('destination-noop-inside-3p-block', seen.has(THIRD_PARTY_IMAGE) && seen.has(THIRD_PARTY_SCRIPT) === false && seen.has(FIRST_PARTY_SCRIPT), JSON.stringify(r));
 
-    r = await call('hybridDyn', 'setRules', '* * 3p-script block\nno-scripting: example.com true\n* * inline-script block\nnot a rule');
-    check('feedback-on-unsupported-lines', r.accepted === 2 && r.unsupported.length === 1 && r.rejected.length === 1, JSON.stringify(r));
+    // Switches are part of the same rule text; a switch this build lacks is reported, a non-rule is rejected.
+    r = await call('hybridDyn', 'setRules', '* * 3p-script block\nno-scripting: example.com true\nno-csp-reports: * true\n* * inline-script block\nnot a rule');
+    check('feedback-on-unsupported-lines', r.accepted === 3 && r.unsupported.length === 1 && r.rejected.length === 1, JSON.stringify(r));
 
     // inline-script: the page's inline script must not run, on that site only.
     const inlineCase = spec.cases.find(c => c.id === 'EVAL-004');

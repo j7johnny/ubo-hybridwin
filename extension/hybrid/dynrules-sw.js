@@ -1,26 +1,33 @@
 /*
-    uBO Hybrid — dynamic filtering rules ("My rules"), service worker side.
+    uBO Hybrid — "My rules": dynamic filtering rules and per-site switches,
+    service worker side.
     Unofficial; not affiliated with uBlock Origin. License: GPL-3.0-or-later.
 
     As in uBlock Origin there are two rule sets: the permanent one, which the
     user saved, and the session one, which is what is enforced right now and
-    which the popup's firewall pane edits. The session set starts as a copy
-    of the permanent set each browser session.
+    which the popup edits. The session set starts as a copy of the permanent
+    set each browser session.
 
-    Rules are kept as text, compiled with dynrules.js (which asks upstream's
-    dynamic filtering engine for every decision) and installed as DNR dynamic
-    rules. The browser enforces them; nothing here runs per request.
+    Rules are kept as text and held in upstream's own objects
+    (DynamicHostRuleFiltering, HnSwitches). They are compiled (dynrules.js,
+    switches.js) and installed as DNR dynamic rules plus, for some switches,
+    content scripts. The browser enforces them; nothing here runs per request.
 */
 
 import DynamicHostRuleFiltering from './engine/js/dynamic-net-filtering.js';
+import HnSwitches from './engine/js/hnswitches.js';
 import { DYNAMIC_ID_BASE, DYNAMIC_ID_END, compileDynamicRules } from './dynrules.js';
+import { SWITCH_ID_BASE, SWITCH_ID_END, compileSwitches } from './switches.js';
 
 const dnr = chrome.declarativeNetRequest;
 const KEY_TEXT = 'hybrid.dynrules.text';
 const KEY_SESSION = 'hybrid.dynrules.session';
-const ours = rule => rule.id >= DYNAMIC_ID_BASE && rule.id <= DYNAMIC_ID_END;
+const KEY_PLAN = 'hybrid.switches.plan';
+const ours = rule => (rule.id >= DYNAMIC_ID_BASE && rule.id <= DYNAMIC_ID_END) || (rule.id >= SWITCH_ID_BASE && rule.id <= SWITCH_ID_END);
+const isSwitchLine = line => /^[a-z-]+:\s+\S+\s+\S+$/.test(line.trim());
 let chain = Promise.resolve();
 const serial = fn => { const run = chain.then(fn); chain = run.catch(( ) => {}); return run; };
+const planListeners = new Set();
 
 async function readTexts() {
     const permanent = (await chrome.storage.local.get(KEY_TEXT))[KEY_TEXT] ?? '';
@@ -28,25 +35,45 @@ async function readTexts() {
     return { permanent, session };
 }
 
-// Enforce `text` (one DNR update: the old set is replaced atomically).
+function setFrom(text) {
+    const firewall = new DynamicHostRuleFiltering();
+    firewall.fromString(text);
+    const switches = new HnSwitches();
+    switches.fromString(text);
+    return { firewall, switches };
+}
+const textOf = set => [ set.firewall.toString(), set.switches.toString() ].filter(t => t !== '').join('\n');
+
+// Enforce `text`: one DNR update replaces the old rules atomically; content
+// scripts are re-registered only when what they need has changed.
 async function enforce(text) {
-    const compiled = compileDynamicRules(text, DynamicHostRuleFiltering);
+    const lines = text.split('\n');
+    const compiled = compileDynamicRules(lines.filter(l => isSwitchLine(l) === false).join('\n'), DynamicHostRuleFiltering);
+    const set = setFrom(text);
+    const sw = compileSwitches(set.switches);
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
-    await dnr.updateDynamicRules({ removeRuleIds, addRules: compiled.rules });
+    await dnr.updateDynamicRules({ removeRuleIds, addRules: [ ...compiled.rules, ...sw.rules ] });
+    const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
+    if ( JSON.stringify(sw.plan) !== before ) {
+        await chrome.storage.session.set({ [KEY_PLAN]: sw.plan });
+        // Not awaited: listeners read the plan back through plan(), which waits for this update to finish.
+        for ( const fn of planListeners ) { Promise.resolve().then(( ) => fn(sw.plan)).catch(e => console.error('[hybrid switches]', e)); }
+    }
+    const switchLines = set.switches.toArray().length;
     return {
-        accepted: compiled.accepted, rejected: compiled.rejected, unsupported: compiled.unsupported,
-        installedRules: compiled.rules.length,
+        accepted: compiled.accepted + switchLines - sw.unsupported.length,
+        rejected: compiled.rejected,
+        unsupported: [ ...compiled.unsupported, ...sw.unsupported.map(line => ({ line, reason: 'switch not available in this build' })) ],
+        installedRules: compiled.rules.length + sw.rules.length,
     };
 }
-
-const engineFrom = text => { const e = new DynamicHostRuleFiltering(); e.fromString(text); return e; };
 
 const api = {
     async getState() {
         await chain;
         const { permanent, session } = await readTexts();
         const installedRules = (await dnr.getDynamicRules()).filter(ours).length;
-        return { text: permanent, sessionText: session, sessionDiffers: session !== permanent, installedRules };
+        return { text: permanent, sessionText: session, sessionDiffers: textOf(setFrom(session)) !== textOf(setFrom(permanent)), installedRules };
     },
     // Replace the whole permanent rule set and enforce it. An empty text removes every rule.
     setRules(text) {
@@ -58,35 +85,46 @@ const api = {
             return r;
         });
     },
-    // Used by the popup's firewall pane: `change` receives upstream engine
-    // objects for the session and permanent sets and may modify either.
+    // `change` receives upstream objects for the session and permanent sets
+    // ({ firewall, switches } each) and may modify either.
     edit(change) {
         return serial(async ( ) => {
             const before = await readTexts();
-            const session = engineFrom(before.session);
-            const permanent = engineFrom(before.permanent);
-            const norm = { session: session.toString(), permanent: permanent.toString() };
+            const session = setFrom(before.session);
+            const permanent = setFrom(before.permanent);
+            const norm = { session: textOf(session), permanent: textOf(permanent) };
             const result = await change({ session, permanent });
-            const after = { session: session.toString(), permanent: permanent.toString() };
+            const after = { session: textOf(session), permanent: textOf(permanent) };
             if ( after.session !== norm.session ) {
                 await enforce(after.session);
                 await chrome.storage.session.set({ [KEY_SESSION]: after.session });
             }
             if ( after.permanent !== norm.permanent ) {
-                // Keep the lines the engine does not hold (comments, rule kinds not supported here).
-                const probe = new DynamicHostRuleFiltering();
-                const extras = before.permanent.split('\n').filter(line => line.trim() !== '' && probe.addFromRuleParts(line.trim().split(/\s+/)) !== true);
+                // Keep the lines neither object holds (comments, rule kinds not supported here).
+                const probe = setFrom('');
+                const extras = before.permanent.split('\n').filter(line => {
+                    const parts = line.trim().split(/\s+/);
+                    return line.trim() !== '' && probe.firewall.addFromRuleParts(parts) !== true && probe.switches.addFromRuleParts(parts) !== true;
+                });
                 await chrome.storage.local.set({ [KEY_TEXT]: [ after.permanent, ...extras ].filter(t => t !== '').join('\n') });
             }
             return result;
         });
     },
-    // Read-only access to both sets as upstream engine objects.
-    async engines() {
+    // Read-only access to both sets as upstream objects.
+    async sets() {
         await chain;
         const t = await readTexts();
-        return { session: engineFrom(t.session), permanent: engineFrom(t.permanent) };
+        return { session: setFrom(t.session), permanent: setFrom(t.permanent) };
     },
+    // What content scripts need for the switches (see switches.js).
+    async plan() {
+        await chain;
+        const stored = (await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN];
+        if ( stored ) { return stored; }
+        return compileSwitches(setFrom((await readTexts()).session).switches).plan;
+    },
+    onPlanChanged(fn) { planListeners.add(fn); },
 };
 
 chrome.runtime.onMessage.addListener((request, sender, callback) => {

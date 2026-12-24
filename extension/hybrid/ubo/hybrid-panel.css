@@ -1,5 +1,5 @@
 /* uBO Hybrid: parts of uBlock Origin's panel that have no counterpart here. */
-#extraTools, #gotoReport, #unprocessedRequestWarning { display: none !important; }
+#gotoReport, #unprocessedRequestWarning { display: none !important; }
 #hybridMode { padding: 6px var(--popup-gap, 8px); font-size: var(--font-size-smaller, 13px); }
 #hybridMode label { display: flex; flex-direction: column; gap: 4px; }
 #hybridMode select { font: inherit; padding: 3px 4px; max-width: 100%; }

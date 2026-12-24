@@ -110,7 +110,7 @@ for ( const f of [ 'hybrid/diag-sw.js', 'hybrid/entity-sw.js', 'hybrid/dynrules-
 }
 edit('js/background.js', t => {
     if ( /^import .*hybrid\//m.test(t) ) { throw new Error('transform: background.js already imports hybrid code'); }
-    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n`;
+    return `${t}\n// uBO Hybrid: diagnostics / Shadow Engine (observes only; off by default).\nimport '../hybrid/diag-sw.js';\n// uBO Hybrid: rules for entity domains (domain=name.*), installed per visited site.\nimport '../hybrid/entity-sw.js';\n// uBO Hybrid: the user's dynamic filtering rules, compiled to DNR.\nimport '../hybrid/dynrules-sw.js';\n// uBO Hybrid: link to the optional Windows companion (tray icon, updates, comparison browsers).\nimport '../hybrid/companion-sw.js';\n// uBO Hybrid: per-site switches.\nimport '../hybrid/switches-sw.js';\n// uBO Hybrid: background side of uBlock Origin's popup panel.\nimport '../hybrid/popup-sw.js';\n`;
 });
 edit('dashboard.html', t => replaceOnce(t,
     '<a href="https://github.com/uBlockOrigin/uBOL-home/wiki/Privacy-policy" data-i18n="aboutPrivacyPolicy"></a>',
@@ -139,6 +139,14 @@ edit('css/popup.css', t => `${t}\n/* uBO Hybrid: comparison and notes */\n#hybri
         'js/fa-icons.js', 'js/theme.js', 'js/i18n.js', 'js/dom.js', 'js/popup-fenix.js', 'lib/punycode.js', 'lib/hsluv/hsluv-0.1.0.min.js' ] ) {
         copy(`src/${f}`, f);
     }
+    // Per-site switches: upstream's <noscript> helper, and the hook that lets
+    // the switches adjust the content scripts uBO Lite registers.
+    mkdirSync(`${out}/hybrid/cs`, { recursive: true });
+    cpSync(`${ubo}/src/js/scriptlets/noscript-spoof.js`, `${out}/hybrid/cs/noscript-spoof.js`);
+    edit('js/scripting-manager.js', t => replaceOnce(t,
+        '    ubolLog(`Unregistered all content (css/js)`);',
+        '    await globalThis.hybridContentScripts?.(toAdd);   // uBO Hybrid: per-site switches\n    ubolLog(`Unregistered all content (css/js)`);',
+        'js/scripting-manager.js'));
     copy('platform/common/vapi.js', 'js/vapi.js');
     copy('platform/common/vapi-common.js', 'js/vapi-common.js');
     let html = readFileSync(`${ubo}/src/popup-fenix.html`, 'utf8');

@@ -43,7 +43,7 @@ try {
     let seen = await visit();
     const tabId = await (await sw()).evaluate(async u => (await chrome.tabs.query({})).find(t => t.url === u)?.id, spec.page);
     const data = async ( ) => (await sw()).evaluate(t => hybridPopup.getData(t), tabId);
-    const dynRules = async ( ) => (await sw()).evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= 6000000 && r.id <= 6999999).length);
+    const dynRules = async ( ) => (await sw()).evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter(r => r.id >= 5100000 && r.id <= 6999999).length);
 
     check('toolbar-opens-ubo-panel', await (await sw()).evaluate(() => chrome.action.getPopup({})).then(p => p.endsWith('/hybrid/ubo/popup-fenix.html')));
 
@@ -62,7 +62,6 @@ try {
     check('domains-listed-with-counts', hosts.includes('doubleclick.net') && d0.hostnameDict['securepubads.g.doubleclick.net']?.domain === 'doubleclick.net' && d0.hostnameDict['securepubads.g.doubleclick.net'].counts.blocked.any > 0 && hosts.includes('fixture-site.test'), hosts.join(',').slice(0, 300));
     check('blocked-requests-agree-with-fixture', seen.has(url('NET-003')) === false && seen.has(THIRD_PARTY_SCRIPT));
     check('hybrid-mode-control-present', await panel.evaluate(() => document.querySelector('#hybridMode select')?.value) === String(d0.hybridMode), `mode=${d0.hybridMode}`);
-    check('unsupported-switches-hidden', await panel.evaluate(() => getComputedStyle(document.querySelector('#extraTools')).display === 'none'));
 
     // Firewall: block third-party scripts on this site, through the panel itself.
     await panel.click('#moreButton').catch(() => {});

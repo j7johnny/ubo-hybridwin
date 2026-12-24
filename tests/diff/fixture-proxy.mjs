@@ -4,7 +4,9 @@
 import http from 'node:http';
 import https from 'node:https';
 
-export async function startFixture(spec, tlsMaterial) {
+// `extra.pages` (url -> html) adds documents that are not part of the case list;
+// `extra.hosts` names further hostnames the proxy answers for.
+export async function startFixture(spec, tlsMaterial, extra = {}) {
     const hits = [];
     let pageDelayMs = 0;
     // One HTML document per distinct page URL, holding the cases assigned to it.
@@ -20,6 +22,7 @@ export async function startFixture(spec, tlsMaterial) {
             c.type === 'sub_frame' ? `<iframe src="${c.url}"></iframe>` : '';
         pages.set(pageURL, `${pages.get(pageURL) ?? '<!doctype html><title>fixture</title>'}\n${tag}`);
     }
+    for ( const [ url, html ] of Object.entries(extra.pages ?? {}) ) { pages.set(url, html); }
     const gif = Buffer.from('R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', 'base64');
     const handler = scheme => (req, res) => {
         const url = /^https?:\/\//.test(req.url) ? req.url : `${scheme}://${req.headers.host}${req.url}`;
@@ -32,6 +35,15 @@ export async function startFixture(spec, tlsMaterial) {
             return res.end(pages.get(url));
         }
         const path = new URL(url).pathname;
+        // /sized/<bytes>.png: a valid image whose response declares exactly that Content-Length.
+        const sized = /^\/sized\/(\d+)\.(png|gif|mp4)$/.exec(path);
+        if ( sized ) {
+            const n = Math.max(Number(sized[1]), gif.length);
+            res.setHeader('content-type', sized[2] === 'mp4' ? 'video/mp4' : 'image/gif');
+            res.setHeader('content-length', String(n));
+            return res.end(Buffer.concat([ gif, Buffer.alloc(n - gif.length) ]));
+        }
+        if ( path.endsWith('.woff2') ) { res.setHeader('content-type', 'font/woff2'); res.setHeader('access-control-allow-origin', '*'); return res.end(Buffer.alloc(64)); }
         if ( path.endsWith('.js') ) { res.setHeader('content-type', 'text/javascript'); return res.end('/* fixture */'); }
         if ( /\.(png|gif)$/.test(path) || path === '/tr' ) { res.setHeader('content-type', 'image/gif'); return res.end(gif); }
         res.setHeader('content-type', 'text/html'); res.end('<!doctype html>');
@@ -47,7 +59,7 @@ export async function startFixture(spec, tlsMaterial) {
         // Browsers reset tunnels freely (blocked requests, shutdown); never crash on that.
         socket.on('error', ( ) => {});
         const host = req.url.replace(/:443$/, '');
-        if ( tlsServer === null || tlsMaterial.hosts.includes(host) === false ) {
+        if ( tlsServer === null || (tlsMaterial.hosts.includes(host) === false && (extra.hosts ?? []).includes(host) === false) ) {
             // Anything not in the fixture (browser background traffic) is refused.
             refused.push(req.url);
             return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
