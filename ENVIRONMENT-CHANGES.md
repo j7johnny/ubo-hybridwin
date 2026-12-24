@@ -24,5 +24,7 @@
 | 2026-12-24 | CI（含 Windows runner）讓擴充功能向 `ublockorigin.github.io` 下載官方 quick fixes 清單；CI 第三次造訪 YouTube 公開頁面 | runner 的拋棄式瀏覽器設定檔 | 同左 | 屬 CI 測試範圍 | runner 結束即消失 | — |
 | 2026-12-25 | **GitHub 的 Windows runner** 上：新增的安裝腳本測試會重複安裝／解除安裝、把 HKCU 機碼的值暫時改指向一個測試檔、在 `data\` 內建立一個 junction、暫時移除再放回空的 `NativeMessagingHosts` 上層機碼 | 拋棄式 runner 的登錄檔與暫存資料夾 | 同左；步驟結束時檢查機碼不存在、junction 指向的檔案仍在 | 屬 CI 測試範圍 | runner 結束即消失 | CI 摘要 `product.installTwice`、`product.otherCopy`、`product.staleAndLink` |
 | （尚未發生）| 0.5.3 起，使用者執行 `install.cmd` 時，若 `HKCU\Software\Google`、`…\Google\Chrome`、`…\NativeMessagingHosts` 任一層原本不存在，會一併建立並記在 `data\install-record.json`；`uninstall.cmd` 會刪除其中已空的那幾層。使用者開啟「即時清單」後，擴充功能會每 12 小時連到 `ublockorigin.github.io` | 使用者主機：HKCU（僅上述路徑）；對外連線一個主機 | 同左 | Native Messaging 提案已核准；即時清單由使用者自行在設定頁開啟 | `uninstall.cmd`；關閉即時清單 | `verify-clean.cmd` |
+| 2026-12-24 | 發布 prerelease `hybrid-0.5.3`（run 51665657782；前一次 51663402850 因測試逾時未發布） | GitHub Release（公開）、runner | 同左 | D29 | 在 GitHub 刪除該 Release 與標籤 | 發布後的真實更新來源測試通過（`product.updateReal` 7/7） |
+| 2026-12-24 | 分支 `claude/logger`、`claude/ui-more`；GitHub Actions 多次執行。Windows runner 上嘗試暫時移開 `HKCU\Software\Google\Chrome\NativeMessagingHosts` 以測試上層機碼的建立與移除：系統拒絕（Access is denied），機碼未被更動 | 拋棄式 runner | 無變更 | 屬 CI 測試範圍 | runner 結束即消失 | 步驟輸出 `parentKeyNotSetAside`；該路徑在 CI 未涵蓋 |
 
 每次建置、測試、下載或原生整合均按需要更新；不記錄機密或真實瀏覽資料。任何超出專案隔離範圍的變更須先核准。
