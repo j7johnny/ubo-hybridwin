@@ -1,0 +1,17 @@
+{
+  "note": "Public YouTube pages visited signed out. Watch pages are long-lived, heavily viewed uploads from official channels, which normally carry advertising. Whether a visit is served an ad is decided by YouTube per visit; the no-extension group shows what was actually served.",
+  "watchSeconds": 36,
+  "sampleEverySeconds": 4,
+  "targets": [
+    { "id": "watch-1", "kind": "watch", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ" },
+    { "id": "watch-2", "kind": "watch", "url": "https://www.youtube.com/watch?v=9bZkp7q19f0" },
+    { "id": "watch-3", "kind": "watch", "url": "https://www.youtube.com/watch?v=kJQP7kiw5Fk" },
+    { "id": "watch-4", "kind": "watch", "url": "https://www.youtube.com/watch?v=JGwWNGJdvx8" },
+    { "id": "watch-5", "kind": "watch", "url": "https://www.youtube.com/watch?v=OPf0YbXqDm0" },
+    { "id": "watch-6", "kind": "watch", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ" },
+    { "id": "search-1", "kind": "browse", "url": "https://www.youtube.com/results?search_query=best+laptop+2026" },
+    { "id": "search-2", "kind": "browse", "url": "https://www.youtube.com/results?search_query=car+insurance" },
+    { "id": "home", "kind": "browse", "url": "https://www.youtube.com/" },
+    { "id": "embed-1", "kind": "embed", "url": "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&mute=1" }
+  ]
+}
