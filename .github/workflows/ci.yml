@@ -471,8 +471,10 @@ jobs:
           if ($after.left -notcontains 'registry') { throw 'registry value missing after install' }
           exit 0
       - name: Use it in installed Google Chrome (connect, tray, compare, update, rollback)
-        shell: bash
-        run: node tests/product/companion.mjs --mode package --package "$PKG" --out reports/product-companion.json
+        shell: powershell
+        run: |
+          node tests/product/companion.mjs --mode package --package $env:PKG --out reports/product-companion.json
+          exit $LASTEXITCODE
       - name: Comparison launchers (dry run)
         if: always()
         shell: powershell
@@ -484,8 +486,10 @@ jobs:
           exit 0
       - name: What removing the extension leaves in a Chrome profile
         if: always()
-        shell: bash
-        run: node tests/product/removal.mjs --ext "$PKG/extension" --out reports/product-removal.json
+        shell: powershell
+        run: |
+          node tests/product/removal.mjs --ext "$env:PKG\extension" --out reports/product-removal.json
+          exit $LASTEXITCODE
       - name: Uninstall and check that nothing is left
         if: always()
         shell: powershell

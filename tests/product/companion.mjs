@@ -20,7 +20,14 @@ const out = resolve(arg('out'));
 const HOST = 'io.github.j7johnny.ubo_hybrid';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const checks = [];
-const check = (id, pass, detail) => { checks.push({ id, pass: pass === true, detail: detail === undefined ? undefined : String(detail).slice(0, 400) }); };
+const check = (id, pass, detail) => {
+    checks.push({ id, pass: pass === true, detail: detail === undefined ? undefined : String(detail).slice(0, 400) });
+    console.log(`${pass === true ? 'PASS' : 'FAIL'} ${id}${pass === true ? '' : ` — ${String(detail ?? '').slice(0, 400)}`}`);
+};
+process.on('uncaughtException', e => { console.log(`ERROR uncaught: ${String(e?.stack ?? e).slice(0, 800)}`); process.exit(1); });
+process.on('exit', code => { console.log(`[companion test] exit code ${code}`); });
+setTimeout(( ) => { console.log('ERROR watchdog: test did not finish'); process.exit(3); }, 9 * 60000).unref();
+console.log(`[companion test] mode=${mode} node=${process.version}`);
 const report = { test: 'PRODUCT-01', mode, platform: process.platform, checks };
 
 const work = `${root}/.work/product-test`;
@@ -61,7 +68,9 @@ if ( mode === 'standin' ) {
     writeFileSync(`${work}/next/manifest.json`, JSON.stringify(m, null, 2));
     writeFileSync(`${work}/next/hybrid/update-marker.json`, JSON.stringify({ version: m.version }));
     rmSync(`${work}/next/hybrid/privacy.html`);   // a file the update no longer ships must disappear
+    console.log('[companion test] packing the test update');
     execFileSync('7z', [ 'a', '-tzip', '-bso0', '-bsp0', `${work}\\next.zip`.replace(/\//g, '\\'), '.\\*' ], { cwd: `${work}/next` });
+    console.log('[companion test] update packed');
     const zip = readFileSync(`${work}/next.zip`);
     const sha = createHash('sha256').update(zip).digest('hex');
     let port;
@@ -123,7 +132,8 @@ try {
         await sleep(4000);
         const made = existsSync(`${pkg}/data/compare/chrome-ubol/.ubo-hybrid-compare`);
         check('compare-starts-chrome-with-its-own-profile', real.ok === true && real.pid > 0 && made, JSON.stringify(real));
-        if ( real.pid ) { try { execFileSync('taskkill', [ '/PID', String(real.pid), '/T', '/F' ], { stdio: 'ignore' }); } catch { /* already gone */ } }
+        // Close only the browser that was just started for the comparison.
+        if ( real.pid ) { try { execFileSync('taskkill', [ '/PID', String(real.pid), '/F' ], { stdio: 'ignore' }); } catch { /* already gone */ } }
     }
 
     if ( mode === 'package' ) {
@@ -212,7 +222,6 @@ try {
 report.failed = checks.filter(c => c.pass === false).length + (report.error ? 1 : 0);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 1));
-for ( const c of checks ) { console.log(`${c.pass ? 'PASS' : 'FAIL'} ${c.id}${c.pass ? '' : ` — ${c.detail ?? ''}`}`); }
 if ( report.error ) { console.log(`ERROR ${report.error}`); }
 console.log(`SUMMARY product.companion: ${JSON.stringify({ mode, browser: report.browserInfo?.version, brands: report.browserInfo?.brands, hello: report.hello, checks: checks.length, failed: report.failed, failedIds: checks.filter(c => c.pass === false).map(c => c.id), compare: report.compareDryRun ?? null, error: report.error ?? null })}`);
 process.exit(report.failed ? 1 : 0);
