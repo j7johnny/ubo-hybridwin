@@ -136,3 +136,6 @@ D12 的做法沿用，但資料來源改為 D16 的原始快照，並使用上�
 
 ## D32 備份檔沿用原版的欄位名稱（2026-12-24）
 `userSettings`、`whitelist`、`dynamicFilteringString`、`hostnameSwitchesString`、`userFilters`、`selectedFilterLists`。因此原版 uBlock Origin 的備份可以還原進來（能對應的部分），這是從原版搬家的途徑。本專案專有的狀態放在 `hybrid` 欄位。
+
+## D33 即時清單：以上游內建的匯入清單機制追蹤官方 quick fixes（2026-12-25）
+見 `docs/LIVE-LISTS.md`。上游 uBO Lite 已能在擴充功能內下載、編譯並定期更新匯入的清單；本專案只加兩樣：把 uBlock Origin 專案自己發布的清單位址視為可信來源（一處錨定修改），以及 Hybrid 分頁的開關與「立即更新」。預設關閉，因為它需要使用者開啟 Chrome 的「允許使用者指令碼」，且會讓擴充功能對外連線。這修正了我先前對使用者說的「純擴充功能自行更新清單工作量最大、不建議」。

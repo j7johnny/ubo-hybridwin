@@ -42,7 +42,7 @@
 <p>The toolbar popup is uBlock Origin’s panel. To show “blocked on this page”, “domains connected” and the firewall pane’s list of domains, the extension notes, for each open tab, the hostnames its requests went to and whether each request was blocked. This is kept in memory and in the browser’s session storage, which is cleared when the browser closes; only two running totals (blocked, allowed) are kept between sessions. Nothing is sent anywhere. Choosing the uBO Lite panel on the settings page switches this off and discards what was noted.</p>
 
 <h2>Lists you import and filters you write</h2>
-<p>If you add a list under “Import” on the Filter lists pane, the extension itself downloads that address, now and again later to keep the list current. The server of that list sees your IP address, as with any download. Nothing is downloaded unless you import a list. Filters you write on the My filters pane, your rules, switches and trusted sites are kept in the extension’s local storage. A backup file is created only when you press the backup button, and is saved by your browser where you choose.</p>
+<p>If you add a list under “Import” on the Filter lists pane, the extension itself downloads that address, now and again later to keep the list current. The server of that list sees your IP address, as with any download. The “live list” switch on the Hybrid tab is the same mechanism pointed at the official uBlock Origin quick-fixes list on ublockorigin.github.io, refreshed about every 12 hours while it is on. Nothing is downloaded unless you import a list or switch that on. Filters you write on the My filters pane, your rules, switches and trusted sites are kept in the extension’s local storage. A backup file is created only when you press the backup button, and is saved by your browser where you choose.</p>
 
 <h2>Companion program (optional, Windows)</h2>
 <p>If you registered the companion program that comes with the Windows package, the browser starts it when the extension loads and the two exchange messages through the browser’s Native Messaging channel on this device. The extension tells it: the status text for the notification-area icon, “check for an update”, “install the update”, “go back to the previous version”, and, when you press a compare button, the address of the page to open in the comparison browser. Nothing else about your browsing is passed to it.</p>
@@ -69,7 +69,7 @@
 <li>只有在您按下「匯出」並自行分享檔案時，記錄才會離開瀏覽器。關閉診斷會清除記錄與引擎快照。</li>
 <li>常駐程式（選用）：擴充功能透過瀏覽器的 Native Messaging 與本機的常駐程式交換訊息，內容只有系統匣狀態文字、檢查／安裝更新、回到上一版，以及您按下對照按鈕時要開啟的頁面網址。常駐程式只為了檢查與下載新版而連線到 GitHub（預設每天檢查一次，可關閉），不傳送任何識別碼或瀏覽資料。</li>
 <li>問題記錄：您輸入的網站名稱與文字保存在本機，直到您匯出或清除。</li>
-<li>匯入的清單與自訂規則：只有在您於「過濾規則清單」分頁的「匯入」加入清單時，擴充功能才會自行下載該網址，並在之後定期更新；該清單的伺服器會看到您的 IP 位址。您撰寫的過濾規則、動態規則、開關與信任的網站都保存在本機。備份檔只在您按下備份按鈕時產生。</li>
+<li>匯入的清單與自訂規則：只有在您於「過濾規則清單」分頁的「匯入」加入清單，或在 Hybrid 分頁開啟「即時清單」（約每 12 小時從 ublockorigin.github.io 下載官方 quick fixes）時，擴充功能才會自行下載該網址，並在之後定期更新；該清單的伺服器會看到您的 IP 位址。您撰寫的過濾規則、動態規則、開關與信任的網站都保存在本機。備份檔只在您按下備份按鈕時產生。</li>
 <li>uBlock Origin 面板的請求統計（預設開啟）：為了顯示「此頁面已攔截」「已連接的網域」與防火牆面板的網域清單，擴充功能會記下每個開啟中的分頁連線到哪些主機、各請求是否被擋。資料只在記憶體與工作階段儲存區，關閉瀏覽器即清除；跨工作階段只保留兩個累計數字。不會傳送。在設定頁改用 uBO Lite 面板即可關閉並丟棄這些資料。</li>
 </ul>
 <p><a href="https://github.com/j7johnny/ubo-hybridwin">Source code and issue tracker</a></p>
