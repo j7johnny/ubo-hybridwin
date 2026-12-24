@@ -10,21 +10,11 @@
 <body>
 <header>
     <h1 data-t="title"></h1>
-    <p data-t="intro"></p>
     <p><a href="privacy.html" target="_blank" data-t="privacyLink"></a></p>
 </header>
 <section class="controls" id="features">
     <label><input type="checkbox" id="entity"> <span data-t="entity"></span></label>
     <span id="entityState" class="status"></span>
-</section>
-<section>
-    <h2 data-t="dynTitle"></h2>
-    <p class="status" data-t="dynHelp"></p>
-    <textarea id="dynText" spellcheck="false" rows="7"></textarea>
-    <div class="controls">
-        <button id="dynSave" type="button" data-t="dynSave"></button>
-        <span id="dynState" class="status"></span>
-    </div>
 </section>
 <section id="companion">
     <h2 data-p="compTitle"></h2>
@@ -63,7 +53,17 @@
     </div>
     <ul id="noteList" class="notes"></ul>
 </section>
+<section>
+    <h2 data-t="dynTitle"></h2>
+    <p class="status" data-t="dynHelp"></p>
+    <textarea id="dynText" spellcheck="false" rows="7"></textarea>
+    <div class="controls">
+        <button id="dynSave" type="button" data-t="dynSave"></button>
+        <span id="dynState" class="status"></span>
+    </div>
+</section>
 <h2 data-t="diagTitle"></h2>
+<p class="status" data-t="intro"></p>
 <section class="controls">
     <label><input type="checkbox" id="enabled"> <span data-t="enable"></span></label>
     <label><input type="checkbox" id="fullUrls"> <span data-t="fullUrls"></span></label>

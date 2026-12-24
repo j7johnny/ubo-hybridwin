@@ -96,3 +96,21 @@ D12 的做法沿用，但資料來源改為 D16 的原始快照，並使用上�
 
 ## D21 信任網站不安裝實體網域規則（2026-12-23）
 實測 Chrome 對頁面最早期的請求套用 allow-all 規則有競速（簡單頁面約 10% 的造訪）。因此網站設為「不過濾」時，直接撤除並不再安裝該網站的實體網域規則。動態過濾規則仍可能受同一競速影響（實測約 1/40），已記錄為限制。
+
+## D22 成品型態：可攜式資料夾 + 選用的常駐程式（2026-12-24）
+使用者要求直接在平常使用的 Chrome 設定檔長期實測，並核准 `docs/PROPOSAL-NATIVE-MESSAGING.md`。成品是一個解壓縮即用的資料夾：`extension\`（未封裝擴充功能）、`companion\`（常駐程式）、安裝／解除安裝／殘留檢查腳本。唯一的系統變更是提案中的那一個 HKCU 機碼，由使用者自己執行 `install.cmd` 並回答 Y 後才寫入。不使用安裝程式、不需系統管理員權限、不建立開機啟動項目。
+
+## D23 常駐程式以 C# 撰寫，用 Windows 內建的編譯器建置（2026-12-24）
+取代先前「先用 Node」的決定（D4）。理由：Windows 10／11 內建 .NET Framework 4.8 與 `csc.exe`，產物約 29 KB，不需隨附任何 runtime，也不需安裝 SDK；系統匣圖示（使用者要求成品必須有）可以直接用 Windows Forms。語言限制在 C# 5。代價：只能在 Windows 編譯與執行，因此擴充功能端的邏輯另以 Node 寫的替身（`tests/product/stand-in-host.mjs`）在 Linux 上測試，真正的執行檔在 Windows runner 上測試。
+
+## D24 常駐程式由 Chrome 啟動，不自行常駐（2026-12-24）
+擴充功能的 service worker 啟動時以 `connectNative` 連線，Chrome 便啟動常駐程式；連線存在期間顯示系統匣圖示，Chrome 關閉或擴充功能停用時程式結束。因此不需要開機啟動項目、服務或排程。副作用：連線會讓 service worker 保持存活（Chrome 的既定行為），記憶體占用較高，但也消除了「worker 已停止時第一次造訪」的實體網域規則競速。
+
+## D25 更新：CI 建置整包擴充功能，常駐程式替換檔案後重新載入（2026-12-24）
+清單轉換需要 Node 與上游建置腳本，不放到使用者機器上。每個版本由 CI 建置並發布；常駐程式從本專案的 GitHub Releases 取得 `update.json`，下載擴充功能 ZIP、核對 SHA-256、備份現有版本、就地覆寫 `extension\`（`manifest.json` 最後寫入），再由擴充功能呼叫 `chrome.runtime.reload()`（假設 H1，已驗證）。只在使用者按下按鈕時安裝；預設每天自動「檢查」一次。信任基礎是 HTTPS 與本專案的 GitHub 帳號，沒有額外的簽章。常駐程式本身不自動更新。
+
+## D26 對照：使用者已安裝的瀏覽器 + 套件資料夾內的獨立設定檔 + 官方商店版本（2026-12-24）
+不隨附第三方瀏覽器或擴充功能。對照用 Chrome 以 `--user-data-dir` 指向 `data\compare\chrome-ubol`，Firefox 以 `-profile` 指向 `data\compare\firefox-ubo`；第一次啟動時開啟官方商店頁面，由使用者自行加入官方 uBO Lite／uBlock Origin。這樣對照組永遠是當下的官方版本，且不碰使用者平常的設定檔。代價：對照設定檔未登入；需要使用者做一次手動加入。
+
+## D27 上游版本基準可由工具推進（2026-12-24）
+`tools/refresh-pins.mjs` 把 `upstream.lock.json` 的 commit 推進到上游目前的 HEAD。是否採用新基準，由完整測試套件是否通過決定；發布只在同一次 CI 執行的所有 job 通過後進行。
