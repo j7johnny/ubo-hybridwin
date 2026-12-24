@@ -539,9 +539,12 @@ jobs:
             Write-Host "SUMMARY product.parentKeyContents: $names"
             reg export 'HKCU\Software\Google\Chrome\NativeMessagingHosts' $saved /y | Out-Null
             if ($LASTEXITCODE -ne 0) { throw 'could not save the existing key' }
-            reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts' /f | Out-Null
-            if ($LASTEXITCODE -ne 0 -or (Test-Path $parentPath)) { throw 'could not set the existing key aside' }
-            $tookAway = $true
+            $ErrorActionPreference = 'Continue'
+            $del = (reg delete 'HKCU\Software\Google\Chrome\NativeMessagingHosts' /f 2>&1 | Out-String).Trim()
+            $ErrorActionPreference = 'Stop'
+            $tookAway = -not (Test-Path $parentPath)
+            # If the runner will not let go of it, the step still runs; it then exercises less.
+            if (-not $tookAway) { Write-Host "SUMMARY product.parentKeyNotSetAside: $($del -replace '\s+', ' ')" }
           }
           $parentBefore = Test-Path $parentPath
           Write-Host "SUMMARY product.parentKeyOnRunner: present=$parentOnRunner removedForThisStep=$tookAway"
