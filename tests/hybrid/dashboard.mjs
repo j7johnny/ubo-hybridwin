@@ -113,6 +113,23 @@ try {
     await sleep(800);
     const badgeAfter = await dash.evaluate(() => chrome.runtime.sendMessage({ what: 'getOptionsPageData' }).then(d => d.showBlockedCount));
     check('icon-badge-setting-reaches-ubo-lite', badgeAfter === !badgeBefore, `${badgeBefore} -> ${badgeAfter}`);
+    // The browser settings of the settings pane: off until asked for, and given back when switched off.
+    const privacy = async ( ) => (await sw()).evaluate(async () => { const s = await hybridPrivacy.state(); return Object.fromEntries(Object.entries(s).map(([ k, v ]) => [ k, `${v?.levelOfControl}:${v?.value}` ])); });
+    const rowsShown = await frame.evaluate(() => Object.fromEntries([ 'prefetchingDisabled', 'hyperlinkAuditingDisabled', 'contextMenuEnabled', 'webrtcIPAddressHidden', 'cloudStorageEnabled' ].map(n => { const e = document.querySelector(`[data-setting-name="${n}"]`); return [ n, e !== null && e.closest('.li').getClientRects().length !== 0 ? e.checked : null ]; })));
+    const p0 = await privacy();
+    // No pause between the two: neither change may overwrite the other.
+    await frame.click('[data-setting-name="prefetchingDisabled"]', { force: true });
+    await frame.click('[data-setting-name="hyperlinkAuditingDisabled"]', { force: true });
+    await sleep(1000);
+    const p1 = await privacy();
+    await frame.click('[data-setting-name="prefetchingDisabled"]', { force: true });
+    await sleep(1000);
+    const p2 = await privacy();
+    report.privacy = { rowsShown, p0, p1, p2 };
+    check('browser-settings-rows-offered-and-off-at-first', rowsShown.prefetchingDisabled === false && rowsShown.hyperlinkAuditingDisabled === false && rowsShown.contextMenuEnabled === true && rowsShown.webrtcIPAddressHidden === null && rowsShown.cloudStorageEnabled === null &&
+        p0.prefetchingDisabled === 'controllable_by_this_extension:true' && p0.hyperlinkAuditingDisabled.startsWith('controllable_by_this_extension:'), JSON.stringify({ rowsShown, p0 }));
+    check('browser-settings-follow-the-pane', p1.prefetchingDisabled === 'controlled_by_this_extension:false' && p1.hyperlinkAuditingDisabled === 'controlled_by_this_extension:false' &&
+        p2.prefetchingDisabled === p0.prefetchingDisabled && p2.hyperlinkAuditingDisabled === 'controlled_by_this_extension:false', JSON.stringify({ p1, p2 }));
     const local = await dashHandle({ what: 'getLocalData' });
     check('storage-used-reported', local.storageUsed > 0 && local.cloudStorageSupported === false);
 
@@ -197,7 +214,7 @@ try {
     check('backup-uses-ubo-field-names', [ 'timeStamp', 'version', 'userSettings', 'whitelist', 'dynamicFilteringString', 'hostnameSwitchesString' ].every(k => k in backup));
     const uboBackup = {
         timeStamp: 1, version: '1.78.2',
-        userSettings: { advancedUserEnabled: true, colorBlindFriendly: true, uiTheme: 'dark', largeMediaSize: 75, externalLists: '' },
+        userSettings: { advancedUserEnabled: true, colorBlindFriendly: true, uiTheme: 'dark', largeMediaSize: 75, externalLists: '', prefetchingDisabled: true, hyperlinkAuditingDisabled: true, contextMenuEnabled: false },
         selectedFilterLists: [ 'user-filters', 'ublock-filters', 'ublock-badware', 'ublock-privacy', 'ublock-quick-fixes', 'ublock-unbreak', 'easylist', 'easyprivacy', 'urlhaus-1', 'plowe-0', 'CHN-0', 'no-such-list' ],
         whitelist: [ 'about-scheme', 'chrome-extension-scheme', 'example.net', 'intranet.example.com/app*' ],
         dynamicFilteringString: 'behind-the-scene * * noop\n* * 3p-frame block\nexample.com * 3p-script block',
@@ -211,7 +228,9 @@ try {
     check('restore-ubo-backup-rules-and-switches', /\* \* 3p-frame block/.test(st.text) && /no-scripting: example\.net true/.test(st.text) && restored.rules === 3 && restored.switches >= 2 && restored.unsupportedRules === 1, JSON.stringify(restored));
     check('restore-ubo-backup-trusted-sites', JSON.stringify((await dashHandle({ what: 'getWhitelist' })).whitelist) === JSON.stringify([ 'example.net' ]) && restored.trustedSkipped === 3);
     const us = await dashHandle({ what: 'userSettings' });
-    check('restore-ubo-backup-settings', us.uiTheme === 'dark' && us.colorBlindFriendly === true && us.largeMediaSize === 75 && us.noCSPReports === true, JSON.stringify(us));
+    const p3 = await privacy();
+    check('restore-ubo-backup-settings', us.uiTheme === 'dark' && us.colorBlindFriendly === true && us.largeMediaSize === 75 && us.noCSPReports === true && us.prefetchingDisabled === true && us.contextMenuEnabled === false &&
+        p3.prefetchingDisabled === 'controlled_by_this_extension:false', JSON.stringify({ us, p3 }));
     frame = await open('settings.html');
     const matched = await frame.evaluate(names => hybridAdapter.matchLists(names), uboBackup.selectedFilterLists);
     check('ubo-list-names-mapped-to-rulesets', [ 'ublock-filters', 'easylist', 'easyprivacy', 'pgl', 'urlhaus-full', 'ublock-badware', 'chn-0' ].filter(id => existsRuleset(id)).every(id => matched.matched.includes(id)) && matched.unmatched.includes('no-such-list'), JSON.stringify(matched));
@@ -237,7 +256,10 @@ try {
     check('reset-through-pane-covers-filters-lists-and-modes', ufAfter.content === '' && ufAfter.enabled === true && (pickedAfter ?? []).length === 0 && modeAfter === 3 && rulesetsAfter.includes('easylist') && rulesetsAfter.includes('ublock-filters'), JSON.stringify({ ufAfter, pickedAfter, modeAfter, n: rulesetsAfter.length }));
     await dashHandle({ what: 'resetData' });
     const afterReset = await state();
+    const p4 = await privacy();
+    const menuBack = await (await sw()).evaluate(() => chrome.contextMenus.update('hybrid-blockElement', {}).then(() => true, () => false));
     check('reset-clears-rules-trusted-sites-and-settings', afterReset.text === '' && (await dashHandle({ what: 'getWhitelist' })).whitelist.length === 0 && (await dashHandle({ what: 'userSettings' })).uiTheme === 'auto');
+    check('reset-gives-the-browser-settings-back', p4.prefetchingDisabled.startsWith('controllable_by_this_extension:') && p4.hyperlinkAuditingDisabled.startsWith('controllable_by_this_extension:') && menuBack === true, JSON.stringify({ p4, menuBack }));
     check('no-errors-during-the-whole-run', errors.length === 0, errors.join(' | '));
 
     // Temporary rules must not outlive a reload of the extension (as after an update):

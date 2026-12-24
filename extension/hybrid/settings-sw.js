@@ -20,6 +20,9 @@ export const DEFAULT_UBO_SETTINGS = {
     uiAccentCustom0: '#3498d6',
     // "Make use of context menu where appropriate"
     contextMenuEnabled: true,
+    // Browser settings. uBlock Origin's default for both is true; see privacy-sw.js.
+    prefetchingDisabled: false,
+    hyperlinkAuditingDisabled: false,
     // "Block media elements larger than" (KB)
     largeMediaSize: 50,
     // Bookkeeping shown on the settings pane
@@ -32,15 +35,22 @@ export async function getUboSettings() {
     return { ...DEFAULT_UBO_SETTINGS, ...((await chrome.storage.local.get(KEY_UBO_SETTINGS))[KEY_UBO_SETTINGS] ?? {}) };
 }
 
-export async function setUboSetting(name, value) {
-    if ( Object.hasOwn(DEFAULT_UBO_SETTINGS, name) === false ) { return false; }
-    if ( typeof value !== typeof DEFAULT_UBO_SETTINGS[name] ) { return false; }
-    const s = await getUboSettings();
-    if ( s[name] === value ) { return true; }
-    s[name] = value;
-    await chrome.storage.local.set({ [KEY_UBO_SETTINGS]: s });
-    for ( const fn of listeners ) { try { await fn(name, value); } catch (e) { console.error('[hybrid settings]', e); } }
-    return true;
+// One change at a time: each reads the whole object, changes one member and writes it back.
+let writing = Promise.resolve();
+
+export function setUboSetting(name, value) {
+    if ( Object.hasOwn(DEFAULT_UBO_SETTINGS, name) === false ) { return Promise.resolve(false); }
+    if ( typeof value !== typeof DEFAULT_UBO_SETTINGS[name] ) { return Promise.resolve(false); }
+    const job = writing.then(async ( ) => {
+        const s = await getUboSettings();
+        if ( s[name] === value ) { return true; }
+        s[name] = value;
+        await chrome.storage.local.set({ [KEY_UBO_SETTINGS]: s });
+        for ( const fn of listeners ) { try { await fn(name, value); } catch (e) { console.error('[hybrid settings]', e); } }
+        return true;
+    });
+    writing = job.catch(( ) => {});
+    return job;
 }
 
 export function onUboSettingChanged(fn) { listeners.add(fn); }

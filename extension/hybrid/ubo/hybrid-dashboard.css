@@ -1,10 +1,8 @@
 /* uBO Hybrid: parts of uBlock Origin's dashboard that have no counterpart here. */
 .tabButton[data-pane="support.html"] { display: none !important; }
-/* Settings: placeholders of blocked elements, cloud storage, browser privacy settings, CNAME uncloaking. */
+/* Settings: placeholders of blocked elements, cloud storage, WebRTC (upstream offers it on Firefox for Android only), CNAME uncloaking. */
 .li:has(> label [data-setting-name="collapseBlocked"]),
 .li:has(> label [data-setting-name="cloudStorageEnabled"]),
-.li:has(> label [data-setting-name="prefetchingDisabled"]),
-.li:has(> label [data-setting-name="hyperlinkAuditingDisabled"]),
 .li:has(> label [data-setting-name="webrtcIPAddressHidden"]),
 .li:has(> label [data-setting-name="cnameUncloakEnabled"]) { display: none !important; }
 /* Cloud storage widget on every pane. */

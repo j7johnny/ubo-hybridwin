@@ -15,6 +15,7 @@ import { registerContentScripts } from '../js/scripting-manager.js';
 import { registerUserScripts } from '../js/compiled-filters.js';
 import { dynStore } from './dynrules-sw.js';
 import { loadPSL } from './pagestore-sw.js';
+import { applyBrowserSettings } from './privacy-sw.js';
 import { DEFAULT_UBO_SETTINGS, KEY_UBO_SETTINGS, getUboSettings, setUboSetting } from './settings-sw.js';
 
 // Any plain hostname, single-label ones included (an intranet name). IPv6
@@ -116,9 +117,10 @@ const handlers = {
             uiTheme: s.uiTheme, uiAccentCustom: s.uiAccentCustom, uiAccentCustom0: s.uiAccentCustom0,
             largeMediaSize: s.largeMediaSize,
             contextMenuEnabled: s.contextMenuEnabled,
+            prefetchingDisabled: s.prefetchingDisabled, hyperlinkAuditingDisabled: s.hyperlinkAuditingDisabled,
             // No counterpart in this build (the rows are hidden):
             collapseBlocked: false, cloudStorageEnabled: false,
-            prefetchingDisabled: false, hyperlinkAuditingDisabled: false, webrtcIPAddressHidden: false,
+            webrtcIPAddressHidden: false,
             cnameUncloakEnabled: undefined, canLeakLocalIPAddresses: false,
         };
         for ( const [ setting, sw ] of Object.entries(SETTING_TO_SWITCH) ) { out[setting] = permanent.switches.evaluate(sw, '*') === 1; }
@@ -131,7 +133,7 @@ const handlers = {
             lastBackupFile: s.lastBackupFile, lastBackupTime: s.lastBackupTime,
             lastRestoreFile: s.lastRestoreFile, lastRestoreTime: s.lastRestoreTime,
             cloudStorageSupported: false,
-            privacySettingsSupported: false,
+            privacySettingsSupported: chrome.privacy !== undefined,
         };
     },
     // The part of a backup this module owns, under the names uBlock Origin's
@@ -182,7 +184,7 @@ const handlers = {
         report.trusted = (await handlers.getWhitelist()).whitelist.length;
         report.trustedSkipped = whitelist.split('\n').map(l => l.replace(/#.*$/, '').trim()).filter(l => l !== '').length - report.trusted;
         const us = data.userSettings ?? {};
-        for ( const name of [ 'advancedUserEnabled', 'colorBlindFriendly', 'tooltipsDisabled', 'uiTheme', 'uiAccentCustom', 'uiAccentCustom0', 'largeMediaSize' ] ) {
+        for ( const name of [ 'advancedUserEnabled', 'colorBlindFriendly', 'tooltipsDisabled', 'uiTheme', 'uiAccentCustom', 'uiAccentCustom0', 'largeMediaSize', 'contextMenuEnabled', 'prefetchingDisabled', 'hyperlinkAuditingDisabled' ] ) {
             if ( us[name] !== undefined && await setUboSetting(name, us[name]) ) { report.settings += 1; }
         }
         for ( const name of [ 'popupPanelSections', 'firewallPaneMinimized' ] ) {
@@ -199,6 +201,9 @@ const handlers = {
         await setFilteringModeDetails({ none: new Set(), basic: new Set(), optimal: new Set(), complete: new Set([ 'all-urls' ]) });
         await Promise.all([ registerContentScripts(), registerUserScripts() ]);
         await chrome.storage.local.remove([ KEY_UBO_SETTINGS, 'hybrid.popup.prevMode', 'hybrid.notes', 'hybrid.ui.popup' ]);
+        // The settings were removed without going through setUboSetting(): bring what follows them in line.
+        await applyBrowserSettings();
+        await globalThis.hybridCommands?.buildMenu();
         return { defaults: DEFAULT_UBO_SETTINGS };
     },
 
