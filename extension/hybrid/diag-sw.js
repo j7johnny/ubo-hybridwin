@@ -45,6 +45,7 @@ const state = {
     enginePromise: null,
     engineInfo: { ready: false },
     lastRulesetCheck: 0,
+    generation: 0,              // goes up each time the engine is dropped
 };
 const inflight = new Map();     // requestId -> entry
 const pending = [];             // entries waiting for the engine
@@ -74,7 +75,21 @@ const toASCII = hn => {
 };
 const fetchText = async path => (await fetch(chrome.runtime.getURL(path))).text();
 
+// Lets go of the engine so that its memory can be collected. Upstream's module
+// keeps a reference to the engine it worked with last (its "registers"): an
+// empty engine is put in that place, otherwise the full one stays for good.
+// A load that is still under way sees the generation change and drops its own.
+function dropEngine() {
+    state.generation += 1;
+    state.engine = null;
+    state.enginePromise = null;
+    state.engineInfo = { ready: false };
+    pending.length = 0;
+    try { new snfeMod.StaticNetFilteringEngine().optimize(); } catch (e) { console.error('[hybrid diag]', e); }
+}
+
 async function loadEngine() {
+    const generation = state.generation;
     const t0 = performance.now();
     const index = JSON.parse(await fetchText('hybrid/shadow/index.json'));
     const known = new Set(index.lists.map(l => l.id));
@@ -100,6 +115,11 @@ async function loadEngine() {
         snfe.optimize();
         const data = s14e.serialize(await snfe.toSelfie(), { compress: true });
         await chrome.storage.local.set({ [KEY_SELFIE]: { key, data } });
+    }
+    if ( generation !== state.generation ) {
+        // Dropped while loading: this one is not wanted any more.
+        try { new snfeMod.StaticNetFilteringEngine().optimize(); } catch { }
+        return;
     }
     state.engine = { snfe, fctx: new ctxMod.FilteringContext(), key, rulesets: enabledIds };
     state.engineInfo = {
@@ -127,9 +147,7 @@ async function refreshIfRulesetsChanged() {
     const known = new Set(await knownIds());
     const wanted = (await dnr.getEnabledRulesets()).filter(id => known.has(id)).sort();
     if ( wanted.join(',') === state.engine?.rulesets.join(',') ) { return; }
-    state.engine = null;
-    state.enginePromise = null;
-    state.engineInfo = { ready: false };
+    dropEngine();
     ensureEngine();
 }
 let knownIdsCache;
@@ -401,9 +419,7 @@ const api = {
             stopListening();
             await clearLog();
             // Drop the engine and its cached snapshot: nothing stays behind when off.
-            state.engine = null;
-            state.enginePromise = null;
-            state.engineInfo = { ready: false };
+            dropEngine();
             await chrome.storage.local.remove(KEY_SELFIE);
         }
         return api.getState();
@@ -471,9 +487,7 @@ export function setLoggerSink(fn) {
             stopListening();
             // Free the engine's memory; its stored snapshot stays, so that the
             // logger starts quickly next time.
-            state.engine = null;
-            state.enginePromise = null;
-            state.engineInfo = { ready: false };
+            dropEngine();
         });
     }
 }

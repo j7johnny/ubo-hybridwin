@@ -242,4 +242,4 @@ export async function openLogger(tabId) {
     return existing;
 }
 
-globalThis.hybridLogger = { handle: (msg, sender) => handlers[msg.what](msg, sender), state: ( ) => ({ ownerId, buffered: buffer.length, received }) };
+globalThis.hybridLogger = { open: tabId => openLogger(tabId), handle: (msg, sender) => handlers[msg.what](msg, sender), state: ( ) => ({ ownerId, buffered: buffer.length, received }) };
