@@ -526,7 +526,16 @@ jobs:
           $parentPath = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts'
           $keyPath = "$parentPath\io.github.j7johnny.ubo_hybrid"
           $run = { param($name, $more) & powershell -NoProfile -ExecutionPolicy Bypass -File "$env:PKG\scripts\${name}.ps1" @more }
+          # On this runner the parent key may already exist. If it is empty, take it away for
+          # this step (and put it back at the end), so that creating and removing it is exercised.
+          $parentOnRunner = Test-Path $parentPath
+          $tookAway = $false
+          if ($parentOnRunner) {
+            $k = Get-Item -LiteralPath $parentPath
+            if ($k.SubKeyCount -eq 0 -and $k.ValueCount -eq 0) { Remove-Item -LiteralPath $parentPath -Force; $tookAway = $true }
+          }
           $parentBefore = Test-Path $parentPath
+          Write-Host "SUMMARY product.parentKeyOnRunner: present=$parentOnRunner removedForThisStep=$tookAway"
           # Twice: the record must still say which keys the first run created.
           & $run install @('-Yes') | Out-Null
           & $run install @('-Yes') | Out-Null
@@ -555,6 +564,7 @@ jobs:
           $survived = Test-Path -LiteralPath (Join-Path $outside 'keep.txt')
           Write-Host "SUMMARY product.staleAndLink: owner=$($v2.footprint.registryOwner) clean=$($end.clean) left=$($end.left -join ',') keyPresent=$(Test-Path $keyPath) parentPresent=$(Test-Path $parentPath) parentBefore=$parentBefore linkTargetSurvived=$survived dataPresent=$(Test-Path -LiteralPath "$env:PKG\data")"
           if ($v2.footprint.registryOwner -ne 'stale' -or -not $end.clean -or (Test-Path $keyPath) -or (Test-Path $parentPath) -ne $parentBefore -or -not $survived) { throw 'the second round left something behind or removed too much' }
+          if ($tookAway -and -not (Test-Path $parentPath)) { New-Item -Path $parentPath -Force | Out-Null }
           exit 0
       - name: Probe - do the scripts run from a folder with brackets in its name (information only)
         continue-on-error: true
