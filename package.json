@@ -43,7 +43,8 @@
     "test:picker": "node tests/hybrid/picker.mjs --out reports/hybrid-picker.json",
     "test:trusted": "node tests/hybrid/trusted.mjs --out reports/hybrid-trusted.json",
     "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json",
-    "measure:cost": "node tests/hybrid/cost.mjs --out reports/hybrid-cost.json"
+    "measure:cost": "node tests/hybrid/cost.mjs --out reports/hybrid-cost.json",
+    "inventory:proxy": "UBH_FETCH_MODE=replay UBH_RAW_DIR=$PWD/.work/lists/raw node tools/inventory-proxy.mjs --engine .work/engine --built ${HYBRID_EXT:-dist/hybrid-chromium} --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json --excluded licenses/release-excluded.json --out reports/proxy-inventory.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",

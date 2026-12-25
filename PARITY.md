@@ -226,3 +226,4 @@ C 與 A 的 2 個差異：EVAL-004（HTML filtering，平台限制）、EVAL-003
 
 - 0.5.7 已發布（run 51760955885）。最終程式在 Linux（Firefox 161）與 Windows（Firefox 162）的參照組上，POP／PU 六案 Hybrid 皆與參照一致；信任的網站 HYB-TRUST-01 在這一輪：Linux Chromium 159 官方 28/30、Hybrid 30/30。
 - 「本機由清單重建」的研究（D47）不改變任何功能對等項目：它只說明清單更新可以怎麼送到使用者手上。
+- F09（HTML 過濾等）：盤點了只有 proxy 做得到的規則——HTML 過濾 568 條、`replace=` 93 條、`ipaddress=` 117 條，合計佔清單的 0.17%，多數在 Chrome 上另有替代規則（`docs/STUDY-HTTPS-PROXY.md`）。狀態不變（partial）；這些是與參照之間確定存在、目前不打算補上的差異。

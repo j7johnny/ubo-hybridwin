@@ -182,3 +182,6 @@ uBO Lite 以一條 `allowAllRequests` 規則處理「不過濾」的網站，Chr
 
 ## D47 研究：在本機只用 Node 由清單重建擴充功能（可行；不納入產品）（2026-12-25）
 使用者問過能否讓本機每天依官方清單更新（方法 B）。先回答其中最不確定的一題：轉換步驟能否不靠 bash／git／jq 在 Windows 上執行。做法是在上游建置 script 啟動 `make-rulesets.js` 的那一刻複製它擺好的檔案（經 `NODE_OPTIONS` 載入的 `tools/kit-capture.mjs`，不修改上游），加上引擎與本專案的建置步驟組成工具包，再由只用 Node 內建模組的 `tools/local-rebuild.mjs` 依相同順序執行。結果：Windows Server 2025 上以 cmd、只有 Node 22.24.0，重建出的 1,130 個檔案與 Linux 上的 CI 建置逐檔相同（kit-study run 51763801634），約 12–16 秒。過程中量到 Node 在 Windows 上 `fs.cpSync` 對含非 ASCII 字元的路徑會讓行程中止，研究裡以一般檔案函式取代。這些程式只在設定 `UBH_KIT_DIR` 時才有作用，不進入套件、不影響發布。是否把方法 B 做成產品功能是使用者的決定；`docs/STUDY-LOCAL-REBUILD.md` 列出還缺的七項與建議（先做方法 A）。
+
+## D48 本機 HTTPS proxy：盤點後建議現在不做（2026-12-25）
+交接文件把 HTTPS 解密列為預設關閉、需要同意的項目；使用者核准的順序中它排最後、只做可行性。這一步只做盤點（`tools/inventory-proxy.mjs`），沒有寫 proxy、沒有動憑證。結果：以參照讀清單的方式，456,359 條規則中只有 proxy 做得到的是 HTML 過濾 568 條、`replace=` 93 條、`ipaddress=` 117 條，合計 0.17%；其中 HTML 過濾的 338 條與 `replace=` 的 65 條寫在 Firefox 專用的條件區塊裡（清單作者通常另給其他瀏覽器替代規則）。這些能力在 Chrome 的 MV2 版 uBlock Origin 也不存在。代價則是一張使用者層級的根憑證與解密經過的 HTTPS。建議現在不做，等實際使用出現可歸因於這幾類規則的具體案例再評估；`uritransform=`（24 條）可以不靠 proxy 以 DNR 嘗試。完整內容：`docs/STUDY-HTTPS-PROXY.md`。是否要做是使用者的決定。

@@ -176,8 +176,9 @@
    ],
    "evidence": "docs/PHASE3B-REPORT.md",
    "remaining": [
-    "HTML filtering impossible in an extension (needs proxy)",
-    "EVAL-003: reference did not apply a CSP filter that Hybrid applies; cause unknown"
+    "HTML filtering (568 filters) and replace= (93) need a proxy: neither is possible in an extension, nor was in Chrome MV2; 338 and 65 of them sit in Firefox-only blocks of the lists (inventory, docs/STUDY-HTTPS-PROXY.md); no proxy is built",
+    "EVAL-003: reference did not apply a CSP filter that Hybrid applies; cause unknown",
+    "uritransform= (24 filters) not converted; might be expressible in DNR without a proxy (not tried)"
    ]
   },
   {
