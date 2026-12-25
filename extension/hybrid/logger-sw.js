@@ -15,7 +15,8 @@
         (the Shadow Engine of diag-sw.js). The browser enforces compiled rules
         and does not say which filter a rule came from; when the engine has no
         matching filter, the entry names the browser rule instead.
-    Not available: cosmetic filters, scriptlets, the DOM inspector, URL rules,
+    Tabs closed as popups or popunders have entries too (popunder-sw.js).
+    Not available: scriptlets, procedural cosmetic filters, the DOM inspector,
     temporary exception filters.
 
     Requests are observed only while a logger page is open and polling; the
@@ -131,6 +132,31 @@ async function cosmeticSink({ tabId, frameUrl, selectors }) {
         }));
     }
     if ( buffer.length > MAX_BUFFER ) { buffer.splice(0, buffer.length - MAX_BUFFER); }
+}
+
+// A tab closed as a popup or as a popunder, shaped as upstream's entries
+// (src/js/tab.js): for a popup, the popup's address in the tab that opened it;
+// for a popunder, the address the old tab was sent to, in the tab that stays.
+export function logPopup({ type, url, tabId, tabUrl, raw }) {
+    if ( ownerId === undefined ) { return false; }
+    const top = hostnameOf(tabUrl);
+    const hostname = hostnameOf(url);
+    buffer.push(JSON.stringify({
+        tstamp: Date.now() / 1000 | 0,
+        realm: 'network',
+        type,
+        tabId,
+        tabDomain: top !== '' ? domainOf(top) : undefined,
+        tabHostname: top !== '' ? top : undefined,
+        docDomain: top !== '' ? domainOf(top) : undefined,
+        docHostname: top !== '' ? top : undefined,
+        domain: hostname !== '' ? domainOf(hostname) : undefined,
+        hostname: hostname !== '' ? hostname : undefined,
+        url,
+        filter: { source: 'static', result: 1, raw },
+    }));
+    if ( buffer.length > MAX_BUFFER ) { buffer.splice(0, buffer.length - MAX_BUFFER); }
+    return true;
 }
 
 function release() {

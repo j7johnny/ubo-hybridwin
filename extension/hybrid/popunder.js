@@ -4,16 +4,18 @@
 
     A "popunder" is the tab a page leaves behind when it opens itself again in
     a new tab and sends the old tab to an advertiser. uBlock Origin closes the
-    old tab (src/js/tab.js, popunderMatch) when
-    - a filter of type `popunder` matches the old tab's new address, in the
-      context of the new tab's site; or
-    - a `popup` filter that names the host of the old tab's new address
-      matches it (a "broad" filter, one that does not touch the hostname, does
-      not count).
-    The second kind is decided in the old tab's new document from the data uBO
-    Lite already has for popups (cs/popunder-probe.js). This file holds the
-    first kind: the `popunder` filters of the lists, extracted when the
-    extension is built (tools/build-shadow-data.mjs).
+    old tab (src/js/tab.js, popunderMatch) when a filter of type `popunder`
+    matches the old tab's new address, in the context of the new tab's site.
+    This file holds those filters' logic; the filters themselves are extracted
+    from the lists when the extension is built (tools/build-shadow-data.mjs),
+    and the unit tests compare the outcome with uBlock Origin's own engine.
+
+    Upstream's code has a second condition (a `popup` filter that touches the
+    host of the old tab's new address). As measured with uBlock Origin 1.78.2
+    on Firefox it does not close anything (differential case PU-001; in
+    mapPopunderResult() the test `fctxt.filter !== 'static'` compares an
+    object with a string and so always bails out). This build follows what the
+    reference does, not what that code was meant to do.
 */
 
 // A filter line -> { to, p3, from, allow }, or undefined if it is not a
@@ -64,7 +66,13 @@ function entityMatch(hostname, domain, entity) {
 // site: { hostname, domain } of the new tab; target: the same for the old
 // tab's new address. Exceptions win, as everywhere.
 export function popunderVerdict(filters, site, target) {
-    let block = false;
+    return popunderMatch(filters, site, target)?.allow === false;
+}
+
+// The filter that decides: an exception if one applies, else the first that
+// blocks, else undefined.
+export function popunderMatch(filters, site, target) {
+    let block;
     for ( const f of filters ) {
         if ( f.to !== null && under(target.hostname, f.to) === false ) { continue; }
         if ( f.p3 && target.domain === site.domain ) { continue; }
@@ -72,8 +80,8 @@ export function popunderVerdict(filters, site, target) {
             const hit = f.from.some(n => n.endsWith('.*') ? entityMatch(site.hostname, site.domain, n) : under(site.hostname, n));
             if ( hit === false ) { continue; }
         }
-        if ( f.allow ) { return false; }
-        block = true;
+        if ( f.allow ) { return f; }
+        block ??= f;
     }
     return block;
 }

@@ -61,12 +61,13 @@ for ( const r of rulesets ) {
     const errors = [];
     const compiled = api.compileList({ name: r.id, raw, trusted }, errors);
     writeFileSync(`${shadowOut}/lists/${r.id}.txt`, compiled);
-    for ( const line of raw.split(/\r?\n/) ) {
+    // The same lines the engine is given: `!#if` blocks that are not for this build are left out.
+    for ( const line of api.sfp.utils.preparser.prune(raw, env).split(/\r?\n/) ) {
         if ( line.includes('popunder') === false ) { continue; }
         const f = parsePopunderFilter(line);
         if ( f === undefined ) { continue; }
         if ( f === null ) { popunder.notRepresented.push({ list: r.id, filter: line.trim() }); continue; }
-        (popunder.lists[r.id] ??= []).push(f);
+        (popunder.lists[r.id] ??= []).push({ ...f, raw: line.trim() });
     }
     hash.update(r.id).update(compiled);
     index.lists.push({ id: r.id, chars: compiled.length, rawChars: raw.length, trusted, compileErrors: errors.length });

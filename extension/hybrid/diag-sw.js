@@ -504,6 +504,21 @@ export async function shadowVerdicts(requests) {
 }
 
 /******************************************************************************/
+// For entries about popups and popunders (popunder-sw.js): the filter the
+// engine matches for one, if the engine is in memory (it is while the logger
+// is open). `type` is 'popup' or 'popunder'.
+export function popupFilterFromEngine(url, tabUrl, type) {
+    if ( state.engine === null ) { return null; }
+    try {
+        const { snfe, fctx } = state.engine;
+        fctx.fromDetails({ originURL: tabUrl, url, type });
+        return snfe.matchRequest(fctx) === 1 ? (snfe.toLogData()?.raw ?? null) : null;
+    } catch {
+        return null;
+    }
+}
+
+/******************************************************************************/
 // For the logger page (logger-sw.js)
 
 export function setLoggerSink(fn) {

@@ -270,7 +270,7 @@
    "kind": "popunder",
    "page": "https://popunder-site.test/",
    "url": "https://eagamerz.com/under",
-   "note": "popunder through a popup filter that names the host (uBlock filters: ||eagamerz.com^$popup): uBlock Origin treats the old tab as the popup"
+   "note": "the old tab is sent to a host a popup filter names (uBlock filters: ||eagamerz.com^$popup). uBlock Origin's code means to treat that as a popunder, but as measured (1.78.2 on Firefox) the tab stays; this build follows the measurement"
   },
   {
    "id": "PU-002",

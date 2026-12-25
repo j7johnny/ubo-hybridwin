@@ -211,6 +211,47 @@ const lite = ( ) => [
     };
     check('popunder-verdicts', v.site3p && v.site1p === false && v.entity && v.entityLookalike === false && v.entityPrefix === false &&
         v.host && v.hostLookalike === false && v.hostFromMiss === false && v.hostFromHit && v.siteWide && v.exception === false && v.unrelated === false, JSON.stringify(v));
+
+    // The table the build made from the lists, against uBlock Origin's own
+    // engine given the same filter lines: every site a filter names (and some
+    // it does not), every kind of address the old tab could go to.
+    const { loadEngine } = await imp(`${root}/engine/snfe-adapter.mjs`);
+    const { readFileSync } = await import('node:fs');
+    const built = resolve(process.env.HYBRID_EXT ?? `${root}/dist/hybrid-chromium`);
+    const data = JSON.parse(readFileSync(`${built}/hybrid/popunder.json`, 'utf8'));
+    const table = Object.values(data.lists).flat();
+    const api = await loadEngine(pathToFileURL(`${engine}/`).href);
+    const psl = readFileSync(`${built}/hybrid/shadow/psl.dat`, 'utf8');
+    api.initPSL(psl);
+    const { default: publicSuffixList } = await imp(`${engine}/lib/publicsuffixlist/publicsuffixlist.js`);
+    const domainOf = hn => publicSuffixList.getDomain(hn) || hn;
+    const lines = [ ...table.map(f => f.raw), ...data.notRepresented.map(f => f.filter) ];
+    const oracle = await api.createEngine([ { name: 'popunder', trusted: true, raw: lines.join('\n') } ]);
+    const sites = new Set([ 'unlisted-site.test', 'www.unlisted-site.test' ]);
+    const targets = new Set([ 'ad.third-party.test', 'unlisted-site.test' ]);
+    for ( const f of table ) {
+        for ( const name of f.from ?? [] ) {
+            for ( const s of name.endsWith('.*') ? [ `${name.slice(0, -2)}.com`, `${name.slice(0, -2)}.co.uk`, `x${name.slice(0, -2)}.com`, `${name.slice(0, -2)}.evil.test` ] : [ name, `not${name}` ] ) {
+                sites.add(s); sites.add(`www.${s}`); targets.add(`cdn.${s}`);
+            }
+        }
+        if ( f.to !== null ) { targets.add(f.to); targets.add(`www.${f.to}`); targets.add(`not${f.to}`); }
+    }
+    let compared = 0;
+    const differ = [];
+    for ( const s of sites ) {
+        for ( const t of targets ) {
+            const mine = popunderVerdict(table, { hostname: s, domain: domainOf(s) }, { hostname: t, domain: domainOf(t) });
+            const theirs = oracle.matchRequest({ originURL: `https://${s}/`, url: `https://${t}/landing`, type: 'popunder' }) === 1;
+            compared += 1;
+            if ( mine !== theirs ) { differ.push(`${s} -> ${t}: table ${mine}, engine ${theirs}`); }
+        }
+    }
+    // What the table leaves out can only make it close less, never more.
+    const tooMuch = differ.filter(d => d.includes('table true'));
+    console.log(`popunder table: ${table.length} filters, ${data.notRepresented.length} not represented, ${compared} cases compared, ${differ.length} differ`);
+    check('popunder-table-has-the-filter-text', table.length > 0 && table.every(f => typeof f.raw === 'string' && f.raw.includes('popunder')), table.length);
+    check('popunder-table-agrees-with-the-engine', compared > 500 && tooMuch.length === 0 && differ.length === 0, `${compared} compared; ${differ.slice(0, 6).join(' | ')}`);
 }
 
 const failed = checks.filter(c => c.pass === false).length;
