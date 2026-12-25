@@ -281,4 +281,5 @@
   - 右鍵「封鎖元素…」以點擊的元素為起點——需要在所有頁面常駐一段記錄滑鼠位置的腳本，並改動 uBO Lite 的元素選擇器頁面；收益小，不做。
   - 雲端儲存——依賴 `chrome.storage.sync`；未封裝安裝的擴充功能是否會同步，在這個環境無法驗證，不做無法驗證的功能。
   - 記錄器的 scriptlet 記錄——uBO Lite 的 scriptlet 在頁面的主世界執行，不回報；要另外推算，暫不做。
+- 0.5.6 的 CI（run 51692413089，程式與 0.5.6 最終版相同，之後只有文件提交；全部工作通過）：Windows runner 的 Google Chrome 159 與 Linux runner 的 Google Chrome 158 上 HYB-CMD-01 皆 28/28，其餘各項數字與 0.5.5 相同；Windows 套件工作通過。
 
