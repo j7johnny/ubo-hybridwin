@@ -19,6 +19,7 @@ for ( const need of [ 'build/make-rulesets.js', 'ext-static/manifest.json' ] ) {
 const copy = (from, to) => { mkdirSync(dirname(`${kit}/${to}`), { recursive: true }); cpSync(from, `${kit}/${to}`, { recursive: true }); };
 for ( const d of [ 'project', 'engine', 'upstream', 'psl' ] ) { rmSync(`${kit}/${d}`, { recursive: true, force: true }); }
 copy(`${root}/.work/engine`, 'engine');
+copy(`${root}/tools/probe-paths.mjs`, 'probe-paths.mjs');
 for ( const f of [ 'fetch-shim.mjs', 'build-shadow-data.mjs', 'build-entity-rules.mjs', 'fix-strictblock.mjs', 'transform-hybrid.mjs' ] ) { copy(`${root}/tools/${f}`, `project/tools/${f}`); }
 copy(`${root}/tools/local-rebuild.mjs`, 'rebuild.mjs');
 for ( const d of [ 'engine', 'extension/hybrid', 'hybrid', 'licenses' ] ) { copy(`${root}/${d}`, `project/${d}`); }

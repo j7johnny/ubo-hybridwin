@@ -12,6 +12,7 @@ on:
       - tools/local-rebuild.mjs
       - tools/make-kit.mjs
       - tools/kit-capture.mjs
+      - tools/probe-paths.mjs
 
 permissions:
   contents: read
@@ -85,9 +86,16 @@ jobs:
           %SystemRoot%\System32\tar.exe -xzf kit.tar.gz || exit /b 1
           %SystemRoot%\System32\tar.exe -xzf raw.tar.gz || exit /b 1
           node kit\rebuild.mjs --kit kit --raw raw --out out --check || exit /b 1
+      # What Node's own file functions do with such a path, one at a time.
+      - name: Paths with a space and non-ASCII characters — what works
+        shell: cmd
+        working-directory: k
+        continue-on-error: true
+        run: |
+          mkdir "使用者 資料" || exit /b 1
+          node kit\project\tools\..\..\probe-paths.mjs "使用者 資料"
       - name: Rebuild in a path with a space and non-ASCII characters
         shell: cmd
         working-directory: k
         run: |
-          mkdir "使用者 資料" || exit /b 1
           node kit\rebuild.mjs --kit kit --raw raw --out "使用者 資料\out" --check || exit /b 1

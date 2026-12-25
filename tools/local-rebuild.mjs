@@ -68,7 +68,7 @@ async function main() {
     const node = (args, cwd) => {
         const r = spawnSync(process.execPath, args, { cwd, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
         if ( r.status !== 0 ) {
-            throw new Error(`step failed (${r.status ?? r.signal}): node ${args.join(' ')}\n${(r.stderr ?? '').slice(-3000)}\n${(r.stdout ?? '').slice(-1500)}`);
+            throw new Error(`step failed (${r.status ?? r.signal ?? r.error}; cwd ${existsSync(cwd) ? 'exists' : 'DOES NOT EXIST'}): node ${args.join(' ')}\n${(r.stderr ?? '').slice(-3000)}\n${(r.stdout ?? '').slice(-1500)}`);
         }
         return r.stdout;
     };
