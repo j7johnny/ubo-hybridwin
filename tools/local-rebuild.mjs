@@ -49,6 +49,10 @@ async function main() {
     const meta = JSON.parse(readFileSync(`${kit}/kit.json`, 'utf8'));
     const version = arg('version') ?? meta.version;
     const work = `${out}.work`;
+    const tools = `${kit}/project/tools`;
+    // Copying, for this process and the steps below (tools/cp-shim.mjs).
+    const cpShim = pathToFileURL(`${tools}/cp-shim.mjs`).href;
+    await import(cpShim);
     const built = `${work}/build/uBOLite.chromium`;
     const stage = `${work}/stage`;
     const t0 = Date.now();
@@ -72,10 +76,9 @@ async function main() {
         }
         return r.stdout;
     };
-    const tools = `${kit}/project/tools`;
 
     // 1. Upstream's ruleset builder, unmodified, on the list snapshot.
-    node([ '--no-warnings', `--import=${pathToFileURL(`${tools}/fetch-shim.mjs`).href}`, 'make-rulesets.js', `output=${built}`, 'platform=chromium' ], `${work}/builder`);
+    node([ '--no-warnings', `--import=${cpShim}`, `--import=${pathToFileURL(`${tools}/fetch-shim.mjs`).href}`, 'make-rulesets.js', `output=${built}`, 'platform=chromium' ], `${work}/builder`);
     mark('upstream ruleset builder');
     // 2. What upstream's script does to the package afterwards (release build).
     const manifestPath = `${built}/manifest.json`;
@@ -85,15 +88,15 @@ async function main() {
     rmSync(`${built}/rulesets/debug`, { recursive: true, force: true });
     // 3. This project's steps.
     cpSync(built, stage, { recursive: true });
-    node([ `${tools}/build-shadow-data.mjs`, '--engine', `${kit}/engine`, '--built', built, '--rulesets', `${work}/builder/rulesets.json`,
+    node([ `--import=${cpShim}`, `${tools}/build-shadow-data.mjs`, '--engine', `${kit}/engine`, '--built', built, '--rulesets', `${work}/builder/rulesets.json`,
         '--psl', `${kit}/psl/effective_tld_names.dat`, '--out', stage ], kit);
     mark('engine data');
-    node([ `${tools}/build-entity-rules.mjs`, '--engine', `${kit}/engine`, '--snapshot', `${work}/build/mv3-data`,
+    node([ `--import=${cpShim}`, `${tools}/build-entity-rules.mjs`, '--engine', `${kit}/engine`, '--snapshot', `${work}/build/mv3-data`,
         '--rulesets', `${work}/builder/rulesets.json`, '--out', stage ], kit);
     mark('entity rules');
-    node([ `${tools}/fix-strictblock.mjs`, '--built', stage, '--snapshot', `${work}/build/mv3-data` ], kit);
+    node([ `--import=${cpShim}`, `${tools}/fix-strictblock.mjs`, '--built', stage, '--snapshot', `${work}/build/mv3-data` ], kit);
     mark('strict-block fix');
-    node([ `${tools}/transform-hybrid.mjs`, '--in', stage, '--out', out, '--info', JSON.stringify(meta.info) ], kit);
+    node([ `--import=${cpShim}`, `${tools}/transform-hybrid.mjs`, '--in', stage, '--out', out, '--info', JSON.stringify(meta.info) ], kit);
     mark('transform');
     rmSync(work, { recursive: true, force: true });
 

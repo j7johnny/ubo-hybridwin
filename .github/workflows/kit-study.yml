@@ -13,6 +13,7 @@ on:
       - tools/make-kit.mjs
       - tools/kit-capture.mjs
       - tools/probe-paths.mjs
+      - tools/cp-shim.mjs
 
 permissions:
   contents: read
@@ -93,9 +94,17 @@ jobs:
         continue-on-error: true
         run: |
           mkdir "使用者 資料" || exit /b 1
-          node kit\project\tools\..\..\probe-paths.mjs "使用者 資料"
+          node kit\probe-paths.mjs "使用者 資料"
       - name: Rebuild in a path with a space and non-ASCII characters
         shell: cmd
         working-directory: k
         run: |
           node kit\rebuild.mjs --kit kit --raw raw --out "使用者 資料\out" --check || exit /b 1
+      - name: The same with the kit and the lists in such a path too
+        shell: cmd
+        working-directory: k
+        run: |
+          xcopy /E /I /Q kit "使用者 資料\工具 包" > NUL || exit /b 1
+          xcopy /E /I /Q raw "使用者 資料\清單" > NUL || exit /b 1
+          cd "使用者 資料" || exit /b 1
+          node "工具 包\rebuild.mjs" --kit "工具 包" --raw "清單" --out "輸出 2" --check || exit /b 1
