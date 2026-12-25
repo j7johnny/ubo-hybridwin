@@ -216,9 +216,14 @@ jobs:
       - run: npm run test:urlrules
       - run: npm run test:selfcheck
       - run: npm run test:popunder
+      - run: npm run test:misc
+      - run: npm run test:picker
       - name: Memory next to official uBO Lite (a measurement; does not gate)
         continue-on-error: true
         run: npm run measure:memory
+      - name: What the filtering modes cost a page (a measurement; does not gate)
+        continue-on-error: true
+        run: npm run measure:cost
       - name: Extension with a stand-in companion (connect, compare, update, rollback)
         if: runner.os == 'Linux'
         run: npm run test:product
@@ -303,9 +308,15 @@ jobs:
       - run: npm run test:urlrules
       - run: npm run test:selfcheck
       - run: npm run test:popunder
+      - run: npm run test:misc
+      - run: npm run test:picker
       - name: Memory next to official uBO Lite (a measurement; does not gate)
         continue-on-error: true
         run: npm run measure:memory
+        if: always()
+      - name: What the filtering modes cost a page (a measurement; does not gate)
+        continue-on-error: true
+        run: npm run measure:cost
         if: always()
       - name: Native messaging round trip (prototype host)
         if: always()

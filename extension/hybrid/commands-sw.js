@@ -277,6 +277,12 @@ export function subscribePageFor(linkUrl) {
     return own(`hybrid/ubo/asset-viewer.html?url=${encodeURIComponent(location)}&title=${encodeURIComponent(title)}&subscribe=1`);
 }
 
+// uBO Lite's element picker, started the way uBO Lite's own popup starts it.
+const startPicker = tabId => chrome.scripting.executeScript({
+    files: [ '/js/scripting/css-procedural-api.js', '/js/scripting/tool-overlay.js', '/js/scripting/picker.js' ],
+    target: { tabId },
+});
+
 chrome.contextMenus?.onClicked.addListener((info, tab) => {
     if ( info.menuItemId === MENU_SUBSCRIBE ) {
         const url = subscribePageFor(info.linkUrl ?? '');
@@ -285,10 +291,7 @@ chrome.contextMenus?.onClicked.addListener((info, tab) => {
     }
     if ( tab === undefined || isWeb(tab.url) === false ) { return; }
     if ( info.menuItemId === MENU_PICKER ) {
-        chrome.scripting.executeScript({
-            files: [ '/js/scripting/css-procedural-api.js', '/js/scripting/tool-overlay.js', '/js/scripting/picker.js' ],
-            target: { tabId: tab.id },
-        }).catch(e => console.error('[hybrid menu]', e));
+        startPicker(tab.id).catch(e => console.error('[hybrid menu]', e));
     } else if ( info.menuItemId === MENU_MEDIA ) {
         temporarilyAllowLargeMedia(tab.id).catch(e => console.error('[hybrid menu]', e));
     }
@@ -316,5 +319,6 @@ globalThis.hybridCommands = {
     subscribePageFor,
     menuClick: (menuItemId, tabId) => chrome.tabs.get(tabId).then(tab => {
         if ( menuItemId === MENU_MEDIA ) { return temporarilyAllowLargeMedia(tab.id); }
+        if ( menuItemId === MENU_PICKER ) { return startPicker(tab.id).then(( ) => true); }
     }),
 };

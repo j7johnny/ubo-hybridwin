@@ -6,7 +6,8 @@ import https from 'node:https';
 
 // `extra.pages` (url -> html) adds documents that are not part of the case list;
 // `extra.hosts` names further hostnames the proxy answers for; `extra.texts`
-// (url -> text) serves plain-text files such as filter lists.
+// (url -> text) serves plain-text files such as filter lists; `extra.scripts`
+// (url -> text) serves script files.
 export async function startFixture(spec, tlsMaterial, extra = {}) {
     const hits = [];
     let pageDelayMs = 0;
@@ -41,6 +42,10 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
         const path = new URL(url).pathname;
         // /no-content: answers 204, so a navigation to it leaves the document in place.
         if ( path === '/no-content' ) { res.statusCode = 204; return res.end(); }
+        // /cached/…: an image the browser may keep (everything else is "no-store").
+        if ( path.startsWith('/cached/') ) { res.setHeader('cache-control', 'public, max-age=3600, immutable'); res.setHeader('content-type', 'image/gif'); return res.end(gif); }
+        // extra.scripts (url -> text): script files with given content, e.g. a service worker.
+        if ( extra.scripts?.[url] !== undefined ) { res.setHeader('content-type', 'text/javascript'); return res.end(extra.scripts[url]); }
         // /sized/<bytes>.png: a valid image whose response declares exactly that Content-Length.
         const sized = /^\/sized\/(\d+)\.(png|gif|mp4)$/.exec(path);
         if ( sized ) {

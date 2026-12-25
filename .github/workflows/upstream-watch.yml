@@ -88,7 +88,7 @@ jobs:
           # (test:probe is left out: it needs a browser that takes --load-extension.)
           for t in test:engine test:rules-unit test:hybrid test:shadow test:entity test:reload \
                    test:dynrules test:dynrules-ext test:popup test:switches test:dashboard test:live \
-                   test:logger test:commands test:urlrules test:selfcheck test:popunder test:product test:removal test:diff; do
+                   test:logger test:commands test:urlrules test:selfcheck test:popunder test:misc test:picker test:product test:removal test:diff; do
             log="watch-logs/${t#test:}.log"
             if npm run -s "$t" > "$log" 2>&1; then
               echo "SUMMARY watch.$t: passed"

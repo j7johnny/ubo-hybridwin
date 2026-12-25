@@ -39,7 +39,10 @@
     "test:urlrules": "node tests/hybrid/urlrules.mjs --out reports/hybrid-urlrules.json",
     "test:selfcheck": "node tests/hybrid/selfcheck.mjs --out reports/hybrid-selfcheck.json",
     "test:popunder": "node tests/hybrid/popunder.mjs --out reports/hybrid-popunder.json",
-    "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json"
+    "test:misc": "node tests/hybrid/misc.mjs --out reports/hybrid-misc.json",
+    "test:picker": "node tests/hybrid/picker.mjs --out reports/hybrid-picker.json",
+    "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json",
+    "measure:cost": "node tests/hybrid/cost.mjs --out reports/hybrid-cost.json"
   },
   "devDependencies": {
     "playwright": "1.66.1",
