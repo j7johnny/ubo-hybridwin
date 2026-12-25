@@ -335,3 +335,27 @@
 
 - 差異測試的腳本在某一組沒有執行時，會讀到上一次留下的結果檔（本機才會發生，CI 每次都是乾淨的目錄）。這次因此看到一組過期的數字，已改為開始前先刪除。
 - 記憶體量測加入 Windows 的行程數字（以 PowerShell 唯讀查詢 `Win32_Process`，在 CI 的 Windows runner 上）。
+- 過濾模式的成本（HYB-COST-01，頁面主執行緒總時間，中位數；run 51751339373）：
+
+  | 環境 | 無擴充功能 | uBO Lite 最佳化 | uBO Lite 完全 | Hybrid 最佳化 | Hybrid 完全 |
+  |---|---|---|---|---|---|
+  | Linux Chromium 159 | 136 ms | 167 | 223 | 164 | 221 |
+  | Linux Google Chrome 158 | 142 | 169 | 223 | 171 | 228 |
+  | Windows Google Chrome 159 | 87 | 104 | 140 | 106 | 133 |
+  | Windows Chromium 159 | 150 | 175 | 229 | 174 | 229 |
+
+### 證據（0.5.7）
+
+- 本機（Chromium 158，0.5.7 的建置）：rules-unit 25、smoke 16、shadow 23、entity 14、dynrules 12、dynrules-ext 14、popup 26、switches 33、dashboard 46、live 14、logger 21、commands 28、urlrules 26、selfcheck 14、popunder 16、misc 7、picker 9、trusted 6、product（替身）21、removal 5——全部通過。差異測試本機只有 Chromium 三組。
+- CI run 51751339373（popunder 修正後、信任規則之前的提交）：六個工作全部通過。Firefox 161（Linux）＋ uBO 1.78.2 的參照組：POP／PU 六案 Hybrid 與參照一致。
+- CI run 51756738298（0.5.7 最終程式）：建置、Windows 套件、兩個 Google Chrome 工作（Windows Chrome 159.0.8154.59、Linux Chrome 158.0.8127.88）、Windows verify（Chromium 159 ＋ Firefox 162）通過，各項數字與本機相同（popup 在 Linux 有畫面時 27）。**Linux verify 沒有跑完**：該工作的時間上限是 30 分鐘，新增的測試讓它在最後一步（差異測試）超時而被取消；在那之前的步驟都通過。已把兩個工作的上限調為 50 分鐘。同一份程式的 Linux ＋ Firefox 差異測試由監看 run 51756739428 涵蓋（全部通過）。
+- 上游監看 run 51756739428（0.5.7 最終程式，uBlock `c368c595`、uAssets `2d17ac4b`）：全部測試通過。
+- HYB-TRUST-01 各處的數字（完全未被過濾的造訪數／30）：本機兩輪 官方 27、24，Hybrid 修正前 24、修正後 30；CI Linux Google Chrome 158 官方 25、Hybrid 30；CI Windows（Chrome 159、Chromium 159）官方 30、Hybrid 30。也就是說競速在 Windows runner 上沒有出現，修正的效果只在 Linux 上量到。
+- HYB-MEM-01（run 51756738298）：Windows 首次有行程數字——見 `PARITY.md`。
+
+### 仍未驗證／剩餘
+
+- 使用者主機上的一切（0.5.0 安裝後沒有新的回報）。自我檢查是為了讓這一步變得便宜，不是取代它。
+- 真實網站上的彈出視窗／popunder；參照在 worker 與快取案例上的行為。
+- 每日自動發布（3b）：未同意、未做。監看流程穩定運作幾天後再請使用者決定。
+- 記錄器仍缺：scriptlet、程序式與例外的外觀規則、DOM 檢視器。

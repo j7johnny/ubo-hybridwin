@@ -194,3 +194,32 @@ C 與 A 的 2 個差異：EVAL-004（HTML filtering，平台限制）、EVAL-003
 
 - F04（介面）：右鍵選單加入「訂閱過濾清單…」（HYB-CMD-01 28 項）。其餘與 0.5.5 相同。
 
+
+## 2026-12-25：Hybrid 0.5.7
+
+參照：Firefox 161 + uBlock Origin 1.78.2；對照：Chromium／Google Chrome 158–159 + uBO Lite 2026.1223.54。
+
+- F08（彈出視窗、popunder）：原本「未測試」。差異測試新增 6 案，Hybrid 與參照 6/6 一致；官方 uBO Lite 5/6（不處理 popunder）。
+  - 過程中量到 Hybrid 一度比參照多關一種情況（PU-001），原因是照上游程式碼的原意實作了一個在參照版本中實際不生效的條件；已移除（D43）。
+  - 規則表與上游引擎逐案比對：14,100 個組合一致。清單中 29 條 `$popunder` 規則有 1 條無法表示。
+- F11（Service worker、快取、WebRTC）：原本「未測試」，改為「部分相容」。worker 與 service worker 的請求會被過濾（HYB-MISC-01）；規則對快取中的資源在下次載入時生效；同一份文件內已載入的資源不受新規則影響（已記錄為限制）；WebRTC 在桌面版上游沒有對應功能。這些案例**沒有**與參照比較。
+- F03（外觀過濾、元素選擇器、信任的網站）：
+  - 元素選擇器首次有測試（HYB-PICK-01，9 項）。
+  - 信任的網站：在 Linux（本機 Chromium 158 與 runner 的 Google Chrome 158）量到官方 uBO Lite 的信任規則在 30 次造訪中有 3–6 次仍讓清單規則擋下請求；Hybrid 0.5.7 加一條規則後 30/30 未被過濾（D46）。Windows runner（Chrome／Chromium 159）上官方版本兩次都是 30/30，競速沒有出現，所以在 Windows 上這項修正的效果沒有被量到，只能說沒有變差。
+  - 「完全」模式的成本（HYB-COST-01，單一測試頁，頁面主執行緒時間）：
+
+    | 環境 | 無擴充功能 | uBO Lite 最佳化 | uBO Lite 完全 | Hybrid 最佳化 | Hybrid 完全 |
+    |---|---|---|---|---|---|
+    | Linux Chromium 159 | 136 ms | 167 | 223 | 164 | 221 |
+    | Linux Google Chrome 158 | 142 | 169 | 223 | 171 | 228 |
+    | Windows Google Chrome 159 | 87 | 104 | 140 | 106 | 133 |
+    | Windows Chromium 159 | 150 | 175 | 229 | 174 | 229 |
+
+    （CI run 51751339373；最終程式的 run 51756738298 數字相近。）結論只有兩點：「完全」比「最佳化」多約三成的主執行緒時間；Hybrid 與官方 uBO Lite 沒有可分辨的差距。不代表真實網站。
+- F07（記錄器）：加入被關閉的彈出視窗與 popunder。
+- 記憶體（HYB-MEM-01，run 51756738298）：首次有 Windows 的行程數字。Windows runner（Google Chrome 159／Chromium 159，private bytes）：官方 uBO Lite 45.4／48.3 MB，Hybrid 74.3／64.4 MB，記錄器開啟 125.4／131.8 MB，關閉後 67.7／72.4 MB。Linux Google Chrome 158（private）：34.9／59.8／114.4／55.3 MB。
+- F05：更正過時的記載（使用者指令碼的路徑早已有測試）。
+- F04：加入自我檢查（HYB-SELF-01）。「支援」分頁不移植的理由補上：原版的支援分頁會把回報送到 uBlock Origin 自己的追蹤系統，不適合非官方版本。
+- F02：加入每日上游監看（只測試，不發布）。
+
+未驗證（與先前相同）：使用者主機上的一切；真實網站上的彈出視窗與 popunder（測試用的是本機的測試頁與真實清單中的規則）。
