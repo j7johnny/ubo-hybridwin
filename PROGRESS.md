@@ -381,4 +381,5 @@
 - 沒有寫 proxy，沒有動憑證或 proxy 設定。只盤點清單（`npm run inventory:proxy`，本機，清單快照 `lists-20261224-0246`）：456,359 條規則中，只有 proxy 做得到的是 HTML 過濾 568 條、`replace=` 93 條、`ipaddress=` 117 條，合計 0.17%；HTML 過濾的 338 條與 `replace=` 的 65 條寫在 Firefox 專用的條件區塊裡。`header=`（45）、`##^responseheader()`（10）、`urlskip=`（244）uBO Lite 的轉換已經涵蓋。`uritransform=`（24）沒有轉換，但可能不靠 proxy 以 DNR 做到（沒有試）。
 - 這些能力（HTML 過濾、`replace=`、CNAME 還原）在 Chrome 的 MV2 版 uBlock Origin 也不存在。
 - 建議：現在不做 proxy。理由、proxy 在使用者電腦上需要的八件事、沒有做的事：`docs/STUDY-HTTPS-PROXY.md`、D48。
+- main 的最終狀態（`a4f54dd`，含兩份研究）CI run 51765934856：六個工作全部通過。之後只有這一筆文件提交（標記為不觸發 CI）。
 - 使用者核准的項目（1、2、3a，以及排在最後、只做可行性的 4、5）到此都已處理。項目 6（記錄器的 scriptlet／程序式規則條目）與項目 7 的剩餘部分評估後認為價值低，沒有做；3b（每日自動發布）未獲同意，沒有做。
