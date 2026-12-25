@@ -29,4 +29,6 @@ process.stdout.write([ h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(1
 export UBH_FETCH_MODE="${UBH_FETCH_MODE:-replay}"
 export UBH_RAW_DIR="$RAW"
 export NODE_OPTIONS="--import=$ROOT/tools/fetch-shim.mjs ${NODE_OPTIONS:-}"
+# Study (D47): keep what upstream's script stages for its ruleset builder.
+if [ -n "${UBH_KIT_DIR:-}" ]; then rm -rf "$UBH_KIT_DIR"; export NODE_OPTIONS="--import=$ROOT/tools/kit-capture.mjs $NODE_OPTIONS"; fi
 ( cd "$UBO" && bash tools/make-mv3.sh chromium "$1" )

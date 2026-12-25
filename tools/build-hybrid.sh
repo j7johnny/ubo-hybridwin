@@ -83,4 +83,9 @@ echo "content-tree-sha256: $(bash tools/tree-hash.sh "$OUTDIR")"
 zip -v | sed -n 2p
 
 # Leave the upstream checkout pristine again.
+# Study (D47): the kit for a rebuild with Node alone, while the upstream tree is
+# still as the build used it.
+if [ -n "${UBH_KIT_DIR:-}" ]; then
+  node tools/make-kit.mjs --kit "$UBH_KIT_DIR" --built "$OUTDIR" --info "$INFO" --version "$VERSION"
+fi
 git -C "$UBO" checkout -q -- .
