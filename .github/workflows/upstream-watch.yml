@@ -1,0 +1,171 @@
+name: upstream-watch
+
+# Once a day: take what uBlock Origin, uBO Lite and uAssets have now, build
+# with it and run the tests. Nothing is committed and nothing is published;
+# the pins in the repository stay where they are. When the build or a test
+# fails, one issue says so (and is closed again by the first run that passes).
+
+on:
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+    inputs:
+      report:
+        description: 'Open, update or close the issue as a scheduled run would'
+        type: boolean
+        default: false
+  # A change to this file is tried at once (without touching the issue).
+  push:
+    paths: [ '.github/workflows/upstream-watch.yml' ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    name: latest upstream, build, tests (nothing is published)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      issues: write # the one issue that reports a failure
+    env:
+      # Google Chrome as preinstalled on the runner image.
+      BROWSER_CHANNEL: chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.x'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Move the pins to what upstream has now (in this checkout only)
+        id: pins
+        run: |
+          node tools/refresh-pins.mjs | tee pins.txt
+          npm run upstream
+          git -C .work/upstream/uBlock submodule update --init --depth 1
+          for r in uBlock uBOL-home uAssets; do
+            [ -d ".work/upstream/$r" ] && echo "SUMMARY watch.$r: $(git -C ".work/upstream/$r" rev-parse HEAD)"
+          done
+      - name: Record the lists as their servers send them now
+        id: lists
+        run: |
+          export UBH_FETCH_MODE=record UBH_RAW_DIR="$PWD/.work/lists/raw"
+          bash tools/build-upstream.sh 0.0.0 > upstream-build.log 2>&1 || { tail -40 upstream-build.log; exit 1; }
+          node tools/record-lists.mjs --built .work/upstream/uBlock/dist/build/uBOLite.chromium \
+            --rulesets .work/upstream/uBlock/platform/mv3/rulesets.json
+          echo "SUMMARY watch.listFiles: $(find .work/lists/raw/files -type f | wc -l)"
+      - name: Build the Hybrid extension from them (no network)
+        id: build
+        run: |
+          NODE_DIR="$(dirname "$(command -v node)")"
+          sudo unshare -n sudo -u "$USER" env "PATH=$NODE_DIR:$PATH" HOME="$HOME" bash tools/build-hybrid.sh \
+            || { tail -40 .work/hybrid-upstream-build.log 2>/dev/null; exit 1; }
+          npm run engine
+          echo "SUMMARY watch.rulesets: $(node -p 'require("./dist/hybrid-chromium/manifest.json").declarative_net_request.rule_resources.length')"
+      - name: Fetch reference uBO package for Firefox (hash-verified)
+        run: |
+          URL="$(node -p 'require("./upstream.lock.json").reference_builds.uBO_firefox.url')"
+          SHA="$(node -p 'require("./upstream.lock.json").reference_builds.uBO_firefox.sha256')"
+          mkdir -p .work/ref
+          curl -sSfL -o .work/ref/ubo-firefox.xpi "$URL"
+          echo "$SHA  .work/ref/ubo-firefox.xpi" | sha256sum -c -
+          echo "UBO_XPI=$PWD/.work/ref/ubo-firefox.xpi" >> "$GITHUB_ENV"
+          if [ -n "${GECKOWEBDRIVER:-}" ]; then echo "GECKODRIVER=$GECKOWEBDRIVER/geckodriver" >> "$GITHUB_ENV"; fi
+      - name: Tests (each one runs whatever the others did)
+        id: tests
+        run: |
+          mkdir -p reports watch-logs
+          export HYBRID_EXT="$PWD/dist/hybrid-chromium"
+          : > failed.txt
+          for t in test:engine test:probe test:rules-unit test:hybrid test:shadow test:entity test:reload \
+                   test:dynrules test:dynrules-ext test:popup test:switches test:dashboard test:live \
+                   test:logger test:commands test:urlrules test:product test:removal test:diff; do
+            log="watch-logs/${t#test:}.log"
+            if npm run -s "$t" > "$log" 2>&1; then
+              echo "SUMMARY watch.$t: passed"
+            else
+              echo "SUMMARY watch.$t: FAILED"
+              echo "$t" >> failed.txt
+              { grep -E '^(FAIL|ERROR)' "$log" || tail -5 "$log"; } | cut -c1-300 | head -12
+            fi
+          done
+          node tools/summarize-reports.mjs || true
+          [ ! -s failed.txt ]
+      - name: Summary
+        if: always()
+        env:
+          PINS: ${{ steps.pins.outcome }}
+          LISTS: ${{ steps.lists.outcome }}
+          BUILD: ${{ steps.build.outcome }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          RUN="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "Run: $RUN"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Fetch latest upstream | $PINS |"
+            echo "| Record lists | $LISTS |"
+            echo "| Build | $BUILD |"
+            echo "| Tests | $TESTS |"
+            echo
+            echo "Upstream at the time of the run (the repository's pins are unchanged):"
+            echo
+            echo '```'
+            cat pins.txt 2>/dev/null || echo "(not read)"
+            echo '```'
+            if [ -s failed.txt ]; then
+              echo
+              echo "Failing tests:"
+              echo
+              echo '```'
+              while read -r t; do
+                echo "== $t"
+                { grep -E '^(FAIL|ERROR)' "watch-logs/${t#test:}.log" || tail -5 "watch-logs/${t#test:}.log"; } | cut -c1-300 | head -12
+              done < failed.txt
+              echo '```'
+            fi
+          } > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PINS" = success ] && [ "$LISTS" = success ] && [ "$BUILD" = success ] && [ "$TESTS" = success ]; then
+            echo "ok=true" >> "$GITHUB_ENV"; echo "SUMMARY watch.result: passed"
+          else
+            echo "ok=false" >> "$GITHUB_ENV"; echo "SUMMARY watch.result: FAILED"
+          fi
+      - name: Report in one issue
+        if: always() && (github.event_name == 'schedule' || inputs.report)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE='Upstream watch: the build or the tests fail with the latest upstream'
+          N="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json number,title \
+                --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)"
+          if [ "$ok" = true ]; then
+            if [ -n "$N" ]; then
+              gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body "Passes again with the latest upstream: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+              gh issue close "$N" --repo "$GITHUB_REPOSITORY"
+            fi
+          elif [ -n "$N" ]; then
+            gh issue comment "$N" --repo "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file body.md
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: upstream-watch
+          path: |
+            reports/
+            watch-logs/
+            pins.txt
+            upstream-build.log
+          retention-days: 14
