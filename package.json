@@ -38,6 +38,7 @@
     "test:commands": "node tests/hybrid/commands.mjs --out reports/hybrid-commands.json",
     "test:urlrules": "node tests/hybrid/urlrules.mjs --out reports/hybrid-urlrules.json",
     "test:selfcheck": "node tests/hybrid/selfcheck.mjs --out reports/hybrid-selfcheck.json",
+    "test:popunder": "node tests/hybrid/popunder.mjs --out reports/hybrid-popunder.json",
     "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json"
   },
   "devDependencies": {

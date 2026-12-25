@@ -85,11 +85,27 @@ try {
         try { return [ it.id, { value: String(w.eval(it.expr)) } ]; } catch (e) { return [ it.id, { value: `throw:${e.name}` } ]; }
     }));
     let probed = [];
-    const loadOnce = async () => {
+    const clicked = spec.cases.filter(c => c.kind === 'popup' || c.kind === 'popunder');
+    const S = ( ) => `/session/${sessionId}`;
+    // Every open tab with its address; a tab that went away meanwhile is left out.
+    const tabs = async ( ) => {
+        const out = [];
+        for ( const handle of await wd('GET', `${S()}/window/handles`) ) {
+            try {
+                await wd('POST', `${S()}/window`, { handle });
+                out.push({ handle, url: await wd('GET', `${S()}/url`) });
+            } catch { /* closed between the two calls */ }
+        }
+        return out;
+    };
+    const loadOnce = async (final = false) => {
         fixture.take();
         probed = [];
         for ( const pageURL of fixture.pageURLs ) {
             const onPage = inPage.filter(c => c.page === pageURL);
+            const toClick = clicked.filter(c => c.page === pageURL);
+            // Pages that only hold buttons are visited once, at the end.
+            if ( final === false && toClick.length !== 0 && onPage.length === 0 ) { continue; }
             await wd('POST', `/session/${sessionId}/url`, { url: 'about:blank' });
             // A navigation that the extension blocks is reported as an error by WebDriver.
             await wd('POST', `/session/${sessionId}/url`, { url: pageURL }).catch(() => {});
@@ -99,6 +115,36 @@ try {
                     script: `return (${PROBE.toString()})(arguments[0]);`,
                     args: [ onPage ],
                 }).catch(e => onPage.map(c => [ c.id, { error: String(e).slice(0, 120) } ])));
+            }
+            // A real click on each button, then: which tabs are open?
+            for ( const c of final ? toClick : [] ) {
+                try {
+                    const home = await wd('GET', `${S()}/window`);
+                    const before = new Set(await wd('GET', `${S()}/window/handles`));
+                    const el = await wd('POST', `${S()}/element`, { using: 'css selector', value: `#${c.id}` });
+                    await wd('POST', `${S()}/element/${Object.values(el)[0]}/click`, {});
+                    await sleep(3000);
+                    const now = await tabs();
+                    const urls = now.filter(t => before.has(t.handle) === false || t.handle === home).map(t => t.url);
+                    report.cases[c.id] = c.kind === 'popup'
+                        ? { popupOpen: now.some(t => before.has(t.handle) === false), urls }
+                        : { underOpen: urls.some(u => u.startsWith(c.url)), urls };
+                    // Leave one tab open, showing the page again for the next button.
+                    const stay = now.find(t => t.handle === home) ?? now[0];
+                    for ( const t of now ) {
+                        if ( t.handle === stay.handle ) { continue; }
+                        await wd('POST', `${S()}/window`, { handle: t.handle });
+                        await wd('DELETE', `${S()}/window`);
+                    }
+                    await wd('POST', `${S()}/window`, { handle: stay.handle });
+                    await wd('POST', `${S()}/url`, { url: pageURL }).catch(() => {});
+                    await sleep(800);
+                } catch (e) {
+                    report.cases[c.id] = { error: String(e?.message ?? e).slice(0, 200) };
+                    // Whatever happened, go on from a tab that exists.
+                    const left = await wd('GET', `${S()}/window/handles`).catch(() => []);
+                    if ( left.length !== 0 ) { await wd('POST', `${S()}/window`, { handle: left[0] }).catch(() => {}); }
+                }
             }
         }
         return new Set(fixture.take());
@@ -113,7 +159,7 @@ try {
         if ( xpi === undefined || report.ready ) { break; }
         await sleep(1000);
     }
-    seen = await loadOnce();
+    seen = await loadOnce(true);
     report.pageReached = seen.has(spec.page);
     for ( const c of spec.cases ) {
         if ( c.kind === 'network' || c.kind === 'navigation' ) {

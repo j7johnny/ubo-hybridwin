@@ -170,6 +170,49 @@ const lite = ( ) => [
     check('url-rule-any-type-leaves-documents-alone', URL_RULE_TYPES.includes('main_frame') === false && URL_RULE_TYPES.includes('sub_frame') && looksLikeUrlRule([ '*', 'https://x.test/', '*', 'block' ]) && looksLikeUrlRule([ '*', 'x.test', '*', 'block' ]) === false);
 }
 
+// Popunder filters (extension/hybrid/popunder.js).
+{
+    const { parsePopunderFilter, popunderVerdict } = await imp(`${root}/extension/hybrid/popunder.js`);
+    const P = parsePopunderFilter;
+    const parsed = {
+        any3p: P('*$popunder,3p,domain=bs.to|burningseries.*'),
+        bare: P('$popunder,domain=a.test|b.test'),
+        host: P('||ad.test^$popunder'),
+        both: P('||ad.test^$popup,popunder'),
+        hostFrom: P('||booking.test^$popunder,domain=michelin.*'),
+        allow: P('@@||good.test^$popunder,domain=ouo.io'),
+        path: P('*/bens/vinos.js$popunder'),
+        negated: P('*$popunder,domain=~a.test'),
+        otherOption: P('||ad.test^$popunder,script'),
+        notOne: P('||ad.test^$popup'),
+        cosmetic: P('a.test##+js(set, popunder, 1)'),
+        comment: P('! *$popunder,domain=a.test'),
+    };
+    check('popunder-filters-are-read', JSON.stringify(parsed.any3p) === JSON.stringify({ to: null, p3: true, from: [ 'bs.to', 'burningseries.*' ], allow: false }) &&
+        parsed.bare.to === null && parsed.bare.from.length === 2 && parsed.host.to === 'ad.test' && parsed.host.from === null && parsed.both.to === 'ad.test' &&
+        parsed.hostFrom.from[0] === 'michelin.*' && parsed.allow.allow === true && parsed.allow.to === 'good.test', JSON.stringify(parsed));
+    check('popunder-filters-that-cannot-be-kept-are-told-apart', parsed.path === null && parsed.negated === null && parsed.otherOption === null &&
+        parsed.notOne === undefined && parsed.cosmetic === undefined && parsed.comment === undefined, JSON.stringify(parsed));
+    const filters = [ parsed.any3p, parsed.host, parsed.hostFrom, parsed.allow, P('*$popunder,domain=ouo.io') ];
+    const V = (site, siteDomain, target, targetDomain) => popunderVerdict(filters, { hostname: site, domain: siteDomain }, { hostname: target, domain: targetDomain });
+    const v = {
+        site3p: V('bs.to', 'bs.to', 'x.other.test', 'other.test'),
+        site1p: V('bs.to', 'bs.to', 'www.bs.to', 'bs.to'),
+        entity: V('www.burningseries.co.uk', 'burningseries.co.uk', 'x.other.test', 'other.test'),
+        entityLookalike: V('burningseries.evil.test', 'evil.test', 'x.other.test', 'other.test'),
+        entityPrefix: V('notburningseries.co', 'notburningseries.co', 'x.other.test', 'other.test'),
+        host: V('site.test', 'site.test', 'sub.ad.test', 'ad.test'),
+        hostLookalike: V('site.test', 'site.test', 'bad.test', 'bad.test'),
+        hostFromMiss: V('site.test', 'site.test', 'booking.test', 'booking.test'),
+        hostFromHit: V('www.michelin.fr', 'michelin.fr', 'booking.test', 'booking.test'),
+        siteWide: V('ouo.io', 'ouo.io', 'x.other.test', 'other.test'),
+        exception: V('ouo.io', 'ouo.io', 'good.test', 'good.test'),
+        unrelated: V('site.test', 'site.test', 'x.other.test', 'other.test'),
+    };
+    check('popunder-verdicts', v.site3p && v.site1p === false && v.entity && v.entityLookalike === false && v.entityPrefix === false &&
+        v.host && v.hostLookalike === false && v.hostFromMiss === false && v.hostFromHit && v.siteWide && v.exception === false && v.unrelated === false, JSON.stringify(v));
+}
+
 const failed = checks.filter(c => c.pass === false).length;
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify({ test: 'HYB-UNIT-01', checks, failed }, null, 1));

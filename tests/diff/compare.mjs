@@ -38,6 +38,12 @@ const outcome = (g, id) => {
         if ( base?.value !== c.expectBaseline || typeof r?.value !== 'string' ) { return 'unknown'; }
         return `value=${r.value}`;
     }
+    if ( c.kind === 'popup' || c.kind === 'popunder' ) {
+        // Only meaningful if the tab stays open in the same browser without any extension.
+        const key = c.kind === 'popup' ? 'popupOpen' : 'underOpen';
+        if ( base?.[key] !== true || typeof r?.[key] !== 'boolean' ) { return 'unknown'; }
+        return r[key] ? 'open' : 'closed';
+    }
     if ( c.kind === 'network-url' ) {
         if ( base?.receivedSearch !== new URL(c.url).search || r?.receivedSearch === undefined ) { return 'unknown'; }
         return r.receivedSearch === null ? 'not-received' : `query=${r.receivedSearch}`;

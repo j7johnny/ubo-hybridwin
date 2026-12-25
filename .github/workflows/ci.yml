@@ -215,6 +215,7 @@ jobs:
       - run: npm run test:commands
       - run: npm run test:urlrules
       - run: npm run test:selfcheck
+      - run: npm run test:popunder
       - name: Memory next to official uBO Lite (a measurement; does not gate)
         continue-on-error: true
         run: npm run measure:memory
@@ -301,6 +302,7 @@ jobs:
       - run: npm run test:commands
       - run: npm run test:urlrules
       - run: npm run test:selfcheck
+      - run: npm run test:popunder
       - name: Memory next to official uBO Lite (a measurement; does not gate)
         continue-on-error: true
         run: npm run measure:memory

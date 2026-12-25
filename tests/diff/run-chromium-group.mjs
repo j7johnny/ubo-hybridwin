@@ -56,11 +56,16 @@ try {
         try { return [ it.id, { value: String(w.eval(it.expr)) } ]; } catch (e) { return [ it.id, { value: `throw:${e.name}` } ]; }
     }));
     let probed = [];
-    const loadOnce = async () => {
+    const clicked = spec.cases.filter(c => c.kind === 'popup' || c.kind === 'popunder');
+    const openTabs = page => context.pages().filter(p => p !== page && p.isClosed() === false);
+    const loadOnce = async (final = false) => {
         fixture.take();
         probed = [];
         for ( const pageURL of fixture.pageURLs ) {
             const onPage = inPage.filter(c => c.page === pageURL);
+            const toClick = clicked.filter(c => c.page === pageURL);
+            // Pages that only hold buttons are visited once, at the end.
+            if ( final === false && toClick.length !== 0 && onPage.length === 0 ) { continue; }
             const page = await context.newPage();
             // A navigation that the extension blocks ends on an error or interstitial page.
             await page.goto(pageURL, { waitUntil: 'load' }).catch(() => {});
@@ -68,7 +73,23 @@ try {
             if ( onPage.length !== 0 ) {
                 probed.push(...await page.evaluate(PROBE, onPage).catch(e => onPage.map(c => [ c.id, { error: String(e).slice(0, 120) } ])));
             }
-            await page.close();
+            // A real click on each button, then: which tabs are open?
+            for ( const c of final ? toClick : [] ) {
+                const keep = new Set(context.pages());
+                try {
+                    await page.click(`#${c.id}`, { timeout: 5000, noWaitAfter: true });
+                    // Not the page's own timer: the page may be the tab that gets closed.
+                    await new Promise(r => setTimeout(r, 3000));
+                    const urls = context.pages().filter(p => p.isClosed() === false && (keep.has(p) === false || p === page)).map(p => p.url());
+                    report.cases[c.id] = c.kind === 'popup'
+                        ? { popupOpen: context.pages().some(p => keep.has(p) === false && p.isClosed() === false), urls }
+                        : { underOpen: urls.some(u => u.startsWith(c.url)), urls };
+                } catch (e) {
+                    report.cases[c.id] = { error: String(e).slice(0, 160) };
+                }
+                for ( const p of context.pages() ) { if ( keep.has(p) === false ) { await p.close().catch(() => {}); } }
+            }
+            if ( page.isClosed() === false ) { await page.close(); }
         }
         return new Set(fixture.take());
     };
@@ -81,7 +102,7 @@ try {
         if ( ext === undefined || report.ready ) { break; }
         await new Promise(r => setTimeout(r, 1000));
     }
-    seen = await loadOnce();
+    seen = await loadOnce(true);
     for ( const c of spec.cases ) {
         if ( c.kind === 'network' || c.kind === 'navigation' ) {
             report.cases[c.id] = { reachedServer: seen.has(c.url) };

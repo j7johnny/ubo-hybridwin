@@ -1,248 +1,290 @@
 {
-  "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine. A case may name its own page; otherwise it is placed on the default page. Kinds: network (did the request reach the server), navigation (same, for a top-level navigation), network-url (which query string reached the server), cosmetic (is the element hidden), eval (value of a page-script expression).",
-  "page": "https://fixture-site.test/",
-  "canary": "NET-001",
-  "cases": [
-    {
-      "id": "NET-001",
-      "kind": "network",
-      "type": "script",
-      "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js"
-    },
-    {
-      "id": "NET-002",
-      "kind": "network",
-      "type": "script",
-      "url": "https://www.google-analytics.com/analytics.js"
-    },
-    {
-      "id": "NET-003",
-      "kind": "network",
-      "type": "image",
-      "url": "https://ad.doubleclick.net/pixel.gif"
-    },
-    {
-      "id": "NET-004",
-      "kind": "network",
-      "type": "script",
-      "url": "https://fixture-site.test/app.js"
-    },
-    {
-      "id": "NET-005",
-      "kind": "network",
-      "type": "image",
-      "url": "https://cdn.fixture-site.test/photo.png"
-    },
-    {
-      "id": "NET-006",
-      "kind": "network",
-      "type": "script",
-      "url": "https://static.fixture-site.test/ads/banner_ad.js"
-    },
-    {
-      "id": "NET-007",
-      "kind": "network",
-      "type": "image",
-      "url": "https://www.facebook.com/tr?id=1&ev=PageView"
-    },
-    {
-      "id": "NET-008",
-      "kind": "network",
-      "type": "sub_frame",
-      "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x"
-    },
-    {
-      "id": "NET-009",
-      "kind": "network",
-      "type": "script",
-      "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST"
-    },
-    {
-      "id": "NET-010",
-      "kind": "network",
-      "type": "script",
-      "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
-    },
-    {
-      "id": "NET-011",
-      "kind": "network",
-      "type": "script",
-      "url": "https://static.hotjar.com/c/hotjar-1.js"
-    },
-    {
-      "id": "NET-012",
-      "kind": "network",
-      "type": "image",
-      "url": "https://other-site.test/images/logo.png"
-    },
-    {
-      "id": "NET-013",
-      "kind": "network",
-      "type": "script",
-      "url": "https://static.gamezop.com/sdk.js",
-      "page": "https://gplinks.co/",
-      "note": "uBlock filters: ||gamezop.com^$domain=gplinks.* (entity domain; not expressible as a DNR initiator domain)"
-    },
-    {
-      "id": "NET-014",
-      "kind": "network",
-      "type": "script",
-      "url": "https://static.gamezop.com/sdk.js?c=control",
-      "page": "https://fixture-site.test/",
-      "note": "control for NET-013: same resource from an unrelated page must not be blocked"
-    },
-    {
-      "id": "NET-015",
-      "kind": "network",
-      "type": "image",
-      "url": "https://i.imgur.com/hybrid-test.png",
-      "page": "https://megalink.io/",
-      "note": "uBlock filters: ||i.imgur.com^$domain=megalink.* (second entity-domain case, used for the cold-start measurement)"
-    },
-    {
-      "id": "COS-001",
-      "kind": "cosmetic",
-      "selector": ".sponsored-ad",
-      "html": "<div class=\"sponsored-ad\">cos-001</div>",
-      "note": "EasyList generic ##.sponsored-ad"
-    },
-    {
-      "id": "COS-002",
-      "kind": "cosmetic",
-      "selector": "#ad_banner",
-      "html": "<div id=\"ad_banner\">cos-002</div>",
-      "note": "EasyList generic ###ad_banner"
-    },
-    {
-      "id": "COS-003",
-      "kind": "cosmetic",
-      "selector": ".ad-slot",
-      "html": "<div class=\"ad-slot\">cos-003</div>",
-      "note": "EasyList generic ##.ad-slot"
-    },
-    {
-      "id": "COS-004",
-      "kind": "cosmetic",
-      "selector": ".article-body",
-      "html": "<div class=\"article-body\">cos-004</div>",
-      "note": "control: must stay visible"
-    },
-    {
-      "id": "NET-016",
-      "kind": "network",
-      "type": "script",
-      "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?case=NET-016",
-      "page": "https://next-episode.net/",
-      "note": "exception filter: @@||pagead2.googlesyndication.com^$script,domain=next-episode.net"
-    },
-    {
-      "id": "NET-017",
-      "kind": "network",
-      "type": "script",
-      "url": "https://smartlook.com/app.js",
-      "page": "https://smartlook.com/",
-      "note": "first-party request against ||smartlook.com^$3p"
-    },
-    {
-      "id": "NET-018",
-      "kind": "network",
-      "type": "script",
-      "url": "https://web-sdk.smartlook.com/recorder.js",
-      "note": "third-party request against ||smartlook.com^$3p"
-    },
-    {
-      "id": "NAV-001",
-      "kind": "navigation",
-      "url": "https://ad.doubleclick.net/hybrid-nav",
-      "note": "strict blocking: top-level navigation to a blocked host"
-    },
-    {
-      "id": "NAV-002",
-      "kind": "navigation",
-      "url": "https://pahe.plus/hybrid-nav",
-      "note": "||pahe.plus^$~doc: the filter excludes documents, so navigating to the site must not be blocked"
-    },
-    {
-      "id": "URL-001",
-      "kind": "network-url",
-      "type": "image",
-      "url": "https://www.adweek.com/hybrid-pixel.png?traffic_source=test&keep=1",
-      "note": "||adweek.com^$removeparam=traffic_source"
-    },
-    {
-      "id": "COS-005",
-      "kind": "cosmetic",
-      "selector": ".global-banner",
-      "html": "<div class=\"global-banner\">cos-005</div>",
-      "page": "https://cyclingnews.com/",
-      "note": "specific cosmetic filter: cyclingnews.com##.global-banner"
-    },
-    {
-      "id": "EVAL-001",
-      "kind": "eval",
-      "page": "https://pahe.plus/",
-      "html": "<script>window.blurred = true;</script>",
-      "expr": "String(window.blurred)",
-      "expectBaseline": "true",
-      "note": "scriptlet: pahe.plus##+js(set, blurred, false)"
-    },
-    {
-      "id": "EVAL-002",
-      "kind": "eval",
-      "page": "https://pdftoshokan.com/",
-      "html": "<script>window.doAdRedirect = function(){ window.__redirected = 1; }; window.doAdRedirect();</script>",
-      "expr": "String(window.__redirected)",
-      "expectBaseline": "1",
-      "note": "scriptlet: pdftoshokan.com##+js(set, doAdRedirect, noopFunc)"
-    },
-    {
-      "id": "EVAL-003",
-      "kind": "eval",
-      "page": "https://community.ipinfo.io/",
-      "html": "<script>window.__w='pending';try{const w=new Worker(URL.createObjectURL(new Blob(['postMessage(1)'],{type:'text/javascript'})));w.onmessage=function(){window.__w='worker-ran'};w.onerror=function(){window.__w='worker-blocked'};}catch(e){window.__w='worker-blocked'}</script>",
-      "expr": "String(window.__w)",
-      "expectBaseline": "worker-ran",
-      "note": "CSP injection: ||community.ipinfo.io^$csp=worker-src 'none'"
-    },
-    {
-      "id": "EVAL-004",
-      "kind": "eval",
-      "page": "https://jeuxvideo.com/",
-      "html": "<script>var wadsBlocking = 1; window.__inline = 'ran';</script>",
-      "expr": "String(window.__inline)",
-      "expectBaseline": "ran",
-      "note": "HTML filtering (response body): jeuxvideo.com##^script:has-text(wadsBlocking). Needs a capability Chrome extensions do not have."
-    },
-    {
-      "id": "EVAL-005",
-      "kind": "eval",
-      "expr": "typeof window.ga",
-      "expectBaseline": "undefined",
-      "note": "redirect resource: google-analytics analytics.js replaced by a neutered script that defines ga()"
-    },
-    {
-      "id": "EVAL-006",
-      "kind": "eval",
-      "expr": "typeof (window.googletag && window.googletag.cmd)",
-      "expectBaseline": "undefined",
-      "note": "redirect resource: gpt.js replaced by a neutered script that defines googletag"
-    },
-    {
-      "id": "COS-006",
-      "kind": "cosmetic",
-      "selector": ".werbung",
-      "html": "<div class=\"werbung\">cos-006</div>",
-      "page": "https://transfermarkt.co.uk/",
-      "note": "entity-based specific cosmetic filter: transfermarkt.*##.werbung (class chosen so that no generic filter matches it)"
-    },
-    {
-      "id": "EVAL-007",
-      "kind": "eval",
-      "page": "https://megalink.io/",
-      "html": "<script>window.app_vars = { force_disable_adblock: 1 }; window.__read = 'pending'; try { void window.app_vars.force_disable_adblock; window.__read = 'read-ok'; } catch (e) { window.__read = 'aborted'; }</script>",
-      "expr": "String(window.__read)",
-      "expectBaseline": "read-ok",
-      "note": "entity-based scriptlet: megalink.*##+js(aopr, app_vars.force_disable_adblock)"
-    }
-  ]
+ "note": "HTTPS fixture. Every hostname is answered by the local fixture proxy with a self-signed test certificate; nothing leaves the machine. A case may name its own page; otherwise it is placed on the default page. Kinds: network (did the request reach the server), navigation (same, for a top-level navigation), network-url (which query string reached the server), cosmetic (is the element hidden), eval (value of a page-script expression). popup (a button opens the address in a new tab: is that tab still open afterwards), popunder (a button opens the page again in a new tab and sends the old tab to the address: is a tab showing that address still open afterwards).",
+ "page": "https://fixture-site.test/",
+ "canary": "NET-001",
+ "cases": [
+  {
+   "id": "NET-001",
+   "kind": "network",
+   "type": "script",
+   "url": "https://securepubads.g.doubleclick.net/tag/js/gpt.js"
+  },
+  {
+   "id": "NET-002",
+   "kind": "network",
+   "type": "script",
+   "url": "https://www.google-analytics.com/analytics.js"
+  },
+  {
+   "id": "NET-003",
+   "kind": "network",
+   "type": "image",
+   "url": "https://ad.doubleclick.net/pixel.gif"
+  },
+  {
+   "id": "NET-004",
+   "kind": "network",
+   "type": "script",
+   "url": "https://fixture-site.test/app.js"
+  },
+  {
+   "id": "NET-005",
+   "kind": "network",
+   "type": "image",
+   "url": "https://cdn.fixture-site.test/photo.png"
+  },
+  {
+   "id": "NET-006",
+   "kind": "network",
+   "type": "script",
+   "url": "https://static.fixture-site.test/ads/banner_ad.js"
+  },
+  {
+   "id": "NET-007",
+   "kind": "network",
+   "type": "image",
+   "url": "https://www.facebook.com/tr?id=1&ev=PageView"
+  },
+  {
+   "id": "NET-008",
+   "kind": "network",
+   "type": "sub_frame",
+   "url": "https://googleads.g.doubleclick.net/pagead/ads?client=x"
+  },
+  {
+   "id": "NET-009",
+   "kind": "network",
+   "type": "script",
+   "url": "https://www.googletagmanager.com/gtm.js?id=GTM-TEST"
+  },
+  {
+   "id": "NET-010",
+   "kind": "network",
+   "type": "script",
+   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"
+  },
+  {
+   "id": "NET-011",
+   "kind": "network",
+   "type": "script",
+   "url": "https://static.hotjar.com/c/hotjar-1.js"
+  },
+  {
+   "id": "NET-012",
+   "kind": "network",
+   "type": "image",
+   "url": "https://other-site.test/images/logo.png"
+  },
+  {
+   "id": "NET-013",
+   "kind": "network",
+   "type": "script",
+   "url": "https://static.gamezop.com/sdk.js",
+   "page": "https://gplinks.co/",
+   "note": "uBlock filters: ||gamezop.com^$domain=gplinks.* (entity domain; not expressible as a DNR initiator domain)"
+  },
+  {
+   "id": "NET-014",
+   "kind": "network",
+   "type": "script",
+   "url": "https://static.gamezop.com/sdk.js?c=control",
+   "page": "https://fixture-site.test/",
+   "note": "control for NET-013: same resource from an unrelated page must not be blocked"
+  },
+  {
+   "id": "NET-015",
+   "kind": "network",
+   "type": "image",
+   "url": "https://i.imgur.com/hybrid-test.png",
+   "page": "https://megalink.io/",
+   "note": "uBlock filters: ||i.imgur.com^$domain=megalink.* (second entity-domain case, used for the cold-start measurement)"
+  },
+  {
+   "id": "COS-001",
+   "kind": "cosmetic",
+   "selector": ".sponsored-ad",
+   "html": "<div class=\"sponsored-ad\">cos-001</div>",
+   "note": "EasyList generic ##.sponsored-ad"
+  },
+  {
+   "id": "COS-002",
+   "kind": "cosmetic",
+   "selector": "#ad_banner",
+   "html": "<div id=\"ad_banner\">cos-002</div>",
+   "note": "EasyList generic ###ad_banner"
+  },
+  {
+   "id": "COS-003",
+   "kind": "cosmetic",
+   "selector": ".ad-slot",
+   "html": "<div class=\"ad-slot\">cos-003</div>",
+   "note": "EasyList generic ##.ad-slot"
+  },
+  {
+   "id": "COS-004",
+   "kind": "cosmetic",
+   "selector": ".article-body",
+   "html": "<div class=\"article-body\">cos-004</div>",
+   "note": "control: must stay visible"
+  },
+  {
+   "id": "NET-016",
+   "kind": "network",
+   "type": "script",
+   "url": "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?case=NET-016",
+   "page": "https://next-episode.net/",
+   "note": "exception filter: @@||pagead2.googlesyndication.com^$script,domain=next-episode.net"
+  },
+  {
+   "id": "NET-017",
+   "kind": "network",
+   "type": "script",
+   "url": "https://smartlook.com/app.js",
+   "page": "https://smartlook.com/",
+   "note": "first-party request against ||smartlook.com^$3p"
+  },
+  {
+   "id": "NET-018",
+   "kind": "network",
+   "type": "script",
+   "url": "https://web-sdk.smartlook.com/recorder.js",
+   "note": "third-party request against ||smartlook.com^$3p"
+  },
+  {
+   "id": "NAV-001",
+   "kind": "navigation",
+   "url": "https://ad.doubleclick.net/hybrid-nav",
+   "note": "strict blocking: top-level navigation to a blocked host"
+  },
+  {
+   "id": "NAV-002",
+   "kind": "navigation",
+   "url": "https://pahe.plus/hybrid-nav",
+   "note": "||pahe.plus^$~doc: the filter excludes documents, so navigating to the site must not be blocked"
+  },
+  {
+   "id": "URL-001",
+   "kind": "network-url",
+   "type": "image",
+   "url": "https://www.adweek.com/hybrid-pixel.png?traffic_source=test&keep=1",
+   "note": "||adweek.com^$removeparam=traffic_source"
+  },
+  {
+   "id": "COS-005",
+   "kind": "cosmetic",
+   "selector": ".global-banner",
+   "html": "<div class=\"global-banner\">cos-005</div>",
+   "page": "https://cyclingnews.com/",
+   "note": "specific cosmetic filter: cyclingnews.com##.global-banner"
+  },
+  {
+   "id": "EVAL-001",
+   "kind": "eval",
+   "page": "https://pahe.plus/",
+   "html": "<script>window.blurred = true;</script>",
+   "expr": "String(window.blurred)",
+   "expectBaseline": "true",
+   "note": "scriptlet: pahe.plus##+js(set, blurred, false)"
+  },
+  {
+   "id": "EVAL-002",
+   "kind": "eval",
+   "page": "https://pdftoshokan.com/",
+   "html": "<script>window.doAdRedirect = function(){ window.__redirected = 1; }; window.doAdRedirect();</script>",
+   "expr": "String(window.__redirected)",
+   "expectBaseline": "1",
+   "note": "scriptlet: pdftoshokan.com##+js(set, doAdRedirect, noopFunc)"
+  },
+  {
+   "id": "EVAL-003",
+   "kind": "eval",
+   "page": "https://community.ipinfo.io/",
+   "html": "<script>window.__w='pending';try{const w=new Worker(URL.createObjectURL(new Blob(['postMessage(1)'],{type:'text/javascript'})));w.onmessage=function(){window.__w='worker-ran'};w.onerror=function(){window.__w='worker-blocked'};}catch(e){window.__w='worker-blocked'}</script>",
+   "expr": "String(window.__w)",
+   "expectBaseline": "worker-ran",
+   "note": "CSP injection: ||community.ipinfo.io^$csp=worker-src 'none'"
+  },
+  {
+   "id": "EVAL-004",
+   "kind": "eval",
+   "page": "https://jeuxvideo.com/",
+   "html": "<script>var wadsBlocking = 1; window.__inline = 'ran';</script>",
+   "expr": "String(window.__inline)",
+   "expectBaseline": "ran",
+   "note": "HTML filtering (response body): jeuxvideo.com##^script:has-text(wadsBlocking). Needs a capability Chrome extensions do not have."
+  },
+  {
+   "id": "EVAL-005",
+   "kind": "eval",
+   "expr": "typeof window.ga",
+   "expectBaseline": "undefined",
+   "note": "redirect resource: google-analytics analytics.js replaced by a neutered script that defines ga()"
+  },
+  {
+   "id": "EVAL-006",
+   "kind": "eval",
+   "expr": "typeof (window.googletag && window.googletag.cmd)",
+   "expectBaseline": "undefined",
+   "note": "redirect resource: gpt.js replaced by a neutered script that defines googletag"
+  },
+  {
+   "id": "COS-006",
+   "kind": "cosmetic",
+   "selector": ".werbung",
+   "html": "<div class=\"werbung\">cos-006</div>",
+   "page": "https://transfermarkt.co.uk/",
+   "note": "entity-based specific cosmetic filter: transfermarkt.*##.werbung (class chosen so that no generic filter matches it)"
+  },
+  {
+   "id": "EVAL-007",
+   "kind": "eval",
+   "page": "https://megalink.io/",
+   "html": "<script>window.app_vars = { force_disable_adblock: 1 }; window.__read = 'pending'; try { void window.app_vars.force_disable_adblock; window.__read = 'read-ok'; } catch (e) { window.__read = 'aborted'; }</script>",
+   "expr": "String(window.__read)",
+   "expectBaseline": "read-ok",
+   "note": "entity-based scriptlet: megalink.*##+js(aopr, app_vars.force_disable_adblock)"
+  },
+  {
+   "id": "POP-001",
+   "kind": "popup",
+   "page": "https://popup-site.test/",
+   "url": "https://adsession.com/landing",
+   "note": "uBlock filters: ||adsession.com^$popup"
+  },
+  {
+   "id": "POP-002",
+   "kind": "popup",
+   "page": "https://popup-site.test/",
+   "url": "https://11x11.com/landing",
+   "note": "EasyList: ||11x11.com^$popup"
+  },
+  {
+   "id": "POP-003",
+   "kind": "popup",
+   "page": "https://popup-site.test/",
+   "url": "https://other-site.test/landing",
+   "note": "control: a popup that no filter names stays open"
+  },
+  {
+   "id": "PU-001",
+   "kind": "popunder",
+   "page": "https://popunder-site.test/",
+   "url": "https://eagamerz.com/under",
+   "note": "popunder through a popup filter that names the host (uBlock filters: ||eagamerz.com^$popup): uBlock Origin treats the old tab as the popup"
+  },
+  {
+   "id": "PU-002",
+   "kind": "popunder",
+   "page": "https://bs.to/",
+   "url": "https://other-site.test/under",
+   "note": "uBlock filters: *$popunder,3p,domain=bs.to|burningseries.*"
+  },
+  {
+   "id": "PU-003",
+   "kind": "popunder",
+   "page": "https://popunder-control.test/",
+   "url": "https://other-site.test/under-control",
+   "note": "control: no filter applies, the old tab stays open"
+  }
+ ]
 }

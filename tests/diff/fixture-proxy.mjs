@@ -18,6 +18,8 @@ export async function startFixture(spec, tlsMaterial, extra = {}) {
         const tag =
             c.kind === 'cosmetic' || c.kind === 'eval' ? (c.html ?? '') :
             c.kind === 'navigation' ? '' :
+            c.kind === 'popup' ? `<button id="${c.id}" onclick="window.open('${c.url}')">${c.id}</button>` :
+            c.kind === 'popunder' ? `<button id="${c.id}" onclick="window.open(location.href + '?second'); setTimeout(function(){ location.href = '${c.url}'; }, 300)">${c.id}</button>` :
             c.type === 'script' ? `<script src="${c.url}"></script>` :
             c.type === 'image' ? `<img src="${c.url}">` :
             c.type === 'sub_frame' ? `<iframe src="${c.url}"></iframe>` : '';

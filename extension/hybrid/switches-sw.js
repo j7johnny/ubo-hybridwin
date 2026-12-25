@@ -29,6 +29,10 @@ globalThis.hybridContentScripts = async toAdd => {
         const plan = await dynStore.plan();
         const details = await getFilteringModeDetails();
         applyPlanToContentScripts(toAdd, plan, [ ...(details.none ?? []) ]);
+        // Popunders (popunder-sw.js): a probe right before uBO Lite's own popup script, with the same data.
+        const popups = toAdd.find(d => d.id === 'prevent-popup');
+        const at = popups?.js?.indexOf('/js/scripting/prevent-popup.js') ?? -1;
+        if ( at !== -1 ) { popups.js.splice(at, 0, '/hybrid/cs/popunder-probe.js'); }
     } catch (e) {
         console.error('[hybrid switches] content scripts left as uBO Lite made them:', e);
     }

@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { loadEngine } from '../engine/snfe-adapter.mjs';
+import { parsePopunderFilter } from '../extension/hybrid/popunder.js';
 
 const arg = n => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const engineDir = resolve(arg('engine'));
@@ -49,6 +50,8 @@ const shadowOut = `${out}/hybrid/shadow`;
 rmSync(shadowOut, { recursive: true, force: true });
 mkdirSync(`${shadowOut}/lists`, { recursive: true });
 const index = { schema: 1, env, lists: [] };
+// 2b. The `popunder` filters of each list (extension/hybrid/popunder.js).
+const popunder = { schema: 1, lists: {}, notRepresented: [] };
 const hash = createHash('sha256');
 for ( const r of rulesets ) {
     if ( Array.isArray(r.urls) === false || r.urls.length === 0 ) { continue; }
@@ -58,6 +61,13 @@ for ( const r of rulesets ) {
     const errors = [];
     const compiled = api.compileList({ name: r.id, raw, trusted }, errors);
     writeFileSync(`${shadowOut}/lists/${r.id}.txt`, compiled);
+    for ( const line of raw.split(/\r?\n/) ) {
+        if ( line.includes('popunder') === false ) { continue; }
+        const f = parsePopunderFilter(line);
+        if ( f === undefined ) { continue; }
+        if ( f === null ) { popunder.notRepresented.push({ list: r.id, filter: line.trim() }); continue; }
+        (popunder.lists[r.id] ??= []).push(f);
+    }
     hash.update(r.id).update(compiled);
     index.lists.push({ id: r.id, chars: compiled.length, rawChars: raw.length, trusted, compileErrors: errors.length });
 }
@@ -70,5 +80,7 @@ for ( const f of readdirSync(`${engOut}/js`).sort() ) {
 // Cache key for engine snapshots stored by the extension.
 index.dataId = hash.digest('hex').slice(0, 16);
 writeFileSync(`${shadowOut}/index.json`, JSON.stringify(index, null, 1) + '\n');
+writeFileSync(`${out}/hybrid/popunder.json`, JSON.stringify(popunder) + '\n');
+console.log(`popunder: ${Object.values(popunder.lists).reduce((a, l) => a + l.length, 0)} filters in ${Object.keys(popunder.lists).length} lists, ${popunder.notRepresented.length} not represented`);
 const total = index.lists.reduce((a, l) => a + l.chars, 0);
 console.log(`shadow-data: ${index.lists.length} lists, ${(total / 1e6).toFixed(1)} MB compiled, dataId ${index.dataId}`);
