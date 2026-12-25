@@ -3,17 +3,24 @@
 // (it ends the process or copies nothing; run 51763232999). Loaded with
 // --import by tools/local-rebuild.mjs, for its own steps and upstream's.
 import fs from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 
-const copyTree = (from, to) => {
+// Of cpSync's options, the ones the build uses: `recursive` and `filter`.
+const copyTree = (from, to, filter) => {
+    if ( filter !== undefined && filter(from, to) !== true ) { return; }
     if ( fs.statSync(from).isDirectory() ) {
         fs.mkdirSync(to, { recursive: true });
-        for ( const name of fs.readdirSync(from) ) { copyTree(`${from}/${name}`, `${to}/${name}`); }
+        for ( const name of fs.readdirSync(from) ) { copyTree(join(from, name), join(to, name), filter); }
         return;
     }
     fs.mkdirSync(dirname(to), { recursive: true });
     fs.copyFileSync(from, to);
 };
-fs.cpSync = (from, to) => copyTree(String(from), String(to));
+fs.cpSync = (from, to, options = {}) => {
+    for ( const name of Object.keys(options) ) {
+        if ( name !== 'recursive' && name !== 'filter' ) { throw new Error(`cp-shim: cpSync option not provided for: ${name}`); }
+    }
+    copyTree(String(from), String(to), options.filter);
+};
 syncBuiltinESMExports();
