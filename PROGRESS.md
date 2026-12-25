@@ -359,3 +359,19 @@
 - 真實網站上的彈出視窗／popunder；參照在 worker 與快取案例上的行為。
 - 每日自動發布（3b）：未同意、未做。監看流程穩定運作幾天後再請使用者決定。
 - 記錄器仍缺：scriptlet、程序式與例外的外觀規則、DOM 檢視器。
+
+### 發布（0.5.7）
+
+- 0.5.7 已發布為 prerelease `hybrid-0.5.7`（run 51760955885，main `77e3fc2`，全部工作通過：建置、Windows 套件、Linux／Windows 的 verify（Chromium 159；Firefox 161／162 ＋ uBO 1.78.2）、Linux／Windows 的 Google Chrome（158／159））。發布後以真實更新來源測試通過（`product.updateReal` 7/7，套用 1.8 秒），解除安裝後乾淨。
+  - `UboHybrid-0.5.7-win.zip` SHA-256 `d5c88027b0516afc4abb2a52ae24730c2b98d4928b26fcb6e72a82ea80181bb5`
+  - `hybrid-chromium-release-0.5.7.zip` SHA-256 `8d2f85e8e5a19e4b9083317a7b0ef87b118057e9c964626b957fced3d2f7ffc2`
+- 這次 Linux verify 在 50 分鐘上限內跑完（上一輪在 30 分鐘上限被取消）；差異測試 POP／PU 六案 Hybrid 與參照一致，HYB-TRUST-01：官方 uBO Lite 28/30、Hybrid 30/30。
+- 合併到 main 之後，每日上游監看的排程（每天 19:23 UTC）開始生效；main 上的第一次監看 run 51760945317 通過。
+
+## 2026-12-25 — 研究：在本機只用 Node 由清單重建擴充功能（項目 4，只做可行性）
+
+- 使用者核准的順序中，項目 4 排在最後、只做可行性。結論：**可行**。Windows Server 2025 上以 cmd、只有 Node 22.24.0（沒有 bash／git／jq，也沒有取出 repository），由工具包＋清單快照重建出的 1,130 個檔案與 Linux 上的 CI 建置逐檔相同，12–16 秒（kit-study run 51763801634）；含空白與中文的路徑也通過。同一個工具包配前一天的清單也能重建並通過 smoke 16/16、Shadow 23/23（本機）。
+- 過程中量到：Node 22.24.0 在 Windows 上，`fs.cpSync` 對含非 ASCII 字元的路徑會讓行程中止（0xC0000409）。研究裡以一般檔案函式取代。目前的產品在使用者電腦上不執行 Node，不受影響。
+- 完整內容、沒有回答的七件事與建議（先做方法 A）：`docs/STUDY-LOCAL-REBUILD.md`、D47。
+- 這些程式只在設定 `UBH_KIT_DIR` 時才有作用，不進入套件；`kit-study` workflow 只在它自己的檔案變更或手動啟動時執行，不發布任何東西。
+- 項目 5（本機 HTTPS proxy 的可行性）尚未開始。
