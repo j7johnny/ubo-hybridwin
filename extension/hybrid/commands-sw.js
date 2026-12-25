@@ -234,7 +234,7 @@ chrome.tabs.onRemoved.addListener(tabId => { suspended.delete(tabId); endAllowan
 
 // ---- context menu ----------------------------------------------------------------
 
-const MENU_PICKER = 'hybrid-blockElement';
+export const MENU_PICKER = 'hybrid-blockElement';
 const MENU_MEDIA = 'hybrid-temporarilyAllowLargeMediaElements';
 const MENU_SUBSCRIBE = 'hybrid-subscribeToList';
 const PAGES = [ 'http://*/*', 'https://*/*' ];

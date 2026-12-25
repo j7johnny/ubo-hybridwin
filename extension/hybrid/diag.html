@@ -78,6 +78,19 @@
         <span id="cmpState" class="status"></span>
     </div>
 </section>
+<section id="selfcheck">
+    <h2 data-s="title"></h2>
+    <p class="status" data-s="help"></p>
+    <div class="controls">
+        <button id="scRun" type="button" data-s="run"></button>
+        <button id="scExport" type="button" data-s="export" disabled></button>
+        <span id="scState" class="status"></span>
+    </div>
+    <table id="scTable" hidden>
+        <thead><tr><th></th><th data-s="colCheck"></th><th data-s="colResult"></th></tr></thead>
+        <tbody id="scRows"></tbody>
+    </table>
+</section>
 <section id="notes">
     <h2 data-p="noteTitle"></h2>
     <p class="status" data-p="noteHelp"></p>
@@ -126,5 +139,6 @@
 </table>
 <script src="diag.js" type="module"></script>
 <script src="product.js" type="module"></script>
+<script src="selfcheck.js" type="module"></script>
 </body>
 </html>

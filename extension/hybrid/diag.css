@@ -24,3 +24,12 @@ input[type="url"], input[type="text"] { font: inherit; padding: 4px 6px; min-wid
 ul.notes { list-style: none; padding: 0; margin: 8px 0 0; }
 ul.notes li { padding: 4px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent); }
 ul.notes li time, ul.notes li code { opacity: 0.75; margin-right: 0.6em; }
+
+#scTable { margin-top: 8px; table-layout: auto; }
+#scTable th:nth-child(1), #scTable td:nth-child(1) { width: 2em; text-align: center; font-weight: 600; }
+#scTable th:nth-child(2), #scTable td:nth-child(2) { width: 34%; }
+#scTable th:nth-child(3) { width: auto; }
+tr.sc-pass td:first-child { color: var(--ok); }
+tr.sc-fail td:first-child { color: var(--bad); }
+tr.sc-fail td:nth-child(2) { font-weight: 600; }
+.sc-hint { margin-top: 2px; color: var(--warn); }

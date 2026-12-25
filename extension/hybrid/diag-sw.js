@@ -475,6 +475,35 @@ const api = {
 };
 
 /******************************************************************************/
+// For the self-check (selfcheck-sw.js): what the engine says about the given
+// requests. The engine is loaded for this when it is not in use, and let go of
+// afterwards, snapshot included.
+
+export async function shadowVerdicts(requests) {
+    await ready;
+    const borrowed = observing() === false;
+    await ensureEngine();
+    if ( state.engine === null ) { throw new Error(state.engineInfo.error ?? 'the engine could not be loaded'); }
+    const { snfe, fctx } = state.engine;
+    const verdicts = requests.map(r => {
+        fctx.fromDetails({
+            originURL: r.type === 'main_frame' ? r.url : (r.initiator || r.url),
+            url: r.url,
+            type: KNOWN_TYPES.has(r.type) ? r.type : 'other',
+        });
+        fctx.setMethod(r.method ?? 'GET');
+        const verdict = snfe.matchRequest(fctx);
+        return { verdict, filter: verdict !== 0 ? (snfe.toLogData()?.raw ?? null) : null };
+    });
+    const engine = { ...state.engineInfo };
+    if ( borrowed && observing() === false ) {
+        dropEngine();
+        await chrome.storage.local.remove(KEY_SELFIE);
+    }
+    return { verdicts, engine };
+}
+
+/******************************************************************************/
 // For the logger page (logger-sw.js)
 
 export function setLoggerSink(fn) {

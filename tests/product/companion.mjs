@@ -116,6 +116,13 @@ try {
     check('companion-connected', st?.status === 'connected' && st.hello?.protocol === 1, JSON.stringify(st)?.slice(0, 300));
     check('hello-reports-extension-version', st?.hello?.extensionVersion === startVersion, `${st?.hello?.extensionVersion} vs ${startVersion}`);
     report.hello = st?.hello ? { companionVersion: st.hello.companionVersion, packageVersion: st.hello.packageVersion, tray: st.hello.tray } : null;
+    // The self-check of the Hybrid page sees the same, and keeps the folder's path (which holds a user name) out of its report.
+    {
+        const sc = await (await l.serviceWorker()).evaluate(( ) => hybridSelfCheck.run());
+        const row = sc.checks.find(c => c.id === 'companion');
+        const path = JSON.stringify(st?.hello?.root ?? 'no-root').slice(1, -1);
+        check('self-check-sees-the-companion', row?.state === 'pass' && row.detail.companionVersion === st?.hello?.companionVersion && JSON.stringify(sc).includes(path) === false, JSON.stringify(row));
+    }
     if ( mode === 'package' ) {
         check('tray-process-running', companionProcesses() === 1, `processes=${companionProcesses()}`);
         check('companion-root-is-package', resolve(st?.hello?.root ?? '') === pkg, st?.hello?.root);

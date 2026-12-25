@@ -37,6 +37,7 @@
     "test:logger": "node tests/hybrid/logger.mjs --out reports/hybrid-logger.json",
     "test:commands": "node tests/hybrid/commands.mjs --out reports/hybrid-commands.json",
     "test:urlrules": "node tests/hybrid/urlrules.mjs --out reports/hybrid-urlrules.json",
+    "test:selfcheck": "node tests/hybrid/selfcheck.mjs --out reports/hybrid-selfcheck.json",
     "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json"
   },
   "devDependencies": {
