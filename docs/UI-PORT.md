@@ -36,7 +36,16 @@
 | no-large-media | 回應標頭的 Content-Length ≥ 設定值（預設 50 KB）的 image／media 擋掉；可點擊載入 | DNR `responseHeaders` 條件比對 Content-Length（門檻以樣式字串表示，可在設定頁調整） | 沒有逐一「點擊後載入」；有右鍵選單的「暫時允許大型媒體元素」（0.5.5，見下） |
 | no-csp-reports | 擋掉 CSP 報告請求 | DNR `block`，`resourceTypes: csp_report` | 無已知差異（只在設定頁與規則文字中出現） |
 | no-cosmetic-filtering | 不做任何元素隱藏 | 在 uBO Lite 註冊 content script 與使用者指令碼時，把 css-* 那幾個腳本、以及 `<清單>-css-specific` 使用者指令碼排除該網站 | 重新整理頁面後生效（原版亦同）。0.5.5 起也涵蓋由使用者指令碼送出的外觀規則（自訂靜態過濾規則、匯入與即時清單） |
-| no-popups | 分頁開出的新分頁，若不是使用者剛點的連結，關掉 | `webNavigation.onCreatedNavigationTarget` ＋ 記錄使用者點擊的連結 | 無已知差異；popunder 不處理 |
+| no-popups | 分頁開出的新分頁，若不是使用者剛點的連結，關掉 | `webNavigation.onCreatedNavigationTarget` ＋ 記錄使用者點擊的連結 | 無已知差異。清單規則關閉的彈出視窗與 popunder 見下方「彈出視窗與 popunder」 |
+
+### 彈出視窗與 popunder（0.5.7）
+
+| 情況 | 原版做法 | 這裡的做法 | 差異 |
+|---|---|---|---|
+| 清單的 `$popup` 規則 | 背景程式比對新分頁的網址，關閉 | uBO Lite 自己的 content script 在新分頁的文件裡 `self.close()`（未修改） | 新分頁會先開始載入才關閉 |
+| 計數與記錄 | `popupBlockedCount`、記錄器一列 | `cs/popunder-probe.js` 在同一份指令之前通知背景程式；分頁確實消失後計數並寫入記錄器，規則文字取自引擎 | 記錄器未開時沒有規則文字可取（也不需要） |
+| 清單的 `$popunder` 規則 | 開啟者在 10 秒內被導向別處時比對，關閉開啟者 | `popunder-sw.js`：`webNavigation` 記下誰開了誰（10 秒），以建置時取出的規則表比對（`popunder.js`） | 1 條規則無法表示（`*/bens/vinos.js$popunder`） |
+| popup 規則碰到主機名稱時也視為 popunder | 程式碼有，實測不生效（PU-001） | 不做（D43） | 與參照的實際行為一致 |
 
 規則 ID：開關用 5,100,000–5,199,999；優先權 1,950,000（高於動態過濾 1,900,000，低於信任網站 2,000,000），對應原版「開關先於動態過濾、信任網站一律不過濾」的順序。
 
@@ -54,6 +63,8 @@
 ## 信任的網站與本專案自己的規則
 
 uBO Lite 以一條高優先權的 allow-all 規則處理「不過濾」的網站。實測 Chrome 對頁面最早的請求套用這條規則時有競速：簡單頁面上，我們的封鎖規則約每 8 次造訪就有 1 次仍擋下一個 script。因此動態過濾與開關的每一條規則在編譯時都直接排除信任的主機名稱（`excludedTopDomains`／`excludedRequestDomains`），信任清單一變就重新編譯。修正後 24/24 次造訪皆不受影響。
+
+0.5.7（D46）：上面只處理了本專案自己的規則；uBO Lite 內建清單的規則仍會因同一個競速在信任的網站上擋下東西。現在另加一條動態規則（ID 5,099,999，`allow`，`topDomains` 為信任的主機名稱，優先權 2,000,000），HYB-TRUST-01 以 30 次造訪量測：官方 uBO Lite 24–27 次完全未被過濾，本版 30 次。
 
 ## 試過但沒有採用：大型媒體的「點擊後載入」
 

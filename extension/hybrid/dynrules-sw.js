@@ -71,6 +71,23 @@ function exemptTrusted(rules, trusted) {
     return rules;
 }
 
+// uBO Lite trusts a site with one rule that allows everything a trusted
+// document asks for (`allowAllRequests` on the document's own request). Chrome
+// applies that to the document's earliest requests with a race: measured, a
+// filter list rule still stops one in roughly one visit out of ten. This rule
+// says the same thing in a way that does not depend on the document having
+// been seen first: any request whose top-level site is trusted is allowed.
+// Same priority and same coverage (subdomains included) as uBO Lite's rule,
+// which stays in place.
+export const TRUSTED_ALLOW_ID = 5099999;
+const TRUSTED_ALLOW_PRIORITY = 2000000;
+const trustedAllowRule = trusted => ({
+    id: TRUSTED_ALLOW_ID,
+    priority: TRUSTED_ALLOW_PRIORITY,
+    action: { type: 'allow' },
+    condition: { topDomains: trusted },
+});
+
 const textOf = set => [ set.firewall.toString(), set.urlFiltering.toString(), set.switches.toString() ].filter(t => t !== '').join('\n');
 
 // Enforce `text`: one DNR update replaces the old rules atomically; content
@@ -89,7 +106,10 @@ async function enforce(text) {
     const sw = compileSwitches(set.switches, { largeMediaKB: (await getUboSettings()).largeMediaSize });
     const removeRuleIds = (await dnr.getDynamicRules()).filter(ours).map(r => r.id);
     const trusted = await trustedHostnames();
-    await dnr.updateDynamicRules({ removeRuleIds, addRules: exemptTrusted([ ...compiled.rules, ...url.rules, ...sw.rules ], trusted) });
+    await dnr.updateDynamicRules({
+        removeRuleIds: [ ...removeRuleIds, TRUSTED_ALLOW_ID ],
+        addRules: [ ...exemptTrusted([ ...compiled.rules, ...url.rules, ...sw.rules ], trusted), ...(trusted.length !== 0 ? [ trustedAllowRule(trusted) ] : []) ],
+    });
     await chrome.storage.session.set({ [KEY_ENFORCED]: { trusted: trusted.join(' ') } });
     const before = JSON.stringify((await chrome.storage.session.get(KEY_PLAN))[KEY_PLAN] ?? null);
     if ( JSON.stringify(sw.plan) !== before ) {

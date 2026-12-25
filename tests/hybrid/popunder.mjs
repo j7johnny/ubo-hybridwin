@@ -144,6 +144,31 @@ try {
         check('closed-popup-is-in-the-logger-with-its-filter', log.length === 1 && log[0].url === POPUP && log[0].tabId === tabId && log[0].tabHostname === 'pop-site.test' && /adsession\.com/.test(log[0].filter?.raw ?? '') && /^\[/.test(log[0].filter.raw) === false, JSON.stringify(r.popup));
         for ( const p of context.pages() ) { if ( p !== own && p.isClosed() === false ) { await p.close().catch(( ) => {}); } }
     }
+    // The "no popups" switch closes any new window; its entry names the switch,
+    // and a window a popup filter would have closed too is counted once.
+    {
+        const page = await context.newPage();
+        await page.goto(SITE, { waitUntil: 'load' });
+        await sleep(1200);
+        const tabId = await (await sw()).evaluate(async u => (await chrome.tabs.query({})).find(t => t.url === u)?.id, SITE);
+        const toggle = state => sw().then(w => w.evaluate(([ t, s ]) => hybridPopup.handle({ what: 'toggleHostnameSwitch', tabId: t, name: 'no-popups', hostname: 'pop-site.test', state: s }), [ tabId, state ]));
+        await toggle(true);
+        await sleep(3500);
+        await readLog();
+        await page.click('#window', { noWaitAfter: true });
+        await sleep(2500);
+        await page.click('#popup', { noWaitAfter: true });
+        await sleep(3000);
+        const others = context.pages().filter(p => p !== page && p !== own && p.isClosed() === false).map(p => p.url());
+        const count = (await (await sw()).evaluate(t => hybridPopup.getData(t), tabId)).popupBlockedCount;
+        const log = (await readLog()).filter(e => e.type === 'popup');
+        r.bySwitch = { others, count, log: log.map(e => ({ url: e.url, filter: e.filter })) };
+        check('popup-closed-by-the-switch-is-logged-as-the-switch', others.length === 0 && log.length === 2 && log[0].url === OTHER && log.every(e => e.filter?.source === 'switch' && e.filter.raw === 'no-popups: pop-site.test true'), JSON.stringify(r.bySwitch));
+        check('counted-once-when-switch-and-filter-both-apply', count === 2, JSON.stringify(r.bySwitch));
+        await toggle(false);
+        await sleep(2500);
+        for ( const p of context.pages() ) { if ( p !== own && p.isClosed() === false ) { await p.close().catch(( ) => {}); } }
+    }
     // A popunder, with the logger listening.
     {
         await readLog();

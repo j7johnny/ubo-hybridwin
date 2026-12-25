@@ -137,7 +137,7 @@ async function cosmeticSink({ tabId, frameUrl, selectors }) {
 // A tab closed as a popup or as a popunder, shaped as upstream's entries
 // (src/js/tab.js): for a popup, the popup's address in the tab that opened it;
 // for a popunder, the address the old tab was sent to, in the tab that stays.
-export function logPopup({ type, url, tabId, tabUrl, raw }) {
+export function logPopup({ type, url, tabId, tabUrl, raw, filter }) {
     if ( ownerId === undefined ) { return false; }
     const top = hostnameOf(tabUrl);
     const hostname = hostnameOf(url);
@@ -153,7 +153,7 @@ export function logPopup({ type, url, tabId, tabUrl, raw }) {
         domain: hostname !== '' ? domainOf(hostname) : undefined,
         hostname: hostname !== '' ? hostname : undefined,
         url,
-        filter: { source: 'static', result: 1, raw },
+        filter: filter ?? { source: 'static', result: 1, raw },
     }));
     if ( buffer.length > MAX_BUFFER ) { buffer.splice(0, buffer.length - MAX_BUFFER); }
     return true;

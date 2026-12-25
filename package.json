@@ -41,6 +41,7 @@
     "test:popunder": "node tests/hybrid/popunder.mjs --out reports/hybrid-popunder.json",
     "test:misc": "node tests/hybrid/misc.mjs --out reports/hybrid-misc.json",
     "test:picker": "node tests/hybrid/picker.mjs --out reports/hybrid-picker.json",
+    "test:trusted": "node tests/hybrid/trusted.mjs --out reports/hybrid-trusted.json",
     "measure:memory": "node tests/hybrid/memory.mjs --out reports/hybrid-memory.json",
     "measure:cost": "node tests/hybrid/cost.mjs --out reports/hybrid-cost.json"
   },

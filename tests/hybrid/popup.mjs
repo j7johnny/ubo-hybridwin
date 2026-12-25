@@ -123,11 +123,12 @@ try {
     const off = await data();
     check('power-button-switches-filtering-off', off.hybridMode === 0 && off.isTrustedSite === true, `mode=${off.hybridMode}`);
     // uBO Lite's own rule for trusted sites can lose a race on a request made very early
-    // in a page load (measured before; see docs/DECISIONS.md D31), so: three visits.
+    // in a page load; this build's rule for trusted sites does not (HYB-TRUST-01 measures
+    // it over many visits). Three visits here, and all three must be untouched.
     let passedThrough = 0;
     for ( let i = 0; i < 3; i++ ) { seen = await visit(); if ( seen.has(url('NET-003')) ) { passedThrough += 1; } }
     report.trustedSiteVisits = `${passedThrough}/3`;
-    check('nothing-blocked-while-off', passedThrough >= 2, report.trustedSiteVisits);
+    check('nothing-blocked-while-off', passedThrough === 3, report.trustedSiteVisits);
     await openPanel();
     check('panel-shows-off-state', await panel.evaluate(() => document.body.classList.contains('off')));
     await panel.click('#switch');

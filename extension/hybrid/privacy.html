@@ -52,6 +52,12 @@
 <p>The companion contacts <code>api.github.com</code> and <code>github.com</code> to look for and download new versions of this extension: once a day if the daily check is on (it is by default and can be switched off on the settings page), and whenever you press “Check now”. GitHub sees your IP address, as it would if you opened the releases page yourself. No identifier and no browsing information is sent. Its log file (<code>data\companion.log</code> in the package folder) records start, stop, update checks and errors, not page addresses.</p>
 <p>The comparison browsers use their own profiles inside the package folder; what happens in them is governed by those browsers and the official extensions you add there.</p>
 
+<h2>Self-check</h2>
+<p>Runs only when you press its button on the Hybrid pane. It makes no network request and reads no page. It asks the browser whether a set of made-up requests would be blocked, and for a moment adds and removes two session rules that concern only names ending in <code>.invalid</code>. The report you can export holds the extension’s version, the state of permissions and settings, how many rules of each kind there are, and the results; it does not hold the text of your rules, the sites you visit or any folder path.</p>
+
+<h2>Popups and popunders</h2>
+<p>To close popunders and to count the popups that were closed, the extension remembers for ten seconds which tab opened which new tab. This is kept in memory only. While the logger is open, a closed popup or popunder is listed there. The feature follows uBO Lite’s setting for popups and is off when that setting is off.</p>
+
 <h2>Problem notes</h2>
 <p>Notes you add (a site name and your text) are kept in the extension’s local storage on this device until you export or clear them.</p>
 
@@ -78,6 +84,8 @@
 <li>「記錄器」：只有記錄器頁面開著的時候才會觀察各分頁的請求（完整網址、類型、來源頁面、結果），並在各分頁檢查哪些外觀規則符合（只取回規則文字），資料只在記憶體中；頁面關閉後停止觀察並丟棄。</li>
 <li>常駐程式（選用）：擴充功能透過瀏覽器的 Native Messaging 與本機的常駐程式交換訊息，內容只有系統匣狀態文字、檢查／安裝更新、回到上一版，以及您按下對照按鈕時要開啟的頁面網址。常駐程式只為了檢查與下載新版而連線到 GitHub（預設每天檢查一次，可關閉），不傳送任何識別碼或瀏覽資料。</li>
 <li>問題記錄：您輸入的網站名稱與文字保存在本機，直到您匯出或清除。</li>
+<li>自我檢查：只在您按下按鈕時執行；不連線、不讀取任何頁面。匯出的報告不含您的規則文字、造訪過的網站或資料夾路徑。</li>
+<li>彈出視窗與 popunder：擴充功能會記住「哪個分頁開了哪個新分頁」10 秒（只在記憶體），用來關閉 popunder 並計算被關閉的彈出視窗。</li>
 <li>匯入的清單與自訂規則：只有在您於「過濾規則清單」分頁的「匯入」加入清單，或在 Hybrid 分頁開啟「即時清單」（約每 12 小時從 ublockorigin.github.io 下載官方 quick fixes）時，擴充功能才會自行下載該網址，並在之後定期更新；該清單的伺服器會看到您的 IP 位址。您撰寫的過濾規則、動態規則、開關與信任的網站都保存在本機。備份檔只在您按下備份按鈕時產生。</li>
 <li>uBlock Origin 面板的請求統計（預設開啟）：為了顯示「此頁面已攔截」「已連接的網域」與防火牆面板的網域清單，擴充功能會記下每個開啟中的分頁連線到哪些主機、各請求是否被擋。資料只在記憶體與工作階段儲存區，關閉瀏覽器即清除；跨工作階段只保留兩個累計數字。不會傳送。在設定頁改用 uBO Lite 面板即可關閉並丟棄這些資料。</li>
 </ul>

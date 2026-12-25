@@ -18,6 +18,7 @@ import { registerUserScripts } from '../js/compiled-filters.js';
 import { registerContentScripts } from '../js/scripting-manager.js';
 import { dynStore } from './dynrules-sw.js';
 import { bump, hostnameOf } from './pagestore-sw.js';
+import { closedBySwitch } from './popunder-sw.js';
 import { applyPlanToContentScripts, applyPlanToUserScripts, switchFromRuleId } from './switches.js';
 
 const isWeb = url => /^https?:\/\//.test(url ?? '');
@@ -97,8 +98,13 @@ async function judge(tabId, url) {
     if ( sameURL(url, lastClick.get(c.openerTabId)) ) { return; }
     // A page of a trusted site is not a popup to close (upstream does the same).
     if ( isWeb(url) && await getFilteringMode(hostnameOf(url)) === MODE_NONE ) { return; }
+    // Worded as upstream words it in the logger (src/js/tab.js).
+    const { session } = await dynStore.sets();
+    const filter = session.switches.evaluateZ('no-popups', c.hostname) ? session.switches.toLogData() : { source: 'switch', result: 1, raw: `no-popups: ${c.hostname} true` };
+    const told = closedBySwitch(tabId, { url, openerTabId: c.openerTabId, filter }).catch(e => console.error('[hybrid switches]', e));
     await chrome.tabs.remove(tabId).catch(( ) => {});
     bump(c.openerTabId, 'popups');
+    await told;
 }
 
 chrome.webNavigation.onCreatedNavigationTarget.addListener(async details => {

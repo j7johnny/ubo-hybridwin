@@ -130,5 +130,16 @@ chrome.tabs.onRemoved.addListener(tabId => {
     })().catch(e => console.error('[hybrid popup]', e));
 });
 
+// The "no popups" switch closes a new tab itself (switches-sw.js): that one is
+// its to count, and its entry in the logger names the switch.
+export async function closedBySwitch(tabId, { url, openerTabId, filter }) {
+    closing.delete(tabId);
+    opened.delete(tabId);
+    const opener = await chrome.tabs.get(openerTabId).catch(( ) => undefined);
+    if ( opener === undefined ) { return; }
+    await loadPSL();
+    logPopup({ type: 'popup', url, tabId: openerTabId, tabUrl: opener.url ?? '', filter });
+}
+
 // For automated tests.
 globalThis.hybridPopunder = { state: ( ) => ({ openers: openers.size, closed: closed.slice(), counted: counted.slice() }), filtersInForce };

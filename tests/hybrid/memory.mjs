@@ -3,10 +3,13 @@
 //   - the service worker's JavaScript heap (Runtime.getHeapUsage over the
 //     DevTools protocol, after a collection), on any platform;
 //   - on Linux, the resident and proportional size of the extension's process
-//     (/proc/<pid>/smaps_rollup).
+//     (/proc/<pid>/smaps_rollup);
+//   - on Windows, the working set and the private bytes of the extension's
+//     process (Win32_Process, read with PowerShell; nothing is changed).
 // The numbers are for this browser on this machine, with local test pages; they
 // say how the builds compare, not what a day of real browsing costs.
 // Usage: node tests/hybrid/memory.mjs --out <json> [--ext <dir>] [--ubol <dir>]
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +43,36 @@ const fixture = await startFixture(spec, tls, {
 
 // The extension's process: the one renderer started with --extension-process
 // under the browser that uses this profile.
+function extensionProcessesWindows(profile) {
+    const query = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*--user-data-dir=*' -or $_.CommandLine -like '*--extension-process*' } | Select-Object ProcessId,ParentProcessId,CommandLine,WorkingSetSize,PrivatePageCount | ConvertTo-Json -Compress";
+    let list;
+    try {
+        list = JSON.parse(execFileSync('powershell.exe', [ '-NoProfile', '-NonInteractive', '-Command', query ], { encoding: 'utf8', maxBuffer: 64 * 1048576, timeout: 40000 }) || '[]');
+    } catch (e) {
+        return [ { error: String(e?.message ?? e).slice(0, 200) } ];
+    }
+    if ( Array.isArray(list) === false ) { list = [ list ]; }
+    const byId = new Map(list.map(p => [ p.ProcessId, p ]));
+    const norm = v => String(v ?? '').toLowerCase().replaceAll('/', '\\');
+    const want = norm(profile);
+    const found = [];
+    for ( const p of list ) {
+        const c = String(p.CommandLine ?? '');
+        if ( c.includes('--type=renderer') === false || c.includes('--extension-process') === false ) { continue; }
+        let q = p, mine = false;
+        for ( let i = 0; i < 6 && q !== undefined; i++ ) {
+            if ( norm(q.CommandLine).includes(`--user-data-dir=${want}`) || norm(q.CommandLine).includes(`--user-data-dir="${want}"`) ) { mine = true; break; }
+            q = byId.get(q.ParentProcessId);
+        }
+        if ( mine === false ) { continue; }
+        // PrivatePageCount is in bytes (the commit charge, "private bytes").
+        found.push({ rssMB: +(Number(p.WorkingSetSize) / 1048576).toFixed(1), privateMB: +(Number(p.PrivatePageCount) / 1048576).toFixed(1) });
+    }
+    return found;
+}
+
 function extensionProcesses(profile) {
+    if ( process.platform === 'win32' ) { return extensionProcessesWindows(profile); }
     if ( process.platform !== 'linux' ) { return null; }
     const cmd = pid => { try { return readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' '); } catch { return ''; } };
     const parent = pid => { try { return Number(/^PPid:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, 'utf8'))[1]); } catch { return 0; } };
@@ -162,7 +194,7 @@ try {
 }
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(report, null, 1));
-const brief = s => s === undefined ? null : { heapMB: s.heap?.usedMB, buffersMB: s.heap?.backingStorageMB, privateMB: s.processes?.map(p => p.privateMB), rssMB: s.processes?.map(p => p.rssMB) };
+const brief = s => s === undefined ? null : { heapMB: s.heap?.usedMB, buffersMB: s.heap?.backingStorageMB, privateMB: s.processes?.map(p => p.privateMB), rssMB: s.processes?.map(p => p.rssMB), processErrors: s.processes?.some(p => p.error) ? s.processes.map(p => p.error) : undefined };
 console.log(`SUMMARY hybrid.memory: ${JSON.stringify({ browser: report.scenarios.hybrid?.browser, platform: report.platform,
     officialUboLite: brief(report.scenarios.officialUboLite?.afterBrowsing), hybrid: brief(report.scenarios.hybrid?.afterBrowsing),
     hybridLoggerOpen: brief(report.scenarios.hybrid?.loggerOpen), hybridAfterLoggerClosed: brief(report.scenarios.hybrid?.afterLoggerClosed),

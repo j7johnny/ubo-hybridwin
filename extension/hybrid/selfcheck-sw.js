@@ -23,7 +23,7 @@ import { getDefaultFilteringMode } from '../js/mode-manager.js';
 import { MENU_PICKER } from './commands-sw.js';
 import { shadowVerdicts } from './diag-sw.js';
 import { DYNAMIC_ID_BASE } from './dynrules.js';
-import { dynStore } from './dynrules-sw.js';
+import { TRUSTED_ALLOW_ID, dynStore } from './dynrules-sw.js';
 import { browserSettingsState } from './privacy-sw.js';
 import { getUboSettings } from './settings-sw.js';
 import { SWITCH_ID_BASE, SWITCH_ID_END } from './switches.js';
@@ -171,6 +171,7 @@ async function run() {
         const by = { uboLite: 0, switches: 0, firewall: 0, urlRules: 0, entity: 0, trusted: 0, myFilters: 0 };
         for ( const { id } of rules ) {
             if ( id < 5000000 ) { by.uboLite += 1; }
+            else if ( id === TRUSTED_ALLOW_ID ) { by.trusted += 1; }
             else if ( id >= SWITCH_ID_BASE && id <= SWITCH_ID_END ) { by.switches += 1; }
             else if ( id >= URL_ID_BASE && id <= URL_ID_END ) { by.urlRules += 1; }
             else if ( id >= DYNAMIC_ID_BASE && id < URL_ID_BASE ) { by.firewall += 1; }
