@@ -282,4 +282,5 @@
   - 雲端儲存——依賴 `chrome.storage.sync`；未封裝安裝的擴充功能是否會同步，在這個環境無法驗證，不做無法驗證的功能。
   - 記錄器的 scriptlet 記錄——uBO Lite 的 scriptlet 在頁面的主世界執行，不回報；要另外推算，暫不做。
 - 0.5.6 的 CI（run 51692413089，程式與 0.5.6 最終版相同，之後只有文件提交；全部工作通過）：Windows runner 的 Google Chrome 159 與 Linux runner 的 Google Chrome 158 上 HYB-CMD-01 皆 28/28，其餘各項數字與 0.5.5 相同；Windows 套件工作通過。
+- 0.5.6 已發布為 prerelease `hybrid-0.5.6`（run 51695739102，全部工作通過）；發布後以真實更新來源測試通過，解除安裝後乾淨。
 
