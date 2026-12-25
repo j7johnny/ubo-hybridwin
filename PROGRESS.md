@@ -273,3 +273,12 @@
 - 0.5.5 本機最終結果（Chromium 158）：HYB-UNIT-01 20、HYB-SWITCH-01 33、HYB-CMD-01 25、HYB-URL-01 26、HYB-LOG-01 21、HYB-DASH-01 46、HYB-POPUP-01 26、HYB-LIVE-01 14、HYB-DYN-01 12、HYB-DYN-02 14、Shadow 23、Entity 14、Smoke 16。
 - 0.5.5 的 CI（run 51685955870，最終提交，全部工作通過）：Windows runner 的 Google Chrome 159.0.8154.59 與 Linux runner 的 Google Chrome 158 結果相同——HYB-CMD-01 25/25、HYB-DASH-01 46/46、HYB-LOG-01 21/21、HYB-POPUP-01 26/26（Linux 有畫面 27/27）、HYB-SWITCH-01 33/33、HYB-URL-01 26/26、HYB-LIVE-01 14/14、HYB-DYN-01 12/12、HYB-DYN-02 14/14、Entity 14/14、Shadow 23/23、Smoke 16/16。Windows 套件工作：安裝、使用、更新、解除安裝後乾淨（`clean=True`）。
 
+## 2026-12-25 — 0.5.6：右鍵選單「訂閱過濾清單…」
+
+- 0.5.5 已發布（run 51688957872 全部通過；發布後以真實更新來源測試 `product.updateReal` 7/7，解除安裝後乾淨）。
+- 新增：在提供過濾清單的連結上按右鍵 →「訂閱過濾清單…」（與原版相同的連結格式）。開啟擴充功能自己的一頁顯示名稱與位址並詢問，按下「訂閱」才連線；之後走 uBO Lite 的匯入機制（D39）。HYB-CMD-01 增為 28 項（含：按下之前沒有任何請求送到清單位址；訂閱後清單內的規則生效；`javascript:` 之類的位址不被接受）。
+- 評估後沒有做的：
+  - 右鍵「封鎖元素…」以點擊的元素為起點——需要在所有頁面常駐一段記錄滑鼠位置的腳本，並改動 uBO Lite 的元素選擇器頁面；收益小，不做。
+  - 雲端儲存——依賴 `chrome.storage.sync`；未封裝安裝的擴充功能是否會同步，在這個環境無法驗證，不做無法驗證的功能。
+  - 記錄器的 scriptlet 記錄——uBO Lite 的 scriptlet 在頁面的主世界執行，不回報；要另外推算，暫不做。
+

@@ -189,3 +189,8 @@ C 與 A 的 2 個差異：EVAL-004（HTML filtering，平台限制）、EVAL-003
 - 記憶體（HYB-MEM-01，Linux Chromium 158，測試頁）：擴充功能行程的私有記憶體，官方 uBO Lite 約 35–37 MB、Hybrid 約 50–60 MB、記錄器開啟時約 115–120 MB、關閉後約 55–60 MB（兩個 Linux 環境）；Windows Google Chrome 159 只有 heap：1.0 對 3.4 MB。細節與限制見 `PROGRESS.md`。
 
 未驗證：使用者主機上的實際行為（含新增權限後擴充功能是否維持啟用）；Windows 上的 Chrome 與實際瀏覽下的記憶體用量。
+
+## 2026-12-25：Hybrid 0.5.6
+
+- F04（介面）：右鍵選單加入「訂閱過濾清單…」（HYB-CMD-01 28 項）。其餘與 0.5.5 相同。
+
